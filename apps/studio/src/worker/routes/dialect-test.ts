@@ -9,7 +9,7 @@ import {
 import { Hono } from 'hono';
 import { spendView, sql, stagingGateway } from '../budget';
 import type { Secrets } from '../security';
-import { mediaLink } from './media';
+import { LINK_HOURS, mediaLink } from './media';
 
 /*
  * Test 0.7 on staging, one experiment (part) at a time, started by the owner from the
@@ -75,7 +75,11 @@ async function storeOutputs(env: Env, store: SqlJobStore, job: JobRecord): Promi
   return stored;
 }
 
-async function jobView(origin: string, secret: string, job: JobRecord, note?: string) {
+/**
+ * What the workflow sees of a job. It never holds a link to a file: the run pages of the
+ * repository are public, so links go to the private database instead (keepLinks).
+ */
+function jobView(job: JobRecord, note?: string) {
   return {
     id: job.id,
     key: job.idempotencyKey,
@@ -87,8 +91,30 @@ async function jobView(origin: string, secret: string, job: JobRecord, note?: st
     ...(job.error ? { error: `${job.error.code}: ${job.error.message}` } : {}),
     ...(job.fallbackSkipped ? { fallbackSkipped: job.fallbackSkipped } : {}),
     ...(note ? { note } : {}),
-    links: await Promise.all((job.storedKeys ?? []).map((key) => mediaLink(origin, key, secret))),
+    files: job.storedKeys?.length ?? 0,
   };
+}
+
+/**
+ * Writes a fresh link (LINK_HOURS hours) to each stored file of a job into review_links, in the
+ * staging database. Only the owner's tools read that table; nothing prints it.
+ */
+async function keepLinks(env: Env & Secrets, origin: string, job: JobRecord) {
+  if (!env.STAGING_RUN_TOKEN || !job.storedKeys?.length) return;
+  const now = Date.now();
+  const expiresAt = new Date(now + LINK_HOURS * 3600 * 1000).toISOString();
+  for (const key of job.storedKeys) {
+    const url = await mediaLink(origin, key, env.STAGING_RUN_TOKEN, now);
+    await sql(env)
+      .prepare(
+        `INSERT INTO review_links (r2_key, experiment, job_id, url, expires_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (r2_key) DO UPDATE SET
+           url = excluded.url, expires_at = excluded.expires_at, updated_at = excluded.updated_at`,
+      )
+      .bind(key, job.experiment ?? '', job.id, url, expiresAt, new Date(now).toISOString())
+      .run();
+  }
 }
 
 dialectTest.post('/start', async (c) => {
@@ -122,7 +148,6 @@ dialectTest.post('/start', async (c) => {
   }
 
   const gateway = stagingGateway(env);
-  const origin = new URL(c.req.url).origin;
   const requests = experimentRequests(
     DIALECT_TEST,
     experiment,
@@ -139,7 +164,7 @@ dialectTest.post('/start', async (c) => {
         idempotencyKey: request.key,
         experiment,
       });
-      jobs.push(await jobView(origin, env.STAGING_RUN_TOKEN ?? '', job));
+      jobs.push(jobView(job));
     } catch (err) {
       if (!(err instanceof GatewayError)) throw err;
       // A refusal (budget, price) stops the experiment here; what was sent keeps running.
@@ -176,11 +201,12 @@ dialectTest.post('/check', async (c) => {
     }
     if (job.status === 'completed' && !job.storedKeys?.length)
       job = await storeOutputs(env, store, job);
-    views.push(await jobView(origin, env.STAGING_RUN_TOKEN ?? '', job, note));
+    await keepLinks(env, origin, job);
+    views.push(jobView(job, note));
   }
   const done =
     views.length > 0 &&
-    views.every((v) => isTerminal(v.status) && (v.status !== 'completed' || v.links.length > 0));
+    views.every((v) => isTerminal(v.status) && (v.status !== 'completed' || v.files > 0));
   c.header('Cache-Control', 'no-store');
   return c.json({ env: env.APP_ENV, experiment, done, jobs: views, spend: await spendView(env) });
 });

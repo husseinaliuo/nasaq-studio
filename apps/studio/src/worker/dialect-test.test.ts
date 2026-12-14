@@ -133,7 +133,7 @@ type View = {
   key: string;
   status: string;
   costUsd: number;
-  links: string[];
+  files: number;
   line?: number;
   character?: string;
   text?: string;
@@ -163,15 +163,33 @@ describe('test 0.7 on staging', () => {
     ]);
     expect(started.spend.higgsfield).toMatchObject({ usedUsd: 0.0064, leftUsd: 14.9936 });
 
-    const checked = await json(await call('/dialect-test/check', { experiment: '0.7-characters' }));
+    const res = await call('/dialect-test/check', { experiment: '0.7-characters' });
+    const body = await res.text();
+    // The run pages are public: no answer to the workflow ever holds a link to a file.
+    expect(body).not.toContain('/api/media/');
+    const checked = JSON.parse(body) as Awaited<ReturnType<typeof json>>;
     expect(checked.done).toBe(true);
+    expect(checked.jobs.map((j) => j.files)).toEqual([1, 1]);
     expect([...bucket.files.keys()]).toEqual([
       expect.stringMatching(/^tests\/0\.7-characters\/.+-1\.png$/),
       expect.stringMatching(/^tests\/0\.7-characters\/.+-1\.png$/),
     ]);
-    expect(checked.jobs[0]!.links[0]).toMatch(
-      /^https:\/\/staging\.example\/api\/media\/tests\/0\.7-characters\/.+\.png\?e=\d+&s=[\w-]+$/,
+    // The links are kept in the private database instead, and they open the files.
+    const kept = await db
+      .prepare('SELECT r2_key, experiment, url, expires_at FROM review_links ORDER BY r2_key')
+      .all<{ r2_key: string; experiment: string; url: string; expires_at: string }>();
+    expect(kept.results.map((r) => [r.r2_key, r.experiment])).toEqual(
+      [...bucket.files.keys()].sort().map((key) => [key, '0.7-characters']),
     );
+    for (const row of kept.results) {
+      expect(row.url).toMatch(
+        /^https:\/\/staging\.example\/api\/media\/tests\/0\.7-characters\/.+\.png\?e=\d+&s=[\w-]+$/,
+      );
+      expect(Date.parse(row.expires_at) - Date.now()).toBeGreaterThan(71 * 3600 * 1000);
+      const opened = await app.request(row.url, {}, env());
+      expect(opened.status).toBe(200);
+      expect(opened.headers.get('content-type')).toBe('image/png');
+    }
 
     const lineOne = await json(await call('/dialect-test/start', { experiment: '0.7-a' }));
     expect(lineOne.refused).toBeNull();
