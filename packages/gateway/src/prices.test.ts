@@ -48,7 +48,7 @@ describe('our price list, by resolution and audio', () => {
 
   it('prices an image by its resolution, and an upscale by its target', () => {
     const soul = model('hf-soul-2');
-    expect(registryPrice(soul, { prompt: 'x', resolution: '720p' })).toBe(0.0032);
+    expect(registryPrice(soul, { prompt: 'x', resolution: '720p' })).toBe(0.004);
     expect(registryPrice(soul, { prompt: 'x', resolution: '1080p' })).toBeUndefined();
     const upscale: GatewayInput = {
       videoUrl: 'https://v',

@@ -159,10 +159,10 @@ describe('test 0.7 on staging', () => {
   it('draws the characters, stores them in R2, then sends line 1 to the three models from them', async () => {
     const started = await json(await call('/dialect-test/start', { experiment: '0.7-characters' }));
     expect(started.jobs.map((j) => [j.key, j.status, j.costUsd])).toEqual([
-      ['0.7:character:a', 'queued', 0.0032],
-      ['0.7:character:b', 'queued', 0.0032],
+      ['0.7:character:a', 'queued', 0.004],
+      ['0.7:character:b', 'queued', 0.004],
     ]);
-    expect(started.spend.higgsfield).toMatchObject({ usedUsd: 0.0064, leftUsd: 14.9936 });
+    expect(started.spend.higgsfield).toMatchObject({ usedUsd: 0.008, leftUsd: 14.992 });
 
     const res = await call('/dialect-test/check', { experiment: '0.7-characters' });
     const body = await res.text();
@@ -230,14 +230,14 @@ describe('test 0.7 on staging', () => {
         { providerUsd: 15, experimentUsd: 2 },
       );
     }
-    // 14.0064 used: two Seedance shots (0.4708 each) fit, the third would pass 15.
+    // 14.008 used: two Seedance shots (0.4708 each) fit, the third would pass 15.
     const part = await json(await call('/dialect-test/start', { experiment: '0.7-b' }));
     expect(part.jobs.map((j) => j.key)).toEqual([
       '0.7:line-2:hf-seedance-2.5-i2v',
       '0.7:line-3:hf-seedance-2.5-i2v',
     ]);
     expect(part.refused).toMatchObject({ code: 'BUDGET_EXCEEDED' });
-    expect(part.refused?.message).toContain('higgsfield has used 14.948 of 15 USD');
+    expect(part.refused?.message).toContain('higgsfield has used 14.9496 of 15 USD');
     // Nothing was sent for lines 4 and 5.
     expect(videoSubmits()).toHaveLength(2);
   });
@@ -251,8 +251,8 @@ describe('test 0.7 on staging', () => {
     );
     expect(await res.json()).toMatchObject({
       limits: { totalUsd: { higgsfield: 15 }, perExperimentUsd: 2 },
-      higgsfield: { usedUsd: 0.0064, leftUsd: 14.9936, totalUsd: 15 },
-      experiments: [{ experiment: '0.7-characters', countedUsd: 0.0064, lines: 2 }],
+      higgsfield: { usedUsd: 0.008, leftUsd: 14.992, totalUsd: 15 },
+      experiments: [{ experiment: '0.7-characters', countedUsd: 0.008, lines: 2 }],
     });
   });
 });

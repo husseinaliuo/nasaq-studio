@@ -78,7 +78,7 @@ describe('test 0.7 (dialect with the model’s own audio)', () => {
       ]),
     );
     expect(planned).toEqual({
-      '0.7-characters': 0.0064,
+      '0.7-characters': 0.008,
       '0.7-a': 1.1992,
       '0.7-b': 1.8832,
       '0.7-c': 1.7136,
