@@ -23,10 +23,10 @@
       "n": 1,
       "kind": "talk",
       "beat": "setup",
-      "seconds": 4,
+      "seconds": 5,
       "cast": ["a"],
       "speaker": "a",
-      "line": "حمودي، الوطنية راح تجي هسه. كلشي يشتغل سوة!",
+      "line": "حمودي، الوطنية راح تجي هسه!",
       "delivery": "excited, whispering like a general",
       "visual": "Abu Hassan stands on a plastic chair beside the electricity meter, sweating, pointing at it like a commander",
       "camera": "slow push in"
@@ -38,7 +38,7 @@
       "seconds": 4,
       "cast": ["a", "b"],
       "speaker": "b",
-      "line": "يابه شغلت المبردة والسبلت والغسالة والثلاجة!",
+      "line": "شغّلت المبردة والسبلت والغسالة!",
       "delivery": "proud, out of breath",
       "visual": "Hammoudi holds four plugs next to a crowded power strip, grinning, his father behind him",
       "camera": "handheld"
@@ -62,7 +62,7 @@
       "seconds": 4,
       "cast": ["a"],
       "speaker": "a",
-      "line": "إجت وشافت شكد نريد منها، ورجعت.",
+      "line": "إجت وشافتنا، ورجعت.",
       "delivery": "flat and tired, staring at the camera",
       "visual": "Abu Hassan sits on the floor of the dark room, fanning himself with a plate, staring straight at the camera",
       "camera": "slow pull out"

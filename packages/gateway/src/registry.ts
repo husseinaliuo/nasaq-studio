@@ -141,9 +141,9 @@ export const MODELS: readonly ModelEntry[] = [
     enabled: true,
     unit: 'image',
     // Higgsfield's estimate decides; this is the price its API page showed.
-    prices: [{ resolution: '720p', usd: 0.0032 }],
-    pricesFrom: 'Higgsfield API page, 13 December 2026 (not yet confirmed by the estimate)',
-    costVerified: false,
+    prices: [{ resolution: '720p', usd: 0.004 }],
+    pricesFrom: 'Higgsfield estimate, 14 December 2026 (staging price check, run 49350044519)',
+    costVerified: true,
     toBody: (input) => {
       const i = input as ImageInput;
       return {

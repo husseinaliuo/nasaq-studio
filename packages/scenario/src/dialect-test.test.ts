@@ -5,10 +5,11 @@ import {
   DIALECT_TEST,
   experimentRequests,
   shotKey,
+  shotSeconds,
   type PlannedRequest,
 } from './dialect-test';
 import { DIALECTS, TEMPLATES } from './profiles';
-import { countWords, maxWords } from './schema';
+import { countWords, speechSeconds } from './schema';
 
 const dialect = DIALECTS['ar-IQ-baghdad'];
 const frames = { a: 'https://cdn.example/a.png', b: 'https://cdn.example/b.png' };
@@ -19,7 +20,7 @@ const priceOf = (requests: PlannedRequest[]) =>
   ) / 1e6;
 
 describe('test 0.7 (dialect with the model’s own audio)', () => {
-  it('holds the five lines of the plan, each short enough for its 4 seconds', () => {
+  it('holds the five lines of the plan, each with time to be said in full', () => {
     expect(DIALECT_TEST.lines.map((l) => [l.n, l.speaker])).toEqual([
       [1, 'a'],
       [2, 'a'],
@@ -28,8 +29,18 @@ describe('test 0.7 (dialect with the model’s own audio)', () => {
       [5, 'a'],
     ]);
     expect(DIALECT_TEST.lines[0]!.line).toBe('شنو هذا؟ گلتلك جيب صمون، مو تجيب سمچ!');
+    // Measured in part A: line 1 needed about 6 seconds and 4 cut it off.
+    expect(DIALECT_TEST.lines.map((l) => [l.n, shotSeconds(DIALECT_TEST, l.line)])).toEqual([
+      [1, 7],
+      [2, 6],
+      [3, 6],
+      [4, 6],
+      [5, 8],
+    ]);
     for (const line of DIALECT_TEST.lines) {
-      expect(countWords(line.line)).toBeLessThanOrEqual(maxWords(TEMPLATES.tahshish, 4));
+      const seconds = shotSeconds(DIALECT_TEST, line.line);
+      expect(speechSeconds(TEMPLATES.tahshish, line.line)).toBeLessThanOrEqual(seconds);
+      expect(countWords(line.line)).toBeGreaterThan(0);
     }
   });
 
@@ -66,7 +77,7 @@ describe('test 0.7 (dialect with the model’s own audio)', () => {
   });
 
   it('needs the first frames before any video', () => {
-    expect(() => experimentRequests(DIALECT_TEST, '0.7-b', dialect)).toThrow(RangeError);
+    expect(() => experimentRequests(DIALECT_TEST, '0.7-c1', dialect)).toThrow(RangeError);
     expect(() => experimentRequests(DIALECT_TEST, '0.7-z', dialect, frames)).toThrow(RangeError);
   });
 
@@ -78,11 +89,12 @@ describe('test 0.7 (dialect with the model’s own audio)', () => {
       ]),
     );
     expect(planned).toEqual({
-      '0.7-characters': 0.0064,
+      '0.7-characters': 0.008,
       '0.7-a': 1.1992,
-      '0.7-b': 1.8832,
-      '0.7-c': 1.7136,
-      '0.7-d': 1.2,
+      '0.7-a2': 1.2747,
+      '0.7-c1': 1.2852,
+      '0.7-c2': 1.4994,
+      '0.7-d': 1.95,
     });
     for (const usd of Object.values(planned)) expect(usd).toBeLessThanOrEqual(2);
   });

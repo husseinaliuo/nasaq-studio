@@ -74,7 +74,9 @@ describe('writeScenario', () => {
     expect(outcome).toMatchObject({ kind: 'scenario', answers: 2, costUsd: 0.021 });
     const [first, second] = model.requests;
     expect(second!.system).toBe(first!.system);
-    expect(second!.prompt).toContain('- shots[0].line: has 12 words; at most 11 fit in 4 seconds');
+    expect(second!.prompt).toContain(
+      '- shots[0].line: needs about 7.9 seconds to be said in full, but the shot has 5: shorten the line or lengthen the shot',
+    );
     expect(second!.prompt).toContain(`<previous>${tooLong}</previous>`);
   });
 
@@ -85,7 +87,9 @@ describe('writeScenario', () => {
       kind: 'failed',
       reason: 'invalid',
       answers: 2,
-      issues: ['shots[0].line: has 12 words; at most 11 fit in 4 seconds'],
+      issues: [
+        'shots[0].line: needs about 7.9 seconds to be said in full, but the shot has 5: shorten the line or lengthen the shot',
+      ],
     });
     expect(model.requests).toHaveLength(2);
   });

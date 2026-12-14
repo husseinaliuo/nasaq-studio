@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { TEMPLATES } from './profiles';
-import { countWords, maxWords, outputJsonSchema, readScenario } from './schema';
+import {
+  countPauses,
+  countWords,
+  maxWords,
+  outputJsonSchema,
+  readScenario,
+  speechSeconds,
+} from './schema';
 import { SCENARIO_ANSWERS } from './testing';
 
 const T = TEMPLATES.tahshish;
@@ -35,9 +42,9 @@ describe('readScenario', () => {
     expect(reading.kind).toBe('scenario');
     if (reading.kind !== 'scenario') return;
     const { scenario } = reading;
-    expect(scenario.totalSeconds).toBe(14);
+    expect(scenario.totalSeconds).toBe(15);
     expect(scenario.shots.map((s) => [s.n, s.kind, s.beat, s.seconds])).toEqual([
-      [1, 'talk', 'setup', 4],
+      [1, 'talk', 'setup', 5],
       [2, 'talk', 'escalation', 4],
       [3, 'silent', 'reaction', 2],
       [4, 'talk', 'punchline', 4],
@@ -45,7 +52,7 @@ describe('readScenario', () => {
     expect(scenario.shots[2]).not.toHaveProperty('line');
     expect(scenario.shots[3]).toMatchObject({
       speaker: 'a',
-      line: 'إجت وشافت شكد نريد منها، ورجعت.',
+      line: 'إجت وشافتنا، ورجعت.',
     });
   });
 
@@ -80,7 +87,7 @@ describe('readScenario', () => {
       (a) => {
         a.shots[0]!.line = 'حمودي الوطنية راح تجي هسه وكلشي لازم يشتغل سوة بسرعة يابه گوم';
       },
-      'shots[0].line: has 12 words; at most 11 fit in 4 seconds',
+      'shots[0].line: needs about 7.9 seconds to be said in full, but the shot has 5: shorten the line or lengthen the shot',
     ],
     [
       'Latin letters in a line',
@@ -227,9 +234,16 @@ describe('words per second', () => {
     expect(countWords('يابه — شنو؟')).toBe(2);
   });
 
-  it('fits 11 words in a 4-second talk shot and 16 in 6 seconds', () => {
-    expect(maxWords(T, 4)).toBe(11);
-    expect(maxWords(T, 6)).toBe(16);
+  it('fits 5 words in a 4-second talk shot and 8 in 6 seconds, at a real speaking pace', () => {
+    expect(maxWords(T, 4)).toBe(5);
+    expect(maxWords(T, 6)).toBe(8);
+  });
+
+  it('adds a pause for each mark inside a line, not the one that ends it', () => {
+    expect(countPauses('شنو هذا؟ گلتلك جيب صمون، مو تجيب سمچ!')).toBe(2);
+    expect(countPauses('چا ليش ما گلتلي إن الامتحان باچر؟')).toBe(0);
+    // 8 words, 2 pauses: 0.5 + 8 / 1.8 + 2 × 0.4 + 0.7 seconds.
+    expect(speechSeconds(T, 'شنو هذا؟ گلتلك جيب صمون، مو تجيب سمچ!')).toBe(6.4);
   });
 });
 

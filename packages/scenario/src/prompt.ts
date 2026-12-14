@@ -48,7 +48,7 @@ Shape: setup, then escalation, then the punchline. The punchline is the last spo
 
 # The shots
 - ${t.shots.min} to ${t.shots.max} shots, ${t.totalSeconds.min} to ${t.totalSeconds.max} seconds in total, numbered from 1, at least two of them talk shots.
-- talk: exactly one character says one line, ${t.talkSeconds.min} to ${t.talkSeconds.max} seconds. At most ${t.maxWordsPerSecond} words per second of the shot (a ${example}-second shot holds at most ${maxWords(t, example)} words). speaker is that character's id, and the character is in cast.
+- talk: exactly one character says one line, ${t.talkSeconds.min} to ${t.talkSeconds.max} seconds. The whole line must be said inside the shot: people speak about ${t.speech.wordsPerSecond} words per second, each comma or question mark inside the line adds a ${t.speech.pauseSeconds}-second pause, and the shot keeps ${t.speech.leadSeconds} seconds before and ${t.speech.tailSeconds} after (a ${example}-second shot holds at most ${maxWords(t, example)} words with no pause). Prefer short lines. speaker is that character's id, and the character is in cast.
 - silent: nobody speaks, ${t.silentSeconds.min} to ${t.silentSeconds.max} seconds, speaker "none", line "" and delivery "". It becomes a still image with a slow camera move: good for a reaction or a telling detail (the electricity meter, an empty fridge).
 - beat: setup, escalation, punchline (exactly one: the last talk shot) or reaction.
 - line: Arabic script only, no quotation marks, no Latin letters, numbers written as words.

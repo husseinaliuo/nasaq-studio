@@ -56,7 +56,17 @@ export const TemplateSchema = z.strictObject({
   talkSeconds: range(1, 15),
   silentSeconds: range(1, 10),
   characters: range(1, 2),
-  maxWordsPerSecond: z.number().positive().max(5),
+  /**
+   * How fast a line is said (measured in test 0.7: a 7-word line with two pauses needs about
+   * 6 seconds, and 4 seconds cut it off): words per second, a pause for each mark inside the
+   * line, and room before and after so the model never cuts the last word.
+   */
+  speech: z.strictObject({
+    wordsPerSecond: z.number().positive().max(5),
+    pauseSeconds: z.number().min(0).max(2),
+    leadSeconds: z.number().min(0).max(2),
+    tailSeconds: z.number().min(0).max(2),
+  }),
   visualStyle: z.string().min(3),
   /** Lower case: structured outputs may change the case of enum values. */
   cameraMoves: z
