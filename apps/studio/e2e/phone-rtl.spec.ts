@@ -74,3 +74,14 @@ test('API health answers from the same address', async ({ request }) => {
     checks: { database: 'ok', storage: 'ok' },
   });
 });
+
+test('sign-in page: phone field typed left to right, fits a 360px phone', async ({ page }) => {
+  await page.goto('/sign-in');
+  await expectArabicRtl(page);
+  await expect(page.getByRole('heading', { name: arIQ.auth.title, level: 1 })).toBeVisible();
+  const phone = page.getByLabel(arIQ.auth.phoneLabel);
+  await expect(phone).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('button', { name: arIQ.auth.sendCode })).toBeVisible();
+  await expectFitsScreen(page);
+  await page.screenshot({ path: 'e2e-results/sign-in-360.png', fullPage: true });
+});
