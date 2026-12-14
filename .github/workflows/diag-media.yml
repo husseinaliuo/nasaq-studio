@@ -1,0 +1,27 @@
+name: Diagnose media links (temporary)
+on:
+  push:
+    branches: [diag/media-links]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Open each kept link; print status and headers only, never the link
+        run: |
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/b5b9adc9-059a-449b-a20e-b2b4dddd040c/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"sql":"SELECT r2_key, url FROM review_links ORDER BY r2_key"}' > rows.json
+          jq -r '.result[0].results[] | "\(.r2_key)\t\(.url)"' rows.json | while IFS=$'\t' read -r key url; do
+            echo "=== $key"
+            echo "--- plain GET (first 300 bytes of body if not media)"
+            curl -sS -D - -o body.bin "$url" | grep -iE '^(HTTP|content-type|content-length|content-range|accept-ranges|cross-origin|location)'
+            file body.bin; head -c 300 body.bin | strings | head -5
+            echo "--- browser-like navigation with Range"
+            curl -sS -D - -o /dev/null -H 'Range: bytes=0-1' -H 'Sec-Fetch-Mode: navigate' -H 'Sec-Fetch-Dest: document' -H 'Accept: text/html' "$url" | grep -iE '^(HTTP|content-type|content-length|content-range)'
+          done
