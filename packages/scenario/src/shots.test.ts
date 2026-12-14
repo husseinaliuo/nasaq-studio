@@ -19,7 +19,7 @@ describe('shot prompts', () => {
         'Setting: A small Baghdad living room on a July afternoon, blazing heat outside, curtains half closed, a dusty air cooler in the corner.',
         'Camera: slow push in.',
         'Speaker: an Iraqi man in his fifties, heavy build, thick grey mustache, white dishdasha, a small towel on his shoulder, with a deep, hoarse voice.',
-        'In Iraqi Baghdadi Arabic dialect, excited, whispering like a general, the speaker says: "حمودي، الوطنية راح تجي هسه. كلشي يشتغل سوة!"',
+        'In Iraqi Baghdadi Arabic dialect, excited, whispering like a general, the speaker says: "حمودي، الوطنية راح تجي هسه!"',
         'Only this person speaks.',
         'Style: photorealistic, natural light, everyday Baghdad homes, shops and streets, warm colours.',
       ].join(' '),
@@ -31,7 +31,7 @@ describe('shot prompts', () => {
     expect(talks).toHaveLength(3);
     for (const p of talks) expect(p.video!.split('"')).toHaveLength(3);
     expect(prompts[1]!.video).toContain('Speaker: his son, about twenty');
-    expect(prompts[1]!.video).toContain('"يابه شغلت المبردة والسبلت والغسالة والثلاجة!"');
+    expect(prompts[1]!.video).toContain('"شغّلت المبردة والسبلت والغسالة!"');
   });
 
   it('makes a silent shot a still with a camera move, not a video', () => {

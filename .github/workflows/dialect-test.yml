@@ -2,8 +2,10 @@ name: Dialect test (0.7)
 
 # Test 0.7 on staging, one part at a time (packages/scenario/data/dialect-test.json):
 #   0.7-characters  the two first frames (Soul 2), needed before any video
-#   0.7-a           line 1 on Seedance, Kling and Wan
-#   0.7-b / c / d   lines 2 to 5 on Seedance / Kling / Wan
+#   0.7-a           line 1 on Seedance, Kling and Wan (4 seconds: too short, kept for the record)
+#   0.7-a2          line 1 again on Kling and Wan, as long as the line needs
+#   0.7-c1 / c2     lines 2-3 / 4-5 on Kling
+#   0.7-d           lines 2 to 5 on Wan
 # "start" sends real requests to Higgsfield and COSTS MONEY. The gateway prices each request
 # first and refuses it if the part would pass 2 USD or Higgsfield would pass 15 USD in all
 # (decision 3). Starting a part again sends nothing twice.
@@ -21,8 +23,9 @@ on:
         options:
           - 0.7-characters
           - 0.7-a
-          - 0.7-b
-          - 0.7-c
+          - 0.7-a2
+          - 0.7-c1
+          - 0.7-c2
           - 0.7-d
       action:
         description: check = look only (free), start = send (costs money)

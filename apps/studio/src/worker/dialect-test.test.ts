@@ -230,16 +230,13 @@ describe('test 0.7 on staging', () => {
         { providerUsd: 15, experimentUsd: 2 },
       );
     }
-    // 14.008 used: two Seedance shots (0.4708 each) fit, the third would pass 15.
-    const part = await json(await call('/dialect-test/start', { experiment: '0.7-b' }));
-    expect(part.jobs.map((j) => j.key)).toEqual([
-      '0.7:line-2:hf-seedance-2.5-i2v',
-      '0.7:line-3:hf-seedance-2.5-i2v',
-    ]);
+    // 14.008 used: one 6-second Kling shot (0.6426) fits, the second would pass 15.
+    const part = await json(await call('/dialect-test/start', { experiment: '0.7-c1' }));
+    expect(part.jobs.map((j) => j.key)).toEqual(['0.7:line-2:hf-kling-3.0-std-i2v:6s']);
     expect(part.refused).toMatchObject({ code: 'BUDGET_EXCEEDED' });
-    expect(part.refused?.message).toContain('higgsfield has used 14.9496 of 15 USD');
-    // Nothing was sent for lines 4 and 5.
-    expect(videoSubmits()).toHaveLength(2);
+    expect(part.refused?.message).toContain('higgsfield has used 14.6506 of 15 USD');
+    // Nothing was sent for line 3.
+    expect(videoSubmits()).toHaveLength(1);
   });
 
   it('reports what has been spent', async () => {

@@ -164,9 +164,27 @@ export function countWords(line: string): number {
   return line.split(/\s+/u).filter((token) => /\p{L}/u.test(token)).length;
 }
 
-/** The most words a talk shot of this length may hold, so the model can say it in time. */
+/** Pause marks inside a line (not the one that ends it): each adds a short pause to the speech. */
+export function countPauses(line: string): number {
+  const inside = line.trim().replace(/[؟?!.،,؛…]+$/u, '');
+  return (inside.match(/[؟?!.،,؛…]+/gu) ?? []).length;
+}
+
+/** About how long saying the line takes, with room before and after, in tenths of a second. */
+export function speechSeconds(template: Template, line: string): number {
+  const s = template.speech;
+  const seconds =
+    s.leadSeconds +
+    countWords(line) / s.wordsPerSecond +
+    countPauses(line) * s.pauseSeconds +
+    s.tailSeconds;
+  return Math.round(seconds * 10) / 10;
+}
+
+/** The most words (with no pause) a talk shot of this length may hold, so all of it is said. */
 export function maxWords(template: Template, seconds: number): number {
-  return Math.floor(template.maxWordsPerSecond * seconds);
+  const s = template.speech;
+  return Math.max(0, Math.floor((seconds - s.leadSeconds - s.tailSeconds) * s.wordsPerSecond));
 }
 
 function check(out: RawOutput, t: Template): string[] {
@@ -217,10 +235,12 @@ function check(out: RawOutput, t: Template): string[] {
       arabic(`${path}.line`, shot.line, 200);
       if (DIGIT.test(shot.line)) add(`${path}.line`, 'must write numbers as words');
       if (QUOTE.test(shot.line)) add(`${path}.line`, 'must not contain quotation marks');
-      const words = countWords(shot.line);
-      const limit = maxWords(t, shot.seconds);
-      if (words > limit) {
-        add(`${path}.line`, `has ${words} words; at most ${limit} fit in ${shot.seconds} seconds`);
+      const needs = speechSeconds(t, shot.line);
+      if (needs > shot.seconds) {
+        add(
+          `${path}.line`,
+          `needs about ${needs} seconds to be said in full, but the shot has ${shot.seconds}: shorten the line or lengthen the shot`,
+        );
       }
       english(`${path}.delivery`, shot.delivery, 2, 80);
     } else {

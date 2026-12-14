@@ -38,8 +38,9 @@ describe('systemPrompt', () => {
   it("carries the template's limits and every refusal reason", () => {
     expect(prompt).toContain('a 10 to 15 second video');
     expect(prompt).toContain('3 to 5 shots, 10 to 15 seconds in total');
-    expect(prompt).toContain('4 to 6 seconds. At most 2.75 words per second');
-    expect(prompt).toContain('a 4-second shot holds at most 11 words');
+    expect(prompt).toContain('4 to 6 seconds. The whole line must be said inside the shot');
+    expect(prompt).toContain('about 1.8 words per second');
+    expect(prompt).toContain('a 4-second shot holds at most 5 words with no pause');
     expect(prompt).toContain('2 to 3 seconds, speaker "none"');
     expect(prompt).toContain(`camera: one of ${template.cameraMoves.join(', ')}.`);
     expect(prompt).toContain('Vertical 9:16 frames.');

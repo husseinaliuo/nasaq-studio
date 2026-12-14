@@ -1,7 +1,10 @@
 {
   "id": "0.7",
   "about": "Dialect test with the video model's own audio: the five Iraqi lines of the Phase 0 plan, each a 4-second shot, on three models, with the same first frame of each character for every model.",
-  "seconds": 4,
+  "seconds": {
+    "min": 4,
+    "max": 10
+  },
   "characters": [
     {
       "id": "a",
@@ -58,19 +61,50 @@
     }
   ],
   "models": [
-    { "modelId": "hf-seedance-2.5-i2v", "resolution": "480p" },
-    { "modelId": "hf-kling-3.0-std-i2v", "resolution": "720p" },
-    { "modelId": "hf-wan-3.0-i2v", "resolution": "720p" }
+    {
+      "modelId": "hf-seedance-2.5-i2v",
+      "resolution": "480p"
+    },
+    {
+      "modelId": "hf-kling-3.0-std-i2v",
+      "resolution": "720p"
+    },
+    {
+      "modelId": "hf-wan-3.0-i2v",
+      "resolution": "720p"
+    }
   ],
   "experiments": [
-    { "id": "0.7-characters", "lines": [], "models": [] },
+    {
+      "id": "0.7-characters",
+      "lines": [],
+      "models": []
+    },
     {
       "id": "0.7-a",
       "lines": [1],
-      "models": ["hf-seedance-2.5-i2v", "hf-kling-3.0-std-i2v", "hf-wan-3.0-i2v"]
+      "models": ["hf-seedance-2.5-i2v", "hf-kling-3.0-std-i2v", "hf-wan-3.0-i2v"],
+      "seconds": 4
     },
-    { "id": "0.7-b", "lines": [2, 3, 4, 5], "models": ["hf-seedance-2.5-i2v"] },
-    { "id": "0.7-c", "lines": [2, 3, 4, 5], "models": ["hf-kling-3.0-std-i2v"] },
-    { "id": "0.7-d", "lines": [2, 3, 4, 5], "models": ["hf-wan-3.0-i2v"] }
+    {
+      "id": "0.7-a2",
+      "lines": [1],
+      "models": ["hf-kling-3.0-std-i2v", "hf-wan-3.0-i2v"]
+    },
+    {
+      "id": "0.7-c1",
+      "lines": [2, 3],
+      "models": ["hf-kling-3.0-std-i2v"]
+    },
+    {
+      "id": "0.7-c2",
+      "lines": [4, 5],
+      "models": ["hf-kling-3.0-std-i2v"]
+    },
+    {
+      "id": "0.7-d",
+      "lines": [2, 3, 4, 5],
+      "models": ["hf-wan-3.0-i2v"]
+    }
   ]
 }

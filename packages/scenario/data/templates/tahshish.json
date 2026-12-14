@@ -3,12 +3,32 @@
   "name": "تحشيش",
   "description": "a very short Iraqi comedy sketch (tahshish)",
   "aspectRatio": "9:16",
-  "totalSeconds": { "min": 10, "max": 15 },
-  "shots": { "min": 3, "max": 5 },
-  "talkSeconds": { "min": 4, "max": 6 },
-  "silentSeconds": { "min": 2, "max": 3 },
-  "characters": { "min": 1, "max": 2 },
-  "maxWordsPerSecond": 2.75,
+  "totalSeconds": {
+    "min": 10,
+    "max": 15
+  },
+  "shots": {
+    "min": 3,
+    "max": 5
+  },
+  "talkSeconds": {
+    "min": 4,
+    "max": 6
+  },
+  "silentSeconds": {
+    "min": 2,
+    "max": 3
+  },
+  "characters": {
+    "min": 1,
+    "max": 2
+  },
+  "speech": {
+    "wordsPerSecond": 1.8,
+    "pauseSeconds": 0.4,
+    "leadSeconds": 0.5,
+    "tailSeconds": 0.7
+  },
   "visualStyle": "photorealistic, natural light, everyday Baghdad homes, shops and streets, warm colours",
   "cameraMoves": ["static", "slow push in", "slow pull out", "pan left", "pan right", "handheld"]
 }

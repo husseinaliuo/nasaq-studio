@@ -1,7 +1,8 @@
 import type { ImageInput, ImageToVideoInput } from '@nasaq/gateway';
 import { z } from 'zod';
 import data from '../data/dialect-test.json';
-import type { DialectProfile } from './profiles';
+import { TEMPLATES, type DialectProfile } from './profiles';
+import { speechSeconds } from './schema';
 
 /*
  * Test 0.7: does the video model's own audio speak Baghdadi? The lines, the characters and
@@ -22,7 +23,8 @@ const DialectTestSchema = z
   .strictObject({
     id: z.string(),
     about: z.string(),
-    seconds: z.number().int().min(3).max(15),
+    /** The shot lengths every model in the test accepts; each line gets what it needs within. */
+    seconds: z.strictObject({ min: z.number().int().min(3), max: z.number().int().max(15) }),
     characters: z
       .array(
         z.strictObject({
@@ -55,8 +57,10 @@ const DialectTestSchema = z
     experiments: z
       .array(
         z.strictObject({
-          id: z.string().regex(/^[0-9.]+-[a-z]+$/),
+          id: z.string().regex(/^[0-9.]+-[a-z0-9]+$/),
           lines: z.array(z.number().int()),
+          /** A fixed length, for a part already run that way (0.7-a, 4 seconds). */
+          seconds: z.number().int().min(3).max(15).optional(),
           models: z.array(z.string()),
         }),
       )
@@ -93,7 +97,18 @@ export const CHARACTERS_EXPERIMENT = '0.7-characters';
 
 /** The same request always gets the same key, so starting an experiment twice sends nothing twice. */
 export const characterKey = (characterId: string) => `0.7:character:${characterId}`;
-export const shotKey = (n: number, modelId: string) => `0.7:line-${n}:${modelId}`;
+/**
+ * The key of one shot. The length is part of it, so a longer retake of a line is a new request
+ * (the 4-second takes of part A keep their old keys).
+ */
+export const shotKey = (n: number, modelId: string, seconds?: number) =>
+  `0.7:line-${n}:${modelId}${seconds === undefined ? '' : `:${seconds}s`}`;
+
+/** Whole seconds to say the line in full (the tahshish speech rule), within what the models take. */
+export function shotSeconds(test: DialectTest, line: string): number {
+  const needs = Math.ceil(speechSeconds(TEMPLATES.tahshish, line));
+  return Math.min(test.seconds.max, Math.max(test.seconds.min, needs));
+}
 
 export function characterInput(character: DialectTestCharacter): ImageInput {
   return { prompt: character.image, resolution: '720p', aspectRatio: '9:16' };
@@ -153,16 +168,17 @@ export function experimentRequests(
     const model = test.models.find((m) => m.modelId === modelId)!;
     for (const n of experiment.lines) {
       const line = test.lines.find((l) => l.n === n)!;
+      const seconds = experiment.seconds ?? shotSeconds(test, line.line);
       const imageUrl = imageUrls[line.speaker];
       if (!imageUrl) throw new RangeError(`No first frame yet for character "${line.speaker}"`);
       requests.push({
-        key: shotKey(n, modelId),
+        key: experiment.seconds ? shotKey(n, modelId) : shotKey(n, modelId, seconds),
         modelId,
         line: n,
         input: {
           prompt: shotPrompt(test, line, dialect),
           imageUrl,
-          durationS: test.seconds,
+          durationS: seconds,
           resolution: model.resolution,
           withAudio: true,
           aspectRatio: '9:16',
