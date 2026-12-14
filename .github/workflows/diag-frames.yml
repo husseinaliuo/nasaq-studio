@@ -1,0 +1,31 @@
+name: Diagnose first frames (temporary)
+on:
+  push:
+    branches: [diag/first-frame]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Compare each video's frames with its character image (scores only, no links)
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          q() { curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/b5b9adc9-059a-449b-a20e-b2b4dddd040c/query" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' -d "{\"sql\":\"$1\"}"; }
+          q "SELECT j.idempotency_key AS k, r.url AS u FROM review_links r JOIN gateway_jobs j ON j.id = r.job_id WHERE r.experiment = '0.7-characters'" | jq -r '.result[0].results[] | "\(.k)\t\(.u)"' | while IFS=$'\t' read -r k u; do curl -sS -o "${k##*:}.png" "$u"; done
+          ls -la a.png b.png | awk '{print $5, $9}'
+          q "SELECT j.idempotency_key AS k, r.url AS u FROM review_links r JOIN gateway_jobs j ON j.id = r.job_id WHERE r.experiment IN ('0.7-a2','0.7-c1','0.7-c2','0.7-d') ORDER BY j.idempotency_key" > vids.json
+          jq -r '.result[0].results[] | "\(.k)\t\(.u)"' vids.json | while IFS=$'\t' read -r k u; do
+            line=$(echo "$k" | sed -E 's/.*line-([0-9]).*/\1/'); case $line in 1|2|5) c=a;; *) c=b;; esac
+            curl -sS -o v.mp4 "$u"
+            dims=$(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 v.mp4)
+            score() { ffmpeg -nostats -ss "$1" -i v.mp4 -i $c.png -frames:v 1 -lavfi "[0:v]scale=360:640,format=gray[x];[1:v]scale=360:640,format=gray[y];[x][y]ssim" -f null - 2>&1 | grep -oE "All:[0-9.]+" ; }
+            last=$(ffprobe -v error -show_entries format=duration -of csv=p=0 v.mp4); end=$(echo "$last - 0.2" | bc)
+            echo "$k char=$c video=$dims ssim_first=$(score 0) ssim_mid=$(score 2.5) ssim_end=$(score $end)"
+          done
+          echo "reference: same image vs itself"; ffmpeg -nostats -i a.png -i a.png -lavfi "[0:v]scale=360:640,format=gray[x];[1:v]scale=360:640,format=gray[y];[x][y]ssim" -f null - 2>&1 | grep -oE "All:[0-9.]+"
+          echo "reference: a vs b"; ffmpeg -nostats -i a.png -i b.png -lavfi "[0:v]scale=360:640,format=gray[x];[1:v]scale=360:640,format=gray[y];[x][y]ssim" -f null - 2>&1 | grep -oE "All:[0-9.]+"
