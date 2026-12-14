@@ -56,6 +56,151 @@ export const MODELS: readonly ModelEntry[] = [
     note: 'Main candidate: Arabic is one of its 11 dialogue languages. 480p or 720p, 4 to 30 s.',
   },
   {
+    id: 'hf-kling-4.5-preview-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'kling-video/v4.5-preview/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [
+      { resolution: '480p', usd: 0.049 },
+      { resolution: '1080p', usd: 0.197 },
+    ],
+    pricesFrom:
+      'Higgsfield estimate, 15 December 2026 (price probe): 480p is a draft; finishing a draft at 1080p is billed again at 0.197',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return {
+        prompt: v.prompt,
+        image_url: v.imageUrl,
+        duration: v.durationS,
+        resolution: v.resolution,
+        // 480p is the draft mode (its own rate in the price text).
+        draft: v.resolution === '480p',
+      };
+    },
+    units: seconds,
+    note: 'Native audio and dialogue, plans its own shots, 3 to 45 s. Strict schema.',
+  },
+  {
+    id: 'hf-minimax-h3-highspeed-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'minimax/h3-highspeed/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [{ usd: 0.06 }],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe): 0.90 for 15 s',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return { prompt: v.prompt, image_url: v.imageUrl, duration: v.durationS };
+    },
+    units: seconds,
+    note: 'Fast. Native stereo audio; Arabic is one of its 11 dialogue languages. 4 to 15 s, no resolution field.',
+  },
+  {
+    id: 'hf-minimax-h3-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'minimax/h3/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [{ usd: 0.13 }],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe): 1.95 for 15 s',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return { prompt: v.prompt, image_url: v.imageUrl, duration: v.durationS };
+    },
+    units: seconds,
+    note: '4 to 15 s.',
+  },
+  {
+    id: 'hf-kling-4.0-flash-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'kling-video/v4.0-flash/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [{ usd: 0.094 }],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe): 1.41 for 15 s',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return { prompt: v.prompt, image_url: v.imageUrl, duration: v.durationS };
+    },
+    units: seconds,
+    note: '720p.',
+  },
+  {
+    id: 'hf-kling-4.0-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'kling-video/v4.0/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [
+      { resolution: '720p', usd: 0.1257 },
+      { resolution: '1080p', usd: 0.1879 },
+    ],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe) (rate text; HDR extra)',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return {
+        prompt: v.prompt,
+        image_url: v.imageUrl,
+        duration: v.durationS,
+        resolution: v.resolution,
+      };
+    },
+    units: seconds,
+    note: 'Stereo audio and lip-sync, 3 to 30 s.',
+  },
+  {
+    id: 'hf-happy-horse-1-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'alibaba/happy-horse/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [{ usd: 0.14 }],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe): 2.10 for 15 s',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return { prompt: v.prompt, image_url: v.imageUrl, duration: v.durationS };
+    },
+    units: seconds,
+    note: 'Alibaba: expressive acting, multilingual dialogue.',
+  },
+  {
+    id: 'hf-happy-horse-1.1-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'alibaba/happy-horse/v1.1/image-to-video',
+    verification: 'estimate',
+    enabled: true,
+    unit: 'second',
+    prices: [{ usd: 0.18 }],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe): 2.70 for 15 s',
+    costVerified: true,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return { prompt: v.prompt, image_url: v.imageUrl, duration: v.durationS };
+    },
+    units: seconds,
+    note: 'Alibaba, up to 45 s.',
+  },
+  {
     id: 'hf-wan-2.6-i2v',
     capability: 'image_to_video',
     provider: 'higgsfield',
@@ -63,10 +208,10 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'template',
     enabled: true,
     unit: 'second',
-    // No price until Higgsfield's estimate gives one: we never guess.
-    prices: [],
-    pricesFrom: 'none yet (the free estimate decides)',
-    costVerified: false,
+    prices: [{ usd: 0.0752 }],
+    pricesFrom:
+      'Higgsfield estimate rate text, 15 December 2026 (price probe), same at 480p and 720p',
+    costVerified: true,
     toBody: (input) => {
       const v = asVideo(input);
       return {

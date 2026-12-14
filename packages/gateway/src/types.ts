@@ -10,7 +10,8 @@ export type ProviderId = 'higgsfield' | 'fal';
  * - template: Higgsfield's official app template (higgsfield-ai/app-templates)
  * - unverified: not confirmed yet; the gateway refuses to call it
  */
-export type Verification = 'docs' | 'template' | 'unverified';
+/** estimate: Higgsfield's free estimate answered for this path with our account. */
+export type Verification = 'docs' | 'template' | 'estimate' | 'unverified';
 
 export type CostUnit = 'second' | 'image';
 export type Resolution = '480p' | '720p' | '1080p';
