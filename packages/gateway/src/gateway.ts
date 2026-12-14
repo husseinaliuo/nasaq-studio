@@ -75,14 +75,12 @@ export class Gateway {
   async estimate(
     modelId: string,
     input: GatewayInput,
-  ): Promise<{ usd: number; source: CostSource }> {
+  ): Promise<{ usd: number; credits?: number; source: CostSource }> {
     const model = this.usableModel(modelId);
     const provider = this.providerFor(model);
     if (provider.estimate) {
-      return {
-        usd: await provider.estimate(model.path, model.toBody(input)),
-        source: 'provider_estimate',
-      };
+      const estimate = await provider.estimate(model.path, model.toBody(input));
+      return { ...estimate, source: 'provider_estimate' };
     }
     return { usd: model.units(input) * model.costPerUnitUsd, source: 'registry' };
   }
@@ -271,10 +269,8 @@ export class Gateway {
   ) {
     if (this.useProviderEstimate && provider.estimate) {
       try {
-        return {
-          usd: await provider.estimate(model.path, body),
-          source: 'provider_estimate' as const,
-        };
+        const { usd } = await provider.estimate(model.path, body);
+        return { usd, source: 'provider_estimate' as const };
       } catch {
         // A missing estimate never blocks a generation; the registry price is the fallback.
       }

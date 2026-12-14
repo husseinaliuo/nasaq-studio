@@ -89,4 +89,20 @@ describe('POST /api/internal/estimate', () => {
       error: { code: 'NOT_FOUND' },
     });
   });
+
+  it('shows the raw answer, without the key, when Higgsfield answers in a shape we cannot read', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json({ price: { credits: '8' }, echo: 'key-secret-value-123' }),
+    );
+    const res = await post(env({ HF_API_KEY: 'key-id-value-123:key-secret-value-123' }));
+    const body = (await res.json()) as {
+      results: Array<{ ok: boolean; error?: { code: string; raw?: string } }>;
+    };
+    const first = body.results[0]!;
+    expect(first.ok).toBe(false);
+    expect(first.error?.code).toBe('BAD_RESPONSE');
+    expect(first.error?.raw).toContain('"credits":"8"');
+    expect(first.error?.raw).not.toContain('key-secret-value-123');
+    expect(first.error?.raw).not.toContain('key-id-value-123');
+  });
 });

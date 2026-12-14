@@ -82,13 +82,14 @@ internal.post('/estimate', async (c) => {
         withAudio: true,
       };
       try {
-        const { usd } = await gateway.estimate(modelId, input);
+        const { usd, credits } = await gateway.estimate(modelId, input);
         return {
           modelId,
           path: model?.path,
           resolution,
           ok: true,
           usd,
+          ...(credits !== undefined ? { credits } : {}),
           perSecond: Number((usd / PROBE_SECONDS).toFixed(4)),
           listedPerSecond: model?.costPerUnitUsd,
         };
@@ -100,6 +101,8 @@ internal.post('/estimate', async (c) => {
                 status: err.httpStatus,
                 message: err.message,
                 correlationId: err.correlationId,
+                // The provider's answer with secrets and URL signatures removed, so we can see it.
+                ...(err.raw ? { raw: err.raw } : {}),
               }
             : { code: 'INTERNAL' };
         if (!(err instanceof GatewayError)) console.error('Estimate failed', err);

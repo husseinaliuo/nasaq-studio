@@ -25,6 +25,8 @@ export interface GatewayErrorOptions {
   httpStatus?: number;
   retryAfterMs?: number;
   correlationId?: string;
+  /** A safe copy of the provider's answer (see describeRaw), for reports. */
+  raw?: string;
 }
 
 export class GatewayError extends Error {
@@ -34,6 +36,7 @@ export class GatewayError extends Error {
   readonly httpStatus: number | undefined;
   readonly retryAfterMs: number | undefined;
   readonly correlationId: string | undefined;
+  readonly raw: string | undefined;
 
   constructor(code: GatewayErrorCode, message: string, options: GatewayErrorOptions = {}) {
     super(message);
@@ -44,6 +47,7 @@ export class GatewayError extends Error {
     this.httpStatus = options.httpStatus;
     this.retryAfterMs = options.retryAfterMs;
     this.correlationId = options.correlationId;
+    this.raw = options.raw;
   }
 }
 
