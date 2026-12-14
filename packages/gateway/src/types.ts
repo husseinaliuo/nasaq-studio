@@ -13,21 +13,26 @@ export type ProviderId = 'higgsfield' | 'fal';
 export type Verification = 'docs' | 'template' | 'unverified';
 
 export type CostUnit = 'second' | 'image';
+export type Resolution = '480p' | '720p' | '1080p';
+export type AspectRatio = '9:16' | '1:1' | '16:9';
 
 /** The one input shape the pipeline uses for a talking or moving shot. */
 export interface ImageToVideoInput {
   prompt: string;
   imageUrl: string;
   durationS: number;
-  resolution: '480p' | '720p' | '1080p';
+  resolution: Resolution;
   /** Native audio: dialogue in quotes inside the prompt becomes speech with lip-sync. */
   withAudio: boolean;
+  /** Only for models that ask for it (Wan 3.0); the others follow the image. 9:16 by default. */
+  aspectRatio?: AspectRatio;
 }
 
 export interface ImageInput {
   prompt: string;
   referenceUrls?: string[];
-  aspectRatio?: '9:16' | '1:1' | '16:9';
+  aspectRatio?: AspectRatio;
+  resolution?: Resolution;
 }
 
 export interface UpscaleInput {
@@ -47,8 +52,14 @@ export interface ModelEntry {
   verification: Verification;
   enabled: boolean;
   unit: CostUnit;
-  /** Our best known price. Higgsfield's estimate endpoint is the authority when it answers. */
-  costPerUnitUsd: number;
+  /**
+   * Our price list, by resolution and audio. The provider's own estimate is the authority when it
+   * answers; this list is used when it does not. A request no row matches has no price, and the
+   * gateway refuses to send it rather than guess (see prices.ts).
+   */
+  prices: readonly PriceRow[];
+  /** Where the prices come from, and when they were read. */
+  pricesFrom: string;
   costVerified: boolean;
   /** Model to try when this one fails before producing anything. */
   fallbackId?: string;
@@ -57,6 +68,15 @@ export interface ModelEntry {
   /** How many cost units this input uses. */
   units: (input: GatewayInput) => number;
   note?: string;
+}
+
+/** One price in a model's list. A field left out matches any value of it. */
+export interface PriceRow {
+  resolution?: Resolution;
+  /** With native audio (true) or silent (false). */
+  audio?: boolean;
+  /** USD per unit of the model (a second of video, or an image). */
+  usd: number;
 }
 
 export type JobStatus =
@@ -75,10 +95,11 @@ export interface MediaOutput {
 }
 
 /**
- * Where a job's cost came from: an amount the provider quoted, our sum from the provider's own
- * per-second rate text (standard rate, before any account discount), or our price list.
+ * Where a cost came from: an amount the provider quoted, our sum from the provider's own
+ * per-second rate text (standard rate, before any account discount), our price list, or the
+ * provider's token counts times our token prices (text).
  */
-export type CostSource = 'provider_estimate' | 'provider_rate' | 'registry';
+export type CostSource = 'provider_estimate' | 'provider_rate' | 'registry' | 'usage';
 
 export interface JobRecord {
   id: string;
@@ -101,6 +122,14 @@ export interface JobRecord {
   fallbackFrom?: string;
   /** Set on a job that failed over: the job that replaced it. */
   replacedBy?: string;
+  /** Why no fallback was sent for a failed job (no key, no budget, no price...). */
+  fallbackSkipped?: string;
+  /** The test this job belongs to; the budget limits spend per experiment. */
+  experiment?: string;
+  /** Its line in the spend ledger. */
+  spendId?: string;
+  /** Where its outputs were copied in our storage (R2). */
+  storedKeys?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -138,6 +167,8 @@ export interface TextRequest {
   jsonSchema?: Record<string, unknown>;
   /** Covers thinking and the answer together. */
   maxTokens: number;
+  /** Groups its cost in the spend ledger. Text is recorded there, never capped. */
+  experiment?: string;
 }
 
 export interface TokenUsage {

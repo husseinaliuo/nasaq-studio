@@ -1,6 +1,8 @@
+import type { BudgetLimits, SpendLedger } from './budget';
 import { GatewayError } from './errors';
 import type { Estimate, PriceContext } from './estimate';
 import type { Provider, TextProvider } from './providers/provider';
+import { describeKey, registryPrice } from './prices';
 import { findModel, findTextModel } from './registry';
 import type { JobStore } from './store';
 import type {
@@ -25,6 +27,11 @@ export interface GatewayOptions {
   /** Text models (the scenario writer) and their providers, set only where their key is set. */
   textModels?: readonly TextModelEntry[];
   textProviders?: Partial<Record<TextProviderId, TextProvider>>;
+  /**
+   * The spend ledger and its limits (decision 3). Without it, paid media requests are refused;
+   * text calls are recorded in it when it is set.
+   */
+  budget?: { ledger: SpendLedger; limits: BudgetLimits };
   /** Ask the provider for the price before each submit (free on Higgsfield). */
   useProviderEstimate?: boolean;
   /** Sends of one request before giving up on a provider (same idempotency key each time). */
@@ -69,6 +76,8 @@ export interface SubmitRequest {
   input: GatewayInput;
   /** Same key = same request. A second submit with it returns the first job, no new call. */
   idempotencyKey: string;
+  /** The test this request belongs to. Without one, the request is its own experiment. */
+  experiment?: string;
 }
 
 export interface WaitOptions {
@@ -95,6 +104,7 @@ export class Gateway {
   private readonly store: JobStore;
   private readonly textModels: readonly TextModelEntry[];
   private readonly textProviders: Partial<Record<TextProviderId, TextProvider>>;
+  private readonly budget: GatewayOptions['budget'];
   private readonly useProviderEstimate: boolean;
   private readonly maxSubmitAttempts: number;
   private readonly now: () => Date;
@@ -107,6 +117,7 @@ export class Gateway {
     this.store = options.store;
     this.textModels = options.textModels ?? [];
     this.textProviders = options.textProviders ?? {};
+    this.budget = options.budget;
     this.useProviderEstimate = options.useProviderEstimate ?? true;
     this.maxSubmitAttempts = options.maxSubmitAttempts ?? 3;
     this.now = options.now ?? (() => new Date());
@@ -126,7 +137,7 @@ export class Gateway {
         await provider.estimate(model.path, model.toBody(input), priceContext(input)),
       );
     }
-    return { usd: model.units(input) * model.costPerUnitUsd, source: 'registry' };
+    return { usd: this.listPrice(model, input), source: 'registry' };
   }
 
   /**
@@ -150,12 +161,14 @@ export class Gateway {
     for (let attempt = 1; ; attempt += 1) {
       try {
         const answer = await provider.complete(model.model, request);
-        return {
+        const result: TextResult = {
           ...answer,
           modelId: model.id,
           costUsd: tokenCost(model, answer.usage),
           attempts: attempt,
         };
+        await this.recordText(model, request, result);
+        return result;
       } catch (err) {
         const again =
           err instanceof GatewayError && err.retryable && attempt < this.maxSubmitAttempts;
@@ -271,10 +284,11 @@ export class Gateway {
 
     const body = model.toBody(request.input);
     const units = model.units(request.input);
-    const cost = await this.price(model, provider, body, units, request.input);
+    const cost = await this.price(model, provider, body, request.input);
     const timestamp = this.now().toISOString();
+    const id = this.newId();
     let job: JobRecord = {
-      id: this.newId(),
+      id,
       idempotencyKey: request.idempotencyKey,
       modelId: model.id,
       provider: model.provider,
@@ -286,9 +300,12 @@ export class Gateway {
       submitAttempts: 0,
       outputs: [],
       ...(fallbackFrom ? { fallbackFrom: fallbackFrom.id } : {}),
+      experiment: request.experiment ?? `job:${id}`,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
+    // Written to the ledger before anything is sent: no budget, no request.
+    job = { ...job, spendId: await this.reserve(model, job) };
 
     for (;;) {
       job = { ...job, submitAttempts: job.submitAttempts + 1 };
@@ -335,17 +352,27 @@ export class Gateway {
     if (!model?.fallbackId) return job;
     const fallback = findModel(this.models, model.fallbackId);
     if (!fallback?.enabled || fallback.verification === 'unverified') return job;
-    return this.submitTo(
-      { modelId: fallback.id, input: job.input, idempotencyKey: `${job.idempotencyKey}:fallback` },
-      job,
-    );
+    try {
+      return await this.submitTo(
+        {
+          modelId: fallback.id,
+          input: job.input,
+          idempotencyKey: `${job.idempotencyKey}:fallback`,
+          ...(job.experiment ? { experiment: job.experiment } : {}),
+        },
+        job,
+      );
+    } catch (err) {
+      if (!(err instanceof GatewayError)) throw err;
+      // No key, no budget or no price for the fallback: the job stays failed, and says why.
+      return this.save(job, { fallbackSkipped: `${err.code}: ${err.message}` });
+    }
   }
 
   private async price(
     model: ModelEntry,
     provider: Provider,
     body: Record<string, unknown>,
-    units: number,
     input: GatewayInput,
   ): Promise<{ usd: number; source: CostSource }> {
     if (this.useProviderEstimate && provider.estimate) {
@@ -355,10 +382,98 @@ export class Gateway {
         );
         return { usd, source };
       } catch {
-        // A missing estimate never blocks a generation; the registry price is the fallback.
+        // No usable estimate: our list decides, for this resolution and audio.
       }
     }
-    return { usd: units * model.costPerUnitUsd, source: 'registry' };
+    return { usd: this.listPrice(model, input), source: 'registry' };
+  }
+
+  /** Our list's price for this input, or PRICE_UNKNOWN: what cannot be priced is not sent. */
+  private listPrice(model: ModelEntry, input: GatewayInput): number {
+    const usd = registryPrice(model, input);
+    if (usd === undefined) {
+      throw new GatewayError(
+        'PRICE_UNKNOWN',
+        `No price for ${model.id} at ${describeKey(input)}: the provider gave none and our list has none`,
+      );
+    }
+    return usd;
+  }
+
+  /** Writes the job's cost to the ledger if it fits the budget; otherwise refuses the request. */
+  private async reserve(model: ModelEntry, job: JobRecord): Promise<string> {
+    if (!this.budget) {
+      throw new GatewayError('BUDGET_NOT_SET', 'No budget is set, so paid requests are refused');
+    }
+    const total = this.budget.limits.totalUsd[model.provider];
+    if (total === undefined) {
+      throw new GatewayError(
+        'BUDGET_NOT_SET',
+        `No budget for ${model.provider}, so it is not used for paid requests`,
+      );
+    }
+    const perExperiment = this.budget.limits.perExperimentUsd;
+    const experiment = job.experiment ?? `job:${job.id}`;
+    const spendId = `spend:${this.newId()}`;
+    const fits = await this.budget.ledger.reserve(
+      {
+        id: spendId,
+        provider: model.provider,
+        modelId: model.id,
+        experiment,
+        jobId: job.id,
+        usd: job.costUsd,
+        costSource: job.costSource,
+        createdAt: job.createdAt,
+      },
+      { providerUsd: total, experimentUsd: perExperiment },
+    );
+    if (!fits) {
+      const counts = await this.budget.ledger.counts(model.provider, experiment);
+      throw new GatewayError(
+        'BUDGET_EXCEEDED',
+        `Refused: this request costs ${usdText(job.costUsd)} USD. ${model.provider} has used ` +
+          `${usdText(counts.providerUsd)} of ${usdText(total)} USD, and experiment "${experiment}" ` +
+          `${usdText(counts.experimentUsd)} of ${usdText(perExperiment)} USD.`,
+      );
+    }
+    return spendId;
+  }
+
+  /**
+   * Ends the job's reservation. Spent: completed, or ended after the provider took it in when
+   * that provider may charge for it. Released: never taken in, or a Higgsfield job that failed,
+   * was moderated or was canceled in the queue (Higgsfield charges none of those).
+   * An ambiguous job stays reserved: it may have been charged.
+   */
+  private async settleSpend(job: JobRecord): Promise<void> {
+    if (!this.budget || !job.spendId || job.status === 'ambiguous') return;
+    const charged =
+      job.status === 'completed' ||
+      (job.providerRequestId !== undefined && job.provider !== 'higgsfield');
+    await this.budget.ledger.settle(job.spendId, charged ? 'spent' : 'released', job.updatedAt);
+  }
+
+  /** Text is recorded, never capped. Recording must not lose an answer already paid for. */
+  private async recordText(
+    model: TextModelEntry,
+    request: TextRequest,
+    result: TextResult,
+  ): Promise<void> {
+    if (!this.budget) return;
+    try {
+      await this.budget.ledger.record({
+        id: `spend:${this.newId()}`,
+        provider: model.provider,
+        modelId: model.id,
+        experiment: request.experiment ?? 'text',
+        usd: result.costUsd,
+        costSource: 'usage',
+        createdAt: this.now().toISOString(),
+      });
+    } catch (err) {
+      console.error('Could not record the text spend', err);
+    }
   }
 
   private usableModel(modelId: string): ModelEntry {
@@ -401,6 +516,7 @@ export class Gateway {
   private async save(job: JobRecord, changes: Partial<JobRecord>): Promise<JobRecord> {
     const updated: JobRecord = { ...job, ...changes, updatedAt: this.now().toISOString() };
     await this.store.put(updated);
+    if (isTerminal(updated.status) && !isTerminal(job.status)) await this.settleSpend(updated);
     return updated;
   }
 }
@@ -416,3 +532,5 @@ export function tokenCost(model: TextModelEntry, usage: TokenUsage): number {
     1_000_000;
   return Math.round(usd * 1e6) / 1e6;
 }
+
+const usdText = (usd: number) => String(Math.round(usd * 10_000) / 10_000);

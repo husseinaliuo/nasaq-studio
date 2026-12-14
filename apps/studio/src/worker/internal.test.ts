@@ -74,19 +74,19 @@ describe('POST /api/internal/estimate', () => {
       results: Array<{
         modelId: string;
         ok: boolean;
-        perSecond?: number;
+        perUnit?: number;
         error?: { code: string };
       }>;
     };
 
     const urls = fetchSpy.mock.calls.map(([url]) => String(url));
-    expect(urls.length).toBe(5);
+    expect(urls.length).toBe(6);
     for (const url of urls) expect(url).toMatch(/^https:\/\/api\.higgsfield\.ai\/estimate\//);
     const init = fetchSpy.mock.calls[0]![1]!;
     expect(new Headers(init.headers).get('authorization')).toBe('Key key-id:key-secret');
 
     const seedance = body.results.find((r) => r.modelId === 'hf-seedance-2.5-i2v');
-    expect(seedance).toMatchObject({ ok: true, perSecond: 0.1 });
+    expect(seedance).toMatchObject({ ok: true, perUnit: 0.1 });
     expect(body.results.find((r) => r.modelId === 'hf-kling-3.0-std-i2v')).toMatchObject({
       ok: false,
       error: { code: 'NOT_FOUND' },
@@ -121,13 +121,24 @@ describe('POST /api/internal/estimate', () => {
     const res = await post(env());
     const body = (await res.json()) as { results: Array<Record<string, unknown>> };
     expect(
-      body.results.map((r) => [r.modelId, r.resolution, r.ok, r.usd, r.perSecond, r.source]),
+      body.results.map((r) => [
+        r.modelId,
+        r.resolution,
+        r.ok,
+        r.usd,
+        r.perUnit,
+        r.registryPerUnit,
+        r.source,
+      ]),
     ).toEqual([
-      ['hf-seedance-2.5-i2v', '480p', true, 0.5885, 0.1177, 'provider_rate'],
-      ['hf-seedance-2.5-i2v', '720p', true, 1.3235, 0.2647, 'provider_rate'],
-      ['hf-wan-3.0-i2v', '480p', true, 0.1875, 0.0375, 'provider_rate'],
-      ['hf-wan-3.0-i2v', '720p', true, 0.375, 0.075, 'provider_rate'],
-      ['hf-kling-3.0-std-i2v', '720p', true, 0.5355, 0.1071, 'provider_rate'],
+      // Our list now has the same rate as Higgsfield's text for every resolution and audio.
+      ['hf-seedance-2.5-i2v', '480p', true, 0.5885, 0.1177, 0.1177, 'provider_rate'],
+      ['hf-seedance-2.5-i2v', '720p', true, 1.3235, 0.2647, 0.2647, 'provider_rate'],
+      ['hf-wan-3.0-i2v', '480p', true, 0.1875, 0.0375, 0.0375, 'provider_rate'],
+      ['hf-wan-3.0-i2v', '720p', true, 0.375, 0.075, 0.075, 'provider_rate'],
+      ['hf-kling-3.0-std-i2v', '720p', true, 0.5355, 0.1071, 0.1071, 'provider_rate'],
+      // No Soul 2 answer in the copies yet: the real check will show its raw answer.
+      ['hf-soul-2', '720p', false, undefined, undefined, undefined, undefined],
     ]);
   });
 });

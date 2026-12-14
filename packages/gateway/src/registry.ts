@@ -14,9 +14,9 @@ import type {
  * - Higgsfield: the official app template (github.com/higgsfield-ai/app-templates,
  *   generation/catalog/models), read on 14 December 2026.
  * - fal: the model pages on fal.ai.
- * Prices: Higgsfield's API page (with its default 15% discount) and fal's model pages.
- * Higgsfield's estimate endpoint answers with its standard per-second rates as text (no account
- * discount); estimate.ts reads it. The Staging price check shows those rates next to these.
+ * Prices are by resolution and audio (prices.ts). Higgsfield's come from its own estimate
+ * endpoint, which answers with its standard per-second rates as text (no account discount):
+ * Staging price check run 49319439974, 14 December 2026. fal's come from its model pages.
  */
 
 const asVideo = (input: GatewayInput) => input as ImageToVideoInput;
@@ -42,8 +42,14 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'template',
     enabled: true,
     unit: 'second',
-    costPerUnitUsd: 0.1177,
-    costVerified: false,
+    // The same rate with or without audio: the rate text names no audio price.
+    prices: [
+      { resolution: '480p', usd: 0.1177 },
+      { resolution: '720p', usd: 0.2647 },
+      { resolution: '1080p', usd: 0.6518 },
+    ],
+    pricesFrom: 'Higgsfield estimate rate text (standard rate, no discount), 14 December 2026',
+    costVerified: true,
     fallbackId: 'fal-seedance-2.5-i2v',
     toBody: seedanceBody,
     units: seconds,
@@ -57,8 +63,13 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'template',
     enabled: true,
     unit: 'second',
-    costPerUnitUsd: 0.1071,
-    costVerified: false,
+    // 720p only; the price depends on sound on or off. No 480p, so no 480p price.
+    prices: [
+      { resolution: '720p', audio: false, usd: 0.0714 },
+      { resolution: '720p', audio: true, usd: 0.1071 },
+    ],
+    pricesFrom: 'Higgsfield estimate rate text (standard rate, no discount), 14 December 2026',
+    costVerified: true,
     toBody: (input) => {
       const v = asVideo(input);
       return {
@@ -81,8 +92,13 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'template',
     enabled: true,
     unit: 'second',
-    costPerUnitUsd: 0.0375,
-    costVerified: false,
+    prices: [
+      { resolution: '480p', usd: 0.0375 },
+      { resolution: '720p', usd: 0.075 },
+      { resolution: '1080p', usd: 0.15 },
+    ],
+    pricesFrom: 'Higgsfield estimate rate text (standard rate, no discount), 14 December 2026',
+    costVerified: true,
     fallbackId: 'fal-wan-3.0-i2v',
     toBody: (input) => {
       const v = asVideo(input);
@@ -91,10 +107,12 @@ export const MODELS: readonly ModelEntry[] = [
         image_url: v.imageUrl,
         duration: v.durationS,
         resolution: v.resolution,
+        // The template sends aspect_ratio for Wan (16:9 by default); our videos are vertical.
+        aspect_ratio: v.aspectRatio ?? '9:16',
       };
     },
     units: seconds,
-    note: 'The template lists 720p/1080p and 4 to 10 s; its native-audio switch and 480p are not confirmed yet.',
+    note: 'The template lists 720p/1080p and 4 to 10 s, with no audio switch: whether it speaks quoted lines is what test 0.7 checks. 480p is priced by Higgsfield but not in the template.',
   },
   {
     id: 'hf-seedream-5.0-pro',
@@ -104,7 +122,8 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'unverified',
     enabled: false,
     unit: 'image',
-    costPerUnitUsd: 0.054,
+    prices: [{ usd: 0.054 }],
+    pricesFrom: 'Higgsfield API page, 13 December 2026',
     costVerified: false,
     toBody: (input) => {
       const i = input as ImageInput;
@@ -114,6 +133,31 @@ export const MODELS: readonly ModelEntry[] = [
     note: 'Listed on the Higgsfield API page but not in the official template; path not confirmed.',
   },
   {
+    id: 'hf-soul-2',
+    capability: 'image',
+    provider: 'higgsfield',
+    path: 'higgsfield-ai/soul/v2/standard',
+    verification: 'template',
+    enabled: true,
+    unit: 'image',
+    // Higgsfield's estimate decides; this is the price its API page showed.
+    prices: [{ resolution: '720p', usd: 0.0032 }],
+    pricesFrom: 'Higgsfield API page, 13 December 2026 (not yet confirmed by the estimate)',
+    costVerified: false,
+    toBody: (input) => {
+      const i = input as ImageInput;
+      return {
+        prompt: i.prompt,
+        batch_size: 1,
+        resolution: i.resolution ?? '720p',
+        aspect_ratio: i.aspectRatio ?? '9:16',
+        enhance_prompt: false,
+      };
+    },
+    units: () => 1,
+    note: 'Photoreal images: the first frames of characters for the dialect test (0.7).',
+  },
+  {
     id: 'fal-seedance-2.5-i2v',
     capability: 'image_to_video',
     provider: 'fal',
@@ -121,11 +165,15 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'docs',
     enabled: true,
     unit: 'second',
-    costPerUnitUsd: 0.2205,
+    prices: [
+      { resolution: '480p', usd: 0.2205 },
+      { resolution: '720p', usd: 0.473 },
+    ],
+    pricesFrom: 'fal.ai Seedance 2.5 page, 13 December 2026',
     costVerified: true,
     toBody: seedanceBody,
     units: seconds,
-    note: 'Emergency backup only: about 4 USD for a 15 s clip. Price is for 480p; 720p is 0.473 per second. fal shows image_url; the other field names follow Higgsfield and get checked on the first real run.',
+    note: 'Emergency backup only: about 4 USD for a 15 s clip at 480p. fal shows image_url; the other field names follow Higgsfield and get checked on the first real run.',
   },
   {
     id: 'fal-wan-3.0-i2v',
@@ -135,7 +183,9 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'docs',
     enabled: true,
     unit: 'second',
-    costPerUnitUsd: 0.15,
+    // Only the 720p price is known (from another host); other resolutions have no price.
+    prices: [{ resolution: '720p', usd: 0.15 }],
+    pricesFrom: 'Krea Wan 3.0 page (720p), until fal confirms',
     costVerified: false,
     toBody: (input) => {
       const v = asVideo(input);
@@ -157,7 +207,8 @@ export const MODELS: readonly ModelEntry[] = [
     verification: 'unverified',
     enabled: false,
     unit: 'second',
-    costPerUnitUsd: 0.01,
+    prices: [{ resolution: '720p', usd: 0.01 }],
+    pricesFrom: 'fal.ai Topaz page (up to 720p), 13 December 2026',
     costVerified: true,
     toBody: (input) => {
       const u = input as UpscaleInput;

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { MemorySpendLedger, type BudgetLimits } from './budget';
 import { errorFromResponse } from './errors';
 import { Gateway } from './gateway';
 import { falProvider } from './providers/fal';
 import { higgsfieldProvider } from './providers/higgsfield';
-import { MODELS } from './registry';
+import { MODELS, TEXT_MODELS } from './registry';
 import { MemoryJobStore } from './store';
 import { HIGGSFIELD_ESTIMATE_ANSWERS } from './testing';
 import type { ImageToVideoInput, ProviderId } from './types';
@@ -45,7 +46,17 @@ const input: ImageToVideoInput = {
   withAudio: true,
 };
 
-function setup(handler: Handler, providers: ProviderId[] = ['higgsfield', 'fal']) {
+/** Decision 3: 15 USD of Higgsfield in all, 2 USD for one experiment. */
+const DECISION_3: BudgetLimits = { totalUsd: { higgsfield: 15 }, perExperimentUsd: 2 };
+/** Room enough that the tests of other rules never meet the budget. */
+const ROOMY: BudgetLimits = { totalUsd: { higgsfield: 100, fal: 100 }, perExperimentUsd: 100 };
+
+function setup(
+  handler: Handler,
+  providers: ProviderId[] = ['higgsfield', 'fal'],
+  limits: BudgetLimits | null = ROOMY,
+) {
+  const ledger = new MemorySpendLedger();
   const calls: Call[] = [];
   const sleeps: number[] = [];
   let clock = Date.parse('2026-12-14T10:00:00Z');
@@ -72,6 +83,7 @@ function setup(handler: Handler, providers: ProviderId[] = ['higgsfield', 'fal']
       ...(providers.includes('fal') ? { fal: falProvider({ apiKey: 'fal-key', fetch }) } : {}),
     },
     store: new MemoryJobStore(),
+    ...(limits ? { budget: { ledger, limits } } : {}),
     newId: () => `job-${++n}`,
     now: () => new Date(clock),
     sleep: async (ms) => {
@@ -83,7 +95,7 @@ function setup(handler: Handler, providers: ProviderId[] = ['higgsfield', 'fal']
     calls.filter(
       (c) => c.method === 'POST' && !c.url.includes('/estimate/') && !c.url.endsWith('/cancel'),
     );
-  return { gateway, calls, sleeps, submits };
+  return { gateway, calls, sleeps, submits, ledger };
 }
 
 describe('Higgsfield happy path', () => {
@@ -445,19 +457,221 @@ describe('prices from the rate texts Higgsfield sends', () => {
     expect(job).toMatchObject({ costUsd: 3.9705, costSource: 'provider_rate' });
   });
 
-  it('never guesses: the estimate says why, and a job keeps our list price, marked registry', async () => {
-    const { gateway } = setup(rateTexts);
+  it('never guesses: what neither the estimate nor our list can price is not sent', async () => {
+    const { gateway, submits } = setup(rateTexts);
     const kling480 = { ...input, resolution: '480p' as const, durationS: 5 };
     await expect(gateway.estimate('hf-kling-3.0-std-i2v', kling480)).rejects.toMatchObject({
       code: 'PRICE_UNCLEAR',
     });
-    const job = await gateway.submit({
-      modelId: 'hf-kling-3.0-std-i2v',
-      input: kling480,
-      idempotencyKey: 'scene-3:take-1',
+    await expect(
+      gateway.submit({
+        modelId: 'hf-kling-3.0-std-i2v',
+        input: kling480,
+        idempotencyKey: 'scene-3:take-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'PRICE_UNKNOWN',
+      message:
+        'No price for hf-kling-3.0-std-i2v at 480p, with audio: the provider gave none and our list has none',
     });
-    expect(job.costSource).toBe('registry');
-    expect(job.costUsd).toBeCloseTo(5 * 0.1071);
+    expect(submits()).toHaveLength(0);
+  });
+
+  it('uses our list for the same resolution and audio when the estimate fails', async () => {
+    const { gateway } = setup((call) =>
+      call.url.includes('/estimate/') ? json({ detail: 'down' }, 500) : json(hfQueued),
+    );
+    const seedance720 = await gateway.submit({
+      modelId: 'hf-seedance-2.5-i2v',
+      input: { ...input, resolution: '720p' },
+      idempotencyKey: 'k720',
+    });
+    // 4 seconds at 0.2647 (720p), not at the 480p rate.
+    expect(seedance720).toMatchObject({ costUsd: 1.0588, costSource: 'registry' });
+    const klingSilent = await gateway.submit({
+      modelId: 'hf-kling-3.0-std-i2v',
+      input: { ...input, resolution: '720p', withAudio: false },
+      idempotencyKey: 'kling-silent',
+    });
+    expect(klingSilent).toMatchObject({ costUsd: 0.2856, costSource: 'registry' });
+  });
+});
+
+describe('the budget (decision 3: 15 USD of Higgsfield, 2 USD a test)', () => {
+  // Seedance at 480p, 4 seconds: 0.4708 USD from the rate text.
+  const seedanceText = HIGGSFIELD_ESTIMATE_ANSWERS['bytedance/seedance-2.5/image-to-video'];
+  const answers =
+    (status: (call: Call) => Answer | undefined = () => undefined) =>
+    (call: Call): Answer => {
+      if (call.url.includes('/estimate/')) return json(seedanceText);
+      if (call.url === SEEDANCE) return json(hfQueued);
+      return status(call) ?? json({ request_id: 'r1', status: 'in_progress' });
+    };
+  const shot = (key: string, experiment?: string) => ({
+    modelId: 'hf-seedance-2.5-i2v',
+    input,
+    idempotencyKey: key,
+    ...(experiment ? { experiment } : {}),
+  });
+
+  it('refuses every paid request when no budget is set', async () => {
+    const { gateway, submits } = setup(answers(), ['higgsfield'], null);
+    await expect(gateway.submit(shot('k'))).rejects.toMatchObject({ code: 'BUDGET_NOT_SET' });
+    expect(submits()).toHaveLength(0);
+  });
+
+  it('never sends one request that costs more than a whole test may', async () => {
+    const { gateway, submits, ledger } = setup(answers(), ['higgsfield'], DECISION_3);
+    const fifteenSeconds720 = { ...input, resolution: '720p' as const, durationS: 15 };
+    const refused = await gateway
+      .submit({ modelId: 'hf-seedance-2.5-i2v', input: fifteenSeconds720, idempotencyKey: 'big' })
+      .catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: 'BUDGET_EXCEEDED' });
+    expect((refused as Error).message).toMatch(/^Refused: this request costs 3\.9705 USD\./);
+    expect(submits()).toHaveLength(0);
+    expect((await ledger.summary()).providers).toEqual([]);
+  });
+
+  it('adds up a whole test: four 4-second shots fit in 2 USD, a fifth does not', async () => {
+    const { gateway, submits } = setup(answers(), ['higgsfield'], DECISION_3);
+    for (let i = 1; i <= 4; i += 1) await gateway.submit(shot(`line-${i}`, '0.7-b'));
+    await expect(gateway.submit(shot('line-5', '0.7-b'))).rejects.toMatchObject({
+      code: 'BUDGET_EXCEEDED',
+      message:
+        'Refused: this request costs 0.4708 USD. higgsfield has used 1.8832 of 15 USD, and experiment "0.7-b" 1.8832 of 2 USD.',
+    });
+    expect(submits()).toHaveLength(4);
+    // The same shot in another test still goes.
+    await gateway.submit(shot('line-5', '0.7-c'));
+    expect(submits()).toHaveLength(5);
+  });
+
+  it('stops at 15 USD of Higgsfield in all', async () => {
+    const { gateway, ledger } = setup(answers(), ['higgsfield'], DECISION_3);
+    for (let i = 0; i < 7; i += 1) {
+      await ledger.reserve(
+        {
+          id: `old-${i}`,
+          provider: 'higgsfield',
+          modelId: 'hf-seedance-2.5-i2v',
+          experiment: `old-${i}`,
+          usd: i < 6 ? 2 : 2.8,
+          costSource: 'provider_rate',
+          createdAt: '2026-12-14T09:00:00.000Z',
+        },
+        { providerUsd: 15, experimentUsd: 2.8 },
+      );
+    }
+    await expect(gateway.submit(shot('k', 'new'))).rejects.toMatchObject({
+      code: 'BUDGET_EXCEEDED',
+      message:
+        'Refused: this request costs 0.4708 USD. higgsfield has used 14.8 of 15 USD, and experiment "new" 0 of 2 USD.',
+    });
+  });
+
+  it('marks a finished video spent, and gives back what Higgsfield did not charge', async () => {
+    const outcomes: Record<string, Answer> = {
+      completed: json({ request_id: 'r1', status: 'completed', video: { url: 'https://v' } }),
+      failed: json({ request_id: 'r1', status: 'failed', error: 'boom' }),
+      nsfw: json({ request_id: 'r1', status: 'nsfw' }),
+    };
+    for (const [outcome, answer] of Object.entries(outcomes)) {
+      const { gateway, ledger } = setup(
+        answers((call) => (call.url.endsWith('/status') ? answer : undefined)),
+        ['higgsfield'],
+        DECISION_3,
+      );
+      const job = await gateway.submit(shot('k', outcome));
+      expect((await ledger.counts('higgsfield', outcome)).experimentUsd).toBe(0.4708);
+      await gateway.refresh(job.id);
+      const counted = (await ledger.counts('higgsfield', outcome)).experimentUsd;
+      expect([outcome, counted]).toEqual([outcome, outcome === 'completed' ? 0.4708 : 0]);
+    }
+  });
+
+  it('gives back a request Higgsfield refused, and keeps one that may have been charged', async () => {
+    const refusedAtSubmit = setup(
+      (call) =>
+        call.url.includes('/estimate/') ? json(seedanceText) : json({ detail: 'bad' }, 422),
+      ['higgsfield'],
+      DECISION_3,
+    );
+    const refusedJob = await refusedAtSubmit.gateway.submit(shot('k', 'refused'));
+    expect(refusedJob.status).toBe('failed');
+    expect((await refusedAtSubmit.ledger.counts('higgsfield', 'refused')).experimentUsd).toBe(0);
+
+    const noAnswer = setup(
+      (call) => (call.url.includes('/estimate/') ? json(seedanceText) : 'network-error'),
+      ['higgsfield'],
+      DECISION_3,
+    );
+    const lost = await noAnswer.gateway.submit(shot('k', 'lost'));
+    expect(lost.status).toBe('ambiguous');
+    expect((await noAnswer.ledger.counts('higgsfield', 'lost')).experimentUsd).toBe(0.4708);
+  });
+
+  it('gives back a request canceled in the queue at the time limit', async () => {
+    const { gateway, ledger } = setup(
+      answers((call) =>
+        call.url.endsWith('/status') ? json({ request_id: 'r1', status: 'queued' }) : json({}),
+      ),
+      ['higgsfield'],
+      DECISION_3,
+    );
+    const job = await gateway.submit(shot('k', 'slow'));
+    const done = await gateway.waitFor(job.id, { timeoutMs: 5_000 });
+    expect(done.status).toBe('canceled');
+    expect((await ledger.counts('higgsfield', 'slow')).experimentUsd).toBe(0);
+  });
+
+  it('does not fall back to fal, which has no budget, and says why', async () => {
+    const { gateway, calls } = setup(
+      answers((call) =>
+        call.url.endsWith('/status') ? json({ request_id: 'r1', status: 'failed' }) : undefined,
+      ),
+      ['higgsfield', 'fal'],
+      DECISION_3,
+    );
+    const job = await gateway.submit(shot('k', 'fails'));
+    const failed = await gateway.refresh(job.id);
+    expect(failed.status).toBe('failed');
+    expect(failed.fallbackSkipped).toBe(
+      'BUDGET_NOT_SET: No budget for fal, so it is not used for paid requests',
+    );
+    expect(
+      calls.some((c) => c.url.startsWith('https://queue.fal.run/') && c.method === 'POST'),
+    ).toBe(false);
+  });
+
+  it('records text spend by experiment, outside every limit', async () => {
+    const ledger = new MemorySpendLedger();
+    const gateway = new Gateway({
+      models: MODELS,
+      providers: {},
+      store: new MemoryJobStore(),
+      textModels: TEXT_MODELS,
+      textProviders: {
+        anthropic: {
+          id: 'anthropic',
+          complete: async () => ({
+            text: '{}',
+            stopReason: 'end_turn',
+            usage: { input: 100, output: 2000, cacheWrite: 0, cacheRead: 4000 },
+          }),
+        },
+      },
+      budget: { ledger, limits: DECISION_3 },
+    });
+    await gateway.text('anthropic-sonnet-5.5', {
+      system: 's',
+      prompt: 'p',
+      maxTokens: 100,
+      experiment: '0.6',
+    });
+    expect((await ledger.summary()).experiments).toEqual([
+      { experiment: '0.6', countedUsd: 0.0206, lines: 1 },
+    ]);
+    expect(await ledger.counts('anthropic', '0.6')).toEqual({ providerUsd: 0, experimentUsd: 0 });
   });
 });
 

@@ -1,4 +1,17 @@
 export {
+  CHARACTERS_EXPERIMENT,
+  DIALECT_TEST,
+  characterInput,
+  characterKey,
+  experimentRequests,
+  shotKey,
+  shotPrompt,
+  type DialectTest,
+  type DialectTestCharacter,
+  type DialectTestLine,
+  type PlannedRequest,
+} from './dialect-test';
+export {
   DIALECTS,
   DialectProfileSchema,
   TEMPLATES,

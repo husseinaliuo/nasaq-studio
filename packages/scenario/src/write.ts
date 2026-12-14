@@ -18,6 +18,8 @@ export interface WriteOptions {
   repairs?: number;
   /** Covers thinking and the JSON together. */
   maxTokens?: number;
+  /** Groups the cost in the spend ledger (text is recorded, never capped). */
+  experiment?: string;
 }
 
 interface Spend {
@@ -57,6 +59,7 @@ export async function writeScenario(
     system: systemPrompt(dialect, template),
     jsonSchema: outputJsonSchema(template),
     maxTokens: options.maxTokens ?? 16_000,
+    ...(options.experiment ? { experiment: options.experiment } : {}),
   };
   const spend: Spend = {
     answers: 0,
