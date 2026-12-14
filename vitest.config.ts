@@ -26,6 +26,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'assembly',
+          root: './packages/assembly',
+          environment: 'node',
+          testTimeout: 120_000,
+        },
+      },
+      {
+        test: {
           name: 'ui',
           root: './packages/ui',
           environment: 'jsdom',
