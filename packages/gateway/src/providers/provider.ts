@@ -1,4 +1,4 @@
-import type { Estimate } from '../estimate';
+import type { Estimate, PriceContext } from '../estimate';
 import type { JobRecord, MediaOutput, ProviderId } from '../types';
 
 export interface Submitted {
@@ -25,8 +25,11 @@ export interface Provider {
   submit(path: string, body: Record<string, unknown>, idempotencyKey: string): Promise<Submitted>;
   status(job: JobRecord): Promise<ProviderState>;
   cancel(job: JobRecord): Promise<void>;
-  /** Price in USD for this exact request, without running it. Not every provider has one. */
-  estimate?(path: string, body: Record<string, unknown>): Promise<Estimate>;
+  /**
+   * Price in USD for this request, without running it. Not every provider has one. The context
+   * (seconds, resolution, audio) is for answers that give per-second rates instead of an amount.
+   */
+  estimate?(path: string, body: Record<string, unknown>, context: PriceContext): Promise<Estimate>;
 }
 
 export function collectOutputs(data: Record<string, unknown>): MediaOutput[] {

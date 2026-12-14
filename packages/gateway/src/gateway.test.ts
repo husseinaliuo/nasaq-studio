@@ -5,6 +5,7 @@ import { falProvider } from './providers/fal';
 import { higgsfieldProvider } from './providers/higgsfield';
 import { MODELS } from './registry';
 import { MemoryJobStore } from './store';
+import { HIGGSFIELD_ESTIMATE_ANSWERS } from './testing';
 import type { ImageToVideoInput, ProviderId } from './types';
 
 // Every provider call in these tests goes to a fake fetch. Nothing reaches a real API.
@@ -405,6 +406,58 @@ describe('estimate', () => {
     expect(result.source).toBe('registry');
     expect(result.usd).toBeCloseTo(4 * 0.2205);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('prices from the rate texts Higgsfield sends', () => {
+  // Higgsfield's real estimate answers (exact copies), served by the fake fetch.
+  const rateTexts = (call: Call) => {
+    const path = call.url.replace(`${HF}/estimate/`, '');
+    if (call.url.includes('/estimate/') && path in HIGGSFIELD_ESTIMATE_ANSWERS) {
+      return json(HIGGSFIELD_ESTIMATE_ANSWERS[path as keyof typeof HIGGSFIELD_ESTIMATE_ANSWERS]);
+    }
+    if (call.url.startsWith(HF) && !call.url.includes('/estimate/')) return json(hfQueued);
+    throw new Error(`unexpected ${call.method} ${call.url}`);
+  };
+
+  it('prices Kling by sound on or off', async () => {
+    const { gateway } = setup(rateTexts);
+    const kling = { ...input, resolution: '720p' as const, durationS: 5 };
+    expect(await gateway.estimate('hf-kling-3.0-std-i2v', { ...kling, withAudio: false })).toEqual({
+      usd: 0.357,
+      source: 'provider_rate',
+      ratePerSecondUsd: 0.0714,
+    });
+    expect(await gateway.estimate('hf-kling-3.0-std-i2v', kling)).toEqual({
+      usd: 0.5355,
+      source: 'provider_rate',
+      ratePerSecondUsd: 0.1071,
+    });
+  });
+
+  it('costs a submitted job at the rate for its resolution', async () => {
+    const { gateway } = setup(rateTexts);
+    const job = await gateway.submit({
+      modelId: 'hf-seedance-2.5-i2v',
+      input: { ...input, resolution: '720p', durationS: 15 },
+      idempotencyKey: 'scene-2:take-1',
+    });
+    expect(job).toMatchObject({ costUsd: 3.9705, costSource: 'provider_rate' });
+  });
+
+  it('never guesses: the estimate says why, and a job keeps our list price, marked registry', async () => {
+    const { gateway } = setup(rateTexts);
+    const kling480 = { ...input, resolution: '480p' as const, durationS: 5 };
+    await expect(gateway.estimate('hf-kling-3.0-std-i2v', kling480)).rejects.toMatchObject({
+      code: 'PRICE_UNCLEAR',
+    });
+    const job = await gateway.submit({
+      modelId: 'hf-kling-3.0-std-i2v',
+      input: kling480,
+      idempotencyKey: 'scene-3:take-1',
+    });
+    expect(job.costSource).toBe('registry');
+    expect(job.costUsd).toBeCloseTo(5 * 0.1071);
   });
 });
 

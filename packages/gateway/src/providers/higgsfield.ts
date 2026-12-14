@@ -1,5 +1,5 @@
 import { GatewayError } from '../errors';
-import { describeRaw, parseEstimate } from '../estimate';
+import { describeRaw, readEstimate } from '../estimate';
 import { asRecord, requireField, send, stringField, type FetchLike } from '../http';
 import type { JobRecord } from '../types';
 import { collectOutputs, type Provider, type ProviderState } from './provider';
@@ -103,7 +103,7 @@ export function higgsfieldProvider(options: HiggsfieldOptions): Provider {
       });
     },
 
-    async estimate(path, body) {
+    async estimate(path, body, context) {
       const answer = await send({
         fetch: fetchImpl,
         method: 'POST',
@@ -112,22 +112,18 @@ export function higgsfieldProvider(options: HiggsfieldOptions): Provider {
         body,
         timeoutMs,
       });
-      const estimate = parseEstimate(answer.body);
-      if (!estimate) {
-        throw new GatewayError(
-          'BAD_RESPONSE',
-          'Higgsfield estimate: no dollar amount in the answer',
-          {
-            httpStatus: answer.status,
-            correlationId: answer.headers.get('x-correlation-id') ?? undefined,
-            raw: describeRaw(answer, [
-              apiKey,
-              ...apiKey.split(':').filter((part) => part.length >= 8),
-            ]),
-          },
-        );
+      const reading = readEstimate(answer.body, context);
+      if (!reading.ok) {
+        throw new GatewayError(reading.code, `Higgsfield estimate: ${reading.reason}`, {
+          httpStatus: answer.status,
+          correlationId: answer.headers.get('x-correlation-id') ?? undefined,
+          raw: describeRaw(answer, [
+            apiKey,
+            ...apiKey.split(':').filter((part) => part.length >= 8),
+          ]),
+        });
       }
-      return estimate;
+      return reading.estimate;
     },
   };
 }

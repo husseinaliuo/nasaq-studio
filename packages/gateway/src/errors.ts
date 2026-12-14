@@ -15,7 +15,9 @@ export type GatewayErrorCode =
   | 'UNKNOWN_MODEL'
   | 'UNKNOWN_JOB'
   | 'PROVIDER_NOT_CONFIGURED'
-  | 'BAD_RESPONSE';
+  | 'BAD_RESPONSE'
+  /** The provider's price answer could not be read with confidence; never guessed. */
+  | 'PRICE_UNCLEAR';
 
 export interface GatewayErrorOptions {
   /** Safe to send the same request again (with the same idempotency key). */

@@ -74,7 +74,11 @@ export interface MediaOutput {
   url: string;
 }
 
-export type CostSource = 'provider_estimate' | 'registry';
+/**
+ * Where a job's cost came from: an amount the provider quoted, our sum from the provider's own
+ * per-second rate text (standard rate, before any account discount), or our price list.
+ */
+export type CostSource = 'provider_estimate' | 'provider_rate' | 'registry';
 
 export interface JobRecord {
   id: string;
