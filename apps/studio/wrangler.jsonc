@@ -1,0 +1,76 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // One Worker serves the React app (static files) and the Hono API under /api.
+  // The top level is local development. staging and production are selected at build
+  // time with CLOUDFLARE_ENV (see README). No secrets here: they live in Cloudflare.
+  "name": "nasaq-studio",
+  "main": "./src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+  },
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": {
+    "APP_ENV": "development",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nasaq-db-local",
+      "database_id": "local",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "nasaq-media-local",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "nasaq-studio-staging",
+      "vars": {
+        "APP_ENV": "staging",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "nasaq-db-staging",
+          "database_id": "b5b9adc9-059a-449b-a20e-b2b4dddd040c",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "MEDIA",
+          "bucket_name": "nasaq-media-staging",
+        },
+      ],
+    },
+    "production": {
+      "name": "nasaq-studio-production",
+      "vars": {
+        "APP_ENV": "production",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "nasaq-db-production",
+          "database_id": "706dfdf4-b710-4870-8608-84f40cacd44a",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "MEDIA",
+          "bucket_name": "nasaq-media-production",
+        },
+      ],
+    },
+  },
+}

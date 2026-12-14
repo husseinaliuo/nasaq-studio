@@ -1,0 +1,19 @@
+import { Hono } from 'hono';
+import { secureHeaders } from 'hono/secure-headers';
+import type { ApiError } from '../shared/health';
+import { health } from './routes/health';
+
+export type AppBindings = { Bindings: Env };
+
+export const app = new Hono<AppBindings>().basePath('/api');
+
+app.use('*', secureHeaders());
+
+app.route('/health', health);
+
+app.notFound((c) => c.json<ApiError>({ error: { code: 'NOT_FOUND' } }, 404));
+
+app.onError((err, c) => {
+  console.error('Unhandled API error', err);
+  return c.json<ApiError>({ error: { code: 'INTERNAL' } }, 500);
+});

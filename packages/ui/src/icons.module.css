@@ -1,0 +1,8 @@
+.icon {
+  flex: none;
+}
+
+/* Arrows that mean back or next are mirrored in right-to-left pages */
+.directional:dir(rtl) {
+  transform: scaleX(-1);
+}
