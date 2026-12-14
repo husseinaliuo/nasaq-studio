@@ -41,15 +41,21 @@ export async function mediaLink(
   return `${origin}/api/media/${path}?e=${expires}&s=${await signature(secret, key, expires)}`;
 }
 
-function contentRange(range: R2Range, size: number) {
+/**
+ * The Content-Range of a ranged answer. R2 returns its range with every field present, some of
+ * them undefined (for example `suffix: undefined` on an offset range), so each field is checked
+ * for a value, never only for its presence.
+ */
+export function contentRange(range: R2Range, size: number) {
+  const r = range as { offset?: number; length?: number; suffix?: number };
   let offset: number;
   let length: number;
-  if ('suffix' in range) {
-    length = Math.min(range.suffix, size);
+  if (typeof r.suffix === 'number') {
+    length = Math.min(r.suffix, size);
     offset = size - length;
   } else {
-    offset = range.offset ?? 0;
-    length = range.length ?? size - offset;
+    offset = r.offset ?? 0;
+    length = Math.min(r.length ?? size - offset, size - offset);
   }
   return { length, header: `bytes ${offset}-${offset + length - 1}/${size}` };
 }
