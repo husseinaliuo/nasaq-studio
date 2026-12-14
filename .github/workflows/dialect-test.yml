@@ -7,8 +7,9 @@ name: Dialect test (0.7)
 # "start" sends real requests to Higgsfield and COSTS MONEY. The gateway prices each request
 # first and refuses it if the part would pass 2 USD or Higgsfield would pass 15 USD in all
 # (decision 3). Starting a part again sends nothing twice.
-# "check" is free: it asks for the status of what was sent, copies finished files to R2 and
-# prints links to watch them (valid 72 hours).
+# "check" is free: it asks for the status of what was sent and copies finished files to R2.
+# This page is public, so it never shows a link to a file: the Worker keeps the links (valid
+# 72 hours) in the staging database (table review_links), and they reach the owner privately.
 # Needs STAGING_RUN_TOKEN here (GitHub secret) and the same value plus HF_API_KEY on the
 # staging Worker (Cloudflare secrets).
 on:
@@ -67,7 +68,7 @@ jobs:
           code=$(curl -sS -o start.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
             -d "$body" "$STAGING_URL/api/internal/dialect-test/start") || true
-          jq 'del(.jobs[].links)' start.json 2>/dev/null || cat start.json
+          jq . start.json 2>/dev/null || cat start.json
           if [ "$code" != "200" ]; then
             echo "::error::The staging Worker answered HTTP $code (see the body above)."
             exit 1
@@ -95,7 +96,7 @@ jobs:
             if [ "$(jq -r '.done' check.json)" = "true" ]; then break; fi
             if [ "$i" -lt "$tries" ]; then sleep 20; fi
           done
-          jq 'del(.jobs[].links)' check.json
+          jq . check.json
 
       - name: Write the summary
         if: always()
@@ -108,20 +109,20 @@ jobs:
               jq -r '"**Not sent:** \(.refused.key): \(.refused.code): \(.refused.message)\n"' start.json
             fi
             if [ "$EXPERIMENT" = "0.7-characters" ]; then
-              echo "| Character | Status | Cost | Image |"
+              echo "| Character | Status | Cost | Stored |"
               echo "| --- | --- | --- | --- |"
               jq -r '.jobs[] | (.status == "failed" or .status == "blocked" or .status == "canceled") as $over
                 | (if .status == "completed" then "\(.costUsd) USD" elif $over then "not billed" else "\(.costUsd // "?") USD reserved" end) as $cost
-                | "| \(.character // .key) | \(.status)\(if .error then " (\(.error))" else "" end) | \($cost) | \(if (.links | length) > 0 then (.links | map("[open](\(.))") | join(" ")) elif $over then "-" else "not stored yet" end) |"' check.json
+                | "| \(.character // .key) | \(.status)\(if .error then " (\(.error))" else "" end) | \($cost) | \(if .files > 0 then "yes" elif $over then "-" else "not yet" end) |"' check.json
             else
-              echo "| Line | Who | Model | Status | Cost | Watch |"
+              echo "| Line | Who | Model | Status | Cost | Stored |"
               echo "| --- | --- | --- | --- | --- | --- |"
               jq -r '
                 {"hf-seedance-2.5-i2v": "Seedance 2.5, 480p", "hf-kling-3.0-std-i2v": "Kling 3.0, 720p", "hf-wan-3.0-i2v": "Wan 3.0, 720p"} as $names
                 | .jobs | sort_by(.line, .modelId)[]
                 | (.status == "failed" or .status == "blocked" or .status == "canceled") as $over
                 | (if .status == "completed" then "\(.costUsd) USD" elif $over then "not billed" else "\(.costUsd // "?") USD reserved" end) as $cost
-                | "| \(.line): \(.text) | \(.character // "") | \($names[.modelId] // .modelId) | \(.status)\(if .error then " (\(.error))" else "" end)\(if .note then " (\(.note))" else "" end) | \($cost) | \(if (.links | length) > 0 then (.links | map("[▶ watch](\(.))") | join(" ")) elif $over then "-" else "not stored yet" end) |"' check.json
+                | "| \(.line): \(.text) | \(.character // "") | \($names[.modelId] // .modelId) | \(.status)\(if .error then " (\(.error))" else "" end)\(if .note then " (\(.note))" else "" end) | \($cost) | \(if .files > 0 then "yes" elif $over then "-" else "not yet" end) |"' check.json
             fi
             echo
             jq -r --arg e "$EXPERIMENT" '
@@ -132,7 +133,7 @@ jobs:
               echo "Not finished yet. Run this workflow again with **check** (free) to see the rest."
               echo
             fi
-            echo "Links open for 72 hours. The files stay in R2 (nasaq-media-staging, folder tests/$EXPERIMENT)."
+            echo "No links here: this page is public. The links (open for 72 hours) are kept in the staging database and sent to the owner privately. The files stay in R2 (nasaq-media-staging, folder tests/$EXPERIMENT)."
             if [ "$EXPERIMENT" != "0.7-characters" ]; then
               echo
               echo "### Score each video from 1 to 5"
