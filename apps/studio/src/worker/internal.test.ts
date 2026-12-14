@@ -1,3 +1,4 @@
+import { HIGGSFIELD_ESTIMATE_ANSWERS } from '@nasaq/gateway/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from './app';
 import { safeEqual, type Secrets } from './routes/internal';
@@ -104,5 +105,27 @@ describe('POST /api/internal/estimate', () => {
     expect(first.error?.raw).toContain('"credits":"8"');
     expect(first.error?.raw).not.toContain('key-secret-value-123');
     expect(first.error?.raw).not.toContain('key-id-value-123');
+  });
+
+  it('prices every probe from the rate texts Higgsfield sends (exact copies)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = String(input).replace('https://api.higgsfield.ai/estimate/', '');
+      return path in HIGGSFIELD_ESTIMATE_ANSWERS
+        ? Response.json(
+            HIGGSFIELD_ESTIMATE_ANSWERS[path as keyof typeof HIGGSFIELD_ESTIMATE_ANSWERS],
+          )
+        : Response.json({ detail: 'unexpected' }, { status: 404 });
+    });
+    const res = await post(env());
+    const body = (await res.json()) as { results: Array<Record<string, unknown>> };
+    expect(
+      body.results.map((r) => [r.modelId, r.resolution, r.ok, r.usd, r.perSecond, r.source]),
+    ).toEqual([
+      ['hf-seedance-2.5-i2v', '480p', true, 0.5885, 0.1177, 'provider_rate'],
+      ['hf-seedance-2.5-i2v', '720p', true, 1.3235, 0.2647, 'provider_rate'],
+      ['hf-wan-3.0-i2v', '480p', true, 0.1875, 0.0375, 'provider_rate'],
+      ['hf-wan-3.0-i2v', '720p', true, 0.375, 0.075, 'provider_rate'],
+      ['hf-kling-3.0-std-i2v', '720p', true, 0.5355, 0.1071, 'provider_rate'],
+    ]);
   });
 });

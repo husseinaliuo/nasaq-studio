@@ -1,9 +1,18 @@
 export { GatewayError, type GatewayErrorCode } from './errors';
-export { describeRaw, parseEstimate, type Estimate } from './estimate';
+export {
+  describeRaw,
+  parseEstimate,
+  readEstimate,
+  readRateText,
+  type Estimate,
+  type EstimateReading,
+  type PriceContext,
+} from './estimate';
 export {
   Gateway,
   isTerminal,
   type GatewayOptions,
+  type PriceQuote,
   type SubmitRequest,
   type WaitOptions,
 } from './gateway';

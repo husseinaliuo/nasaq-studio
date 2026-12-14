@@ -82,7 +82,7 @@ internal.post('/estimate', async (c) => {
         withAudio: true,
       };
       try {
-        const { usd, credits } = await gateway.estimate(modelId, input);
+        const { usd, credits, ratePerSecondUsd, source } = await gateway.estimate(modelId, input);
         return {
           modelId,
           path: model?.path,
@@ -90,8 +90,11 @@ internal.post('/estimate', async (c) => {
           ok: true,
           usd,
           ...(credits !== undefined ? { credits } : {}),
-          perSecond: Number((usd / PROBE_SECONDS).toFixed(4)),
-          listedPerSecond: model?.costPerUnitUsd,
+          perSecond: ratePerSecondUsd ?? Number((usd / PROBE_SECONDS).toFixed(4)),
+          // Our price list (registry), for comparison. It has one rate per model for now.
+          registryPerSecond: model?.costPerUnitUsd,
+          // provider_rate: from Higgsfield's standard per-second rate text, before any discount.
+          source,
         };
       } catch (err) {
         const error =

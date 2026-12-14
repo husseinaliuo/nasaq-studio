@@ -1,4 +1,5 @@
 import { GatewayError } from './errors';
+import type { Estimate, PriceContext } from './estimate';
 import type { Provider } from './providers/provider';
 import { findModel } from './registry';
 import type { JobStore } from './store';
@@ -16,13 +17,43 @@ export interface GatewayOptions {
   /** Only providers whose key is set. A missing one is skipped in favour of the fallback. */
   providers: Partial<Record<ProviderId, Provider>>;
   store: JobStore;
-  /** Ask the provider for the exact price before each submit (free on Higgsfield). */
+  /** Ask the provider for the price before each submit (free on Higgsfield). */
   useProviderEstimate?: boolean;
   /** Sends of one request before giving up on a provider (same idempotency key each time). */
   maxSubmitAttempts?: number;
   now?: () => Date;
   newId?: () => string;
   sleep?: (ms: number) => Promise<void>;
+}
+
+/** A price, and where it came from. */
+export interface PriceQuote {
+  usd: number;
+  source: CostSource;
+  /** Set when the price came from the provider's per-second rate text. */
+  ratePerSecondUsd?: number;
+  credits?: number;
+}
+
+function quoteFrom(estimate: Estimate): PriceQuote {
+  return {
+    usd: estimate.usd,
+    source: estimate.basis === 'rate_text' ? 'provider_rate' : 'provider_estimate',
+    ...(estimate.ratePerSecondUsd !== undefined
+      ? { ratePerSecondUsd: estimate.ratePerSecondUsd }
+      : {}),
+    ...(estimate.credits !== undefined ? { credits: estimate.credits } : {}),
+  };
+}
+
+/** What a per-second rate text needs to price this input: length, resolution and audio. */
+function priceContext(input: GatewayInput): PriceContext {
+  const fields: Record<string, unknown> = { ...input };
+  return {
+    ...(typeof fields.durationS === 'number' ? { seconds: fields.durationS } : {}),
+    ...(typeof fields.resolution === 'string' ? { resolution: fields.resolution } : {}),
+    ...(typeof fields.withAudio === 'boolean' ? { withAudio: fields.withAudio } : {}),
+  };
 }
 
 export interface SubmitRequest {
@@ -71,16 +102,17 @@ export class Gateway {
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  /** Price of a request without running it: the provider's own estimate when it has one. */
-  async estimate(
-    modelId: string,
-    input: GatewayInput,
-  ): Promise<{ usd: number; credits?: number; source: CostSource }> {
+  /**
+   * Price of a request without running it: the provider's own answer when it has one. An answer
+   * that cannot be read with confidence is an error here (PRICE_UNCLEAR or BAD_RESPONSE).
+   */
+  async estimate(modelId: string, input: GatewayInput): Promise<PriceQuote> {
     const model = this.usableModel(modelId);
     const provider = this.providerFor(model);
     if (provider.estimate) {
-      const estimate = await provider.estimate(model.path, model.toBody(input));
-      return { ...estimate, source: 'provider_estimate' };
+      return quoteFrom(
+        await provider.estimate(model.path, model.toBody(input), priceContext(input)),
+      );
     }
     return { usd: model.units(input) * model.costPerUnitUsd, source: 'registry' };
   }
@@ -191,7 +223,7 @@ export class Gateway {
 
     const body = model.toBody(request.input);
     const units = model.units(request.input);
-    const cost = await this.price(model, provider, body, units);
+    const cost = await this.price(model, provider, body, units, request.input);
     const timestamp = this.now().toISOString();
     let job: JobRecord = {
       id: this.newId(),
@@ -266,16 +298,19 @@ export class Gateway {
     provider: Provider,
     body: Record<string, unknown>,
     units: number,
-  ) {
+    input: GatewayInput,
+  ): Promise<{ usd: number; source: CostSource }> {
     if (this.useProviderEstimate && provider.estimate) {
       try {
-        const { usd } = await provider.estimate(model.path, body);
-        return { usd, source: 'provider_estimate' as const };
+        const { usd, source } = quoteFrom(
+          await provider.estimate(model.path, body, priceContext(input)),
+        );
+        return { usd, source };
       } catch {
         // A missing estimate never blocks a generation; the registry price is the fallback.
       }
     }
-    return { usd: units * model.costPerUnitUsd, source: 'registry' as const };
+    return { usd: units * model.costPerUnitUsd, source: 'registry' };
   }
 
   private usableModel(modelId: string): ModelEntry {

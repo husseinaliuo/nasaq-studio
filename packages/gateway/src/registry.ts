@@ -14,7 +14,8 @@ import type {
  *   generation/catalog/models), read on 14 December 2026.
  * - fal: the model pages on fal.ai.
  * Prices: Higgsfield's API page (with its default 15% discount) and fal's model pages.
- * Higgsfield's estimate endpoint gives the real price for our account; run it on staging.
+ * Higgsfield's estimate endpoint answers with its standard per-second rates as text (no account
+ * discount); estimate.ts reads it. The Staging price check shows those rates next to these.
  */
 
 const asVideo = (input: GatewayInput) => input as ImageToVideoInput;
