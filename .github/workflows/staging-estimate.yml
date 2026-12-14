@@ -43,5 +43,11 @@ jobs:
             echo
             echo "| Model | Resolution | Result |"
             echo "| --- | --- | --- |"
-            jq -r '.results[] | "| \(.modelId) | \(.resolution) | \(if .ok then "\(.usd) USD (\(.perSecond) per second, listed \(.listedPerSecond))" else "error \(.error.code): \(.error.message)" end) |"' result.json
+            jq -r '.results[] | "| \(.modelId) | \(.resolution) | \(if .ok then "\(.usd) USD (\(.perSecond) per second, listed \(.listedPerSecond))\(if .credits then ", \(.credits) credits" else "" end)" else "error \(.error.code): \(.error.message)" end) |"' result.json
+            # The provider's raw answer for each failure (secrets and URL signatures already removed by the Worker).
+            if jq -e '[.results[] | select(.ok == false and .error.raw)] | length > 0' result.json > /dev/null; then
+              echo
+              echo "### Raw answers from Higgsfield"
+              jq -r '.results[] | select(.ok == false and .error.raw) | "\n**\(.modelId) \(.resolution)**\n\n```\n\(.error.raw)\n```"' result.json
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

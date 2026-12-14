@@ -1,4 +1,5 @@
 export { GatewayError, type GatewayErrorCode } from './errors';
+export { describeRaw, parseEstimate, type Estimate } from './estimate';
 export {
   Gateway,
   isTerminal,

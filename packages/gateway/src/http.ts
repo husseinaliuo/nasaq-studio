@@ -14,6 +14,7 @@ export interface SendOptions {
 export interface SendResult {
   status: number;
   headers: Headers;
+  contentType: string | null;
   body: unknown;
 }
 
@@ -40,6 +41,7 @@ export async function send(options: SendOptions): Promise<SendResult> {
     response = await options.fetch(options.url, {
       method: options.method,
       headers: {
+        Accept: 'application/json',
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...options.headers,
       },
@@ -60,7 +62,12 @@ export async function send(options: SendOptions): Promise<SendResult> {
   }
   const body = await readBody(response);
   if (!response.ok) throw errorFromResponse(response.status, response.headers, body);
-  return { status: response.status, headers: response.headers, body };
+  return {
+    status: response.status,
+    headers: response.headers,
+    contentType: response.headers.get('content-type'),
+    body,
+  };
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {
