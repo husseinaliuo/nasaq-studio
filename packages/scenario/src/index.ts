@@ -48,3 +48,4 @@ export {
   type WriteOptions,
   type WriteOutcome,
 } from './write';
+export { SCENE_TEST, sceneImagePrompt, scenePrompt, sceneSeconds } from './scene';

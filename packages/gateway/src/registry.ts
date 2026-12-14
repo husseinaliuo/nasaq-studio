@@ -56,6 +56,34 @@ export const MODELS: readonly ModelEntry[] = [
     note: 'Main candidate: Arabic is one of its 11 dialogue languages. 480p or 720p, 4 to 30 s.',
   },
   {
+    id: 'hf-wan-2.6-i2v',
+    capability: 'image_to_video',
+    provider: 'higgsfield',
+    path: 'wan/v2.6/image-to-video',
+    verification: 'template',
+    enabled: true,
+    unit: 'second',
+    // No price until Higgsfield's estimate gives one: we never guess.
+    prices: [],
+    pricesFrom: 'none yet (the free estimate decides)',
+    costVerified: false,
+    toBody: (input) => {
+      const v = asVideo(input);
+      return {
+        prompt: v.prompt,
+        image_url: v.imageUrl,
+        duration: v.durationS,
+        resolution: v.resolution,
+        audio: v.withAudio,
+        // Alibaba's names for its multi-shot mode; not yet confirmed on Higgsfield.
+        shot_type: v.multiShots ? 'multi' : 'single',
+        prompt_extend: v.multiShots ?? false,
+      };
+    },
+    units: seconds,
+    note: 'Path from the Higgsfield templates (generic mapper). Multi-shot fields unconfirmed. 5, 10 or 15 s.',
+  },
+  {
     id: 'hf-kling-3.0-std-i2v',
     capability: 'image_to_video',
     provider: 'higgsfield',
@@ -78,7 +106,7 @@ export const MODELS: readonly ModelEntry[] = [
         duration: v.durationS,
         sound: v.withAudio ? 'on' : 'off',
         cfg_scale: 0.5,
-        multi_shots: false,
+        multi_shots: v.multiShots ?? false,
       };
     },
     units: seconds,

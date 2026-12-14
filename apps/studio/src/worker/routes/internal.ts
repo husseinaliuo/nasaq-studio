@@ -21,6 +21,7 @@ import type { ApiError } from '../../shared/health';
 import { spendView, stagingGateway } from '../budget';
 import { safeEqual, type Secrets } from '../security';
 import { dialectTest } from './dialect-test';
+import { sceneTest } from './scene-test';
 
 export { safeEqual, type Secrets } from '../security';
 
@@ -211,3 +212,54 @@ internal.get('/spend', async (c) => {
 
 /** Test 0.7: start a part, then check it until its videos are stored. */
 internal.route('/dialect-test', dialectTest);
+
+/** The connected-scene test: write, draw both people, then one multi-shot request per model. */
+internal.route('/scene-test', sceneTest);
+
+/**
+ * Free: asks Higgsfield's estimate for any path and body, to learn prices and check paths
+ * before a model is added. Estimate never generates and never charges.
+ */
+internal.post('/estimate-paths', async (c) => {
+  const env = c.env as Env & Secrets;
+  if (!env.HF_API_KEY) return c.json(fail('MISSING_SECRET', { name: 'HF_API_KEY' }), 503);
+  const body = (await c.req.json().catch(() => null)) as { probes?: unknown } | null;
+  const probes = Array.isArray(body?.probes) ? body.probes.slice(0, 12) : null;
+  if (!probes)
+    return c.json(
+      fail('INVALID_INPUT', {
+        expected: '{"probes": [{path, body, seconds, resolution, withAudio}]}',
+      }),
+      400,
+    );
+  const provider = higgsfieldProvider({ apiKey: env.HF_API_KEY });
+  const estimate = provider.estimate?.bind(provider);
+  if (!estimate) return c.json(fail('INVALID_INPUT', { message: 'no estimate' }), 500);
+  const results = await Promise.all(
+    probes.map(async (raw) => {
+      const p = raw as {
+        path?: unknown;
+        body?: unknown;
+        seconds?: unknown;
+        resolution?: unknown;
+        withAudio?: unknown;
+      };
+      const path =
+        typeof p.path === 'string' && /^[a-z0-9][a-z0-9.\-/]*$/.test(p.path) ? p.path : null;
+      if (!path) return { ok: false, error: { code: 'INVALID_INPUT', message: 'bad path' } };
+      try {
+        const e = await estimate(path, (p.body ?? {}) as Record<string, unknown>, {
+          seconds: typeof p.seconds === 'number' ? p.seconds : undefined,
+          resolution: typeof p.resolution === 'string' ? p.resolution : undefined,
+          withAudio: typeof p.withAudio === 'boolean' ? p.withAudio : undefined,
+        });
+        return { path, ok: true, ...e };
+      } catch (err) {
+        if (!(err instanceof GatewayError)) throw err;
+        return { path, ok: false, error: { code: err.code, message: err.message, raw: err.raw } };
+      }
+    }),
+  );
+  c.header('Cache-Control', 'no-store');
+  return c.json({ results });
+});
