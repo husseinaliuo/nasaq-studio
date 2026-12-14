@@ -11,6 +11,7 @@ export {
 export {
   Gateway,
   isTerminal,
+  tokenCost,
   type GatewayOptions,
   type PriceQuote,
   type SubmitRequest,
@@ -23,7 +24,14 @@ export {
   HIGGSFIELD_BASE_URL,
   type HiggsfieldOptions,
 } from './providers/higgsfield';
-export type { Provider, ProviderState, Submitted } from './providers/provider';
-export { MODELS, findModel } from './registry';
+export {
+  anthropicError,
+  anthropicProvider,
+  ANTHROPIC_BASE_URL,
+  ANTHROPIC_VERSION,
+  type AnthropicOptions,
+} from './providers/anthropic';
+export type { Provider, ProviderState, Submitted, TextProvider } from './providers/provider';
+export { MODELS, TEXT_MODELS, findModel, findTextModel } from './registry';
 export { MemoryJobStore, type JobStore } from './store';
 export type * from './types';

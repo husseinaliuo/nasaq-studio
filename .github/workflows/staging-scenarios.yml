@@ -1,0 +1,110 @@
+name: Staging scenarios
+
+# Task 0.6: writes scenarios for the ten fixed test ideas with the real text model
+# (Claude Sonnet 5.5, through the staging Worker), so the owner can judge the joke and the
+# dialect. This one COSTS MONEY: a few US cents per idea, under 1 USD for all ten.
+# Nothing else is generated: no images, no video.
+# Needs STAGING_RUN_TOKEN here (GitHub secret) and, on the staging Worker (Cloudflare
+# secrets), the same STAGING_RUN_TOKEN plus ANTHROPIC_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      ideas:
+        description: 'Idea numbers (1 to 10), separated by spaces. Each one costs a few US cents.'
+        required: true
+        default: '1 2 3 4 5 6 7 8 9 10'
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    name: Write the test scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://nasaq-studio-staging.husseinalih2233.workers.dev' }}
+      IDEAS: ${{ inputs.ideas }}
+    steps:
+      - name: Check the token and the idea numbers
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add STAGING_RUN_TOKEN in GitHub → Settings → Secrets and variables → Actions (same value as on the staging Worker)."
+            exit 1
+          fi
+          for n in $IDEAS; do
+            if ! [[ "$n" =~ ^([1-9]|10)$ ]]; then
+              echo "::error::\"$n\" is not an idea number from 1 to 10."
+              exit 1
+            fi
+          done
+
+      - name: Write one scenario per idea
+        run: |
+          mkdir -p scenarios
+          failed=0
+          for n in $IDEAS; do
+            code=$(curl -sS --max-time 300 -o "scenarios/idea-$n.json" -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+              -d "{\"ideaNumber\": $n}" "$STAGING_URL/api/internal/scenario") || code=000
+            echo "Idea $n: HTTP $code"
+            jq -c '{kind, reason, answers, costUsd, title: .scenario.title, error}' "scenarios/idea-$n.json" 2>/dev/null || cat "scenarios/idea-$n.json"
+            if [ "$code" = "503" ]; then
+              echo "::error::The staging Worker is missing a secret (see the line above)."
+              exit 1
+            fi
+            [ "$code" = "200" ] || failed=1
+          done
+          echo "FAILED=$failed" >> "$GITHUB_ENV"
+
+      - name: Summary for the owner
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(scenarios/idea-*.json)
+          [ ${#files[@]} -gt 0 ] || exit 0
+          {
+            echo "## Scenarios from the test ideas"
+            echo
+            echo "Judge each one: is it funny, and does it sound Baghdadi? Lines are what the video model will say."
+            for f in $(ls scenarios/idea-*.json | sort -t- -k2 -n); do
+              jq -r '
+                "\n### \(.ideaNumber). \(.idea)\n",
+                (if .kind == "scenario" then
+                  "**\(.scenario.title)**: \(.scenario.logline)\n",
+                  "Characters: \([.scenario.characters[] | "\(.name) (\(.look))"] | join("; "))\n",
+                  "| # | Beat | Seconds | Who | Line |",
+                  "| --- | --- | --- | --- | --- |",
+                  (.scenario.characters as $c | .scenario.shots[] |
+                    "| \(.n) | \(.beat) | \(.seconds) | \(if .kind == "talk" then (.speaker as $s | $c[] | select(.id == $s) | .name) else "silent" end) | \(.line // ("(" + .visual + ")")) |"),
+                  "\n<details><summary>Shot prompts</summary>\n",
+                  (.prompts[] | "Shot \(.n), image: \(.image)\n", (if .video then "Shot \(.n), video: \(.video)\n" else "Shot \(.n), camera move on the still: \(.stillMove)\n" end)),
+                  "</details>\n"
+                elif .kind == "refused" then "Refused: \(.reason)\n"
+                elif .kind == "failed" then "Failed (\(.reason)): \(.issues | join("; "))\n"
+                else "Error \(.error.code // "?"): \(.error.message // "no answer")\n" end),
+                "Answers: \(.answers // 0), cost: \(.costUsd // 0) USD"
+              ' "$f" 2>/dev/null || echo "Could not read $f"
+            done
+            echo
+            echo "**Total cost:** $(jq -s '[.[].costUsd // 0] | add * 10000 | round / 10000' "${files[@]}") USD"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the answers
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenarios
+          path: scenarios/
+          if-no-files-found: ignore
+
+      - name: Fail if an idea had no answer
+        run: |
+          if [ "${FAILED:-0}" != "0" ]; then
+            echo "::error::At least one idea did not get an answer (see the summary)."
+            exit 1
+          fi

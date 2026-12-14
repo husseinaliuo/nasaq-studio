@@ -1,0 +1,17 @@
+{
+  "name": "@nasaq/scenario",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nasaq/gateway": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

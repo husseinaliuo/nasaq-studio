@@ -3,6 +3,7 @@ import type {
   ImageInput,
   ImageToVideoInput,
   ModelEntry,
+  TextModelEntry,
   UpscaleInput,
 } from './types';
 
@@ -166,6 +167,29 @@ export const MODELS: readonly ModelEntry[] = [
     note: 'Turns the approved 480p draft into the 720p final (0.01 USD per second up to 720p). Price is from fal; the input field names are checked in task 0.9 before it is enabled.',
   },
 ];
+
+/** Text models. Anthropic is the approved provider for the scenario (decision in the Phase 0 plan). */
+export const TEXT_MODELS: readonly TextModelEntry[] = [
+  {
+    id: 'anthropic-sonnet-5.5',
+    capability: 'text',
+    provider: 'anthropic',
+    model: 'claude-sonnet-5-5',
+    verification: 'docs',
+    enabled: true,
+    // platform.claude.com, Sonnet 5.5 overview, read 14 December 2026. Thinking is billed as output.
+    pricesPerMTokUsd: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+    costVerified: true,
+    note: 'Writes the scenario. JSON through structured outputs, because Sonnet 5.5 rejects a forced tool_choice.',
+  },
+];
+
+export function findTextModel(
+  models: readonly TextModelEntry[],
+  id: string,
+): TextModelEntry | undefined {
+  return models.find((model) => model.id === id);
+}
 
 export function findModel(models: readonly ModelEntry[], id: string): ModelEntry | undefined {
   return models.find((model) => model.id === id);

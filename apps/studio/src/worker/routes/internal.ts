@@ -3,9 +3,19 @@ import {
   GatewayError,
   MODELS,
   MemoryJobStore,
+  TEXT_MODELS,
+  anthropicProvider,
   higgsfieldProvider,
   type ImageToVideoInput,
 } from '@nasaq/gateway';
+import {
+  DIALECTS,
+  IDEA_MAX_CHARS,
+  SCENARIO_MODEL_ID,
+  TEMPLATES,
+  TEST_IDEAS,
+  writeScenario,
+} from '@nasaq/scenario';
 import { Hono } from 'hono';
 import type { ApiError } from '../../shared/health';
 
@@ -13,9 +23,11 @@ import type { ApiError } from '../../shared/health';
 export interface Secrets {
   HF_API_KEY?: string;
   STAGING_RUN_TOKEN?: string;
+  ANTHROPIC_API_KEY?: string;
 }
 
-type InternalError = ApiError['error']['code'] | 'UNAUTHORIZED' | 'MISSING_SECRET';
+type InternalError =
+  ApiError['error']['code'] | 'UNAUTHORIZED' | 'MISSING_SECRET' | 'INVALID_INPUT';
 
 function fail(code: InternalError, extra: Record<string, unknown> = {}) {
   return { error: { code, ...extra } };
@@ -116,4 +128,75 @@ internal.post('/estimate', async (c) => {
 
   c.header('Cache-Control', 'no-store');
   return c.json({ env: env.APP_ENV, seconds: PROBE_SECONDS, withAudio: true, results });
+});
+
+/**
+ * Writes one scenario with the real text model (task 0.6), for the owner to judge the joke and
+ * the dialect. Unlike the price check this costs money (a few US cents an idea), so only the
+ * owner starts it, from the "Staging scenarios" workflow.
+ * Body: {"ideaNumber": 1 to 10} for the fixed test ideas, or {"idea": "..."}.
+ */
+internal.post('/scenario', async (c) => {
+  const env = c.env as Env & Secrets;
+  if (!env.ANTHROPIC_API_KEY) {
+    return c.json(fail('MISSING_SECRET', { name: 'ANTHROPIC_API_KEY' }), 503);
+  }
+  const body: unknown = await c.req.json().catch(() => null);
+  const input = body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const ideaNumber = Number.isInteger(input.ideaNumber) ? (input.ideaNumber as number) : undefined;
+  const idea =
+    typeof input.idea === 'string'
+      ? input.idea.trim()
+      : ideaNumber !== undefined
+        ? TEST_IDEAS[ideaNumber - 1]
+        : undefined;
+  if (!idea || idea.length > IDEA_MAX_CHARS) {
+    return c.json(
+      fail('INVALID_INPUT', {
+        expected: `{"ideaNumber": 1 to ${TEST_IDEAS.length}} or {"idea": up to ${IDEA_MAX_CHARS} characters}`,
+      }),
+      400,
+    );
+  }
+
+  const gateway = new Gateway({
+    models: MODELS,
+    providers: {},
+    store: new MemoryJobStore(),
+    textModels: TEXT_MODELS,
+    textProviders: { anthropic: anthropicProvider({ apiKey: env.ANTHROPIC_API_KEY }) },
+  });
+  c.header('Cache-Control', 'no-store');
+  const about = {
+    env: env.APP_ENV,
+    model: SCENARIO_MODEL_ID,
+    ...(ideaNumber !== undefined && typeof input.idea !== 'string' ? { ideaNumber } : {}),
+    idea,
+  };
+  try {
+    const outcome = await writeScenario(
+      idea,
+      (request) => gateway.text(SCENARIO_MODEL_ID, request),
+      {
+        dialect: DIALECTS['ar-IQ-baghdad'],
+        template: TEMPLATES.tahshish,
+      },
+    );
+    return c.json({ ...about, ...outcome });
+  } catch (err) {
+    if (!(err instanceof GatewayError)) throw err;
+    return c.json(
+      {
+        ...about,
+        kind: 'error',
+        error: {
+          code: err.code,
+          status: err.httpStatus,
+          message: err.message,
+          requestId: err.correlationId,
+        },
+      },
+      502,
+    );
+  }
 });

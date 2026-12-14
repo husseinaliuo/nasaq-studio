@@ -9,6 +9,8 @@ export interface SendOptions {
   headers?: Record<string, string>;
   body?: unknown;
   timeoutMs: number;
+  /** Turns an HTTP error into a decision. Higgsfield's rules (errorFromResponse) by default. */
+  toError?: (status: number, headers: Headers, body: unknown) => GatewayError;
 }
 
 export interface SendResult {
@@ -63,7 +65,9 @@ export async function send(options: SendOptions): Promise<SendResult> {
     clearTimeout(timer);
   }
   const body = await readBody(response);
-  if (!response.ok) throw errorFromResponse(response.status, response.headers, body);
+  if (!response.ok) {
+    throw (options.toError ?? errorFromResponse)(response.status, response.headers, body);
+  }
   return {
     status: response.status,
     headers: response.headers,
