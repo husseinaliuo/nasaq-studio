@@ -1,0 +1,25 @@
+name: Diagnose scene videos (temporary)
+on:
+  push:
+    branches: [diag/scene-check]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Measure (numbers only, no links)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/b5b9adc9-059a-449b-a20e-b2b4dddd040c/query" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"sql\":\"SELECT experiment AS k, url AS u FROM review_links WHERE experiment IN ('0.7-scene-kling45','0.7-scene-minimax')\"}" | jq -r '.result[0].results[] | "\(.k)\t\(.u)"' | while IFS=$'\t' read -r k u; do
+            curl -sS -o v.mp4 "$u"
+            echo "=== $k"
+            ffprobe -v error -show_entries stream=codec_type,width,height,duration:format=duration -of compact v.mp4
+            echo "cuts: $(ffmpeg -nostats -i v.mp4 -vf "select='gt(scene,0.3)',showinfo" -f null - 2>&1 | grep -c pts_time)"
+            echo "speech (non-silent seconds): $(ffmpeg -nostats -i v.mp4 -af silencedetect=noise=-35dB:d=0.3 -f null - 2>&1 | grep -oE 'silence_duration: [0-9.]+' | awk '{s+=$2} END {print s+0}') silent"
+          done
