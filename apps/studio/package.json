@@ -1,0 +1,35 @@
+{
+  "name": "@nasaq/studio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm db:migrate:local && vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "wrangler types > /dev/null && tsc -p tsconfig.app.json && tsc -p tsconfig.test.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "e2e": "playwright test",
+    "postinstall": "wrangler types"
+  },
+  "dependencies": {
+    "@nasaq/i18n": "workspace:*",
+    "@nasaq/ui": "workspace:*",
+    "hono": "5.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.2",
+    "@playwright/test": "1.66.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.3.0",
+    "vite": "8.4.3",
+    "wrangler": "4.173.1"
+  }
+}

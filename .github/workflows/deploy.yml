@@ -1,0 +1,95 @@
+name: Deploy
+
+# staging: automatic after every merge to main.
+# production: only by hand (Actions → Deploy → Run workflow → production).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Environment (staging or production)'
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+  WRANGLER_HIDE_BANNER: 'true'
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.target || 'staging' }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    # Add protection rules (required reviewer) to the "production" environment in GitHub settings.
+    environment: ${{ inputs.target || 'staging' }}
+    env:
+      TARGET: ${{ inputs.target || 'staging' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check the Cloudflare secrets are set
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub → Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Apply database migrations
+        working-directory: apps/studio
+        run: pnpm exec wrangler d1 migrations apply DB --remote --env "$TARGET"
+
+      - name: Build for ${{ env.TARGET }}
+        working-directory: apps/studio
+        run: CLOUDFLARE_ENV="$TARGET" pnpm build
+
+      - name: Deploy
+        working-directory: apps/studio
+        run: pnpm exec wrangler deploy 2>&1 | tee deploy.log
+
+      - name: Check the live health endpoint
+        working-directory: apps/studio
+        run: |
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$URL" ]; then
+            echo "::warning::Could not find the workers.dev address in the deploy output; skipping the live check."
+            exit 0
+          fi
+          echo "Checking $URL/api/health"
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "$URL/api/health" -o health.json && grep -q '"ok":true' health.json; then
+              cat health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$URL/api/health did not report ok"
+          cat health.json || true
+          exit 1

@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+dist/
+coverage/
+.wrangler/
+apps/studio/worker-configuration.d.ts
+apps/studio/e2e-results/
+apps/studio/playwright-report/
+docs/BUILD_PLAN.md
+CLAUDE.md

@@ -1,0 +1,40 @@
+{
+  "name": "nasaq-studio",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @nasaq/studio dev",
+    "build": "pnpm --filter @nasaq/studio build",
+    "preview": "pnpm --filter @nasaq/studio preview",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint . && node scripts/check-logical-css.mjs && node scripts/check-contrast.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "pnpm --filter @nasaq/studio e2e",
+    "secrets:scan": "secretlint --secretlintignore .secretlintignore \"**/*\"",
+    "check": "pnpm secrets:scan && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node scripts/scan-staged-secrets.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "postcss": "8.5.35",
+    "prettier": "3.10.3",
+    "secretlint": "14.1.0",
+    "simple-git-hooks": "2.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "4.1.12"
+  }
+}
