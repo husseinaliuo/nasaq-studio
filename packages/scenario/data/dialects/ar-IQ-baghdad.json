@@ -6,31 +6,17 @@
     {
       "letter": "گ",
       "sound": "the Iraqi g, as in go",
-      "examples": [
-        "گال",
-        "گاعد",
-        "يگول",
-        "گلبي",
-        "گلتلك"
-      ]
+      "examples": ["گال", "گاعد", "يگول", "گلبي", "گلتلك"]
     },
     {
       "letter": "چ",
       "sound": "ch, as in chair",
-      "examples": [
-        "چاي",
-        "چا",
-        "هيچ",
-        "باچر"
-      ]
+      "examples": ["چاي", "چا", "هيچ", "باچر"]
     },
     {
       "letter": "پ",
       "sound": "p",
-      "examples": [
-        "پاچة",
-        "پنچر"
-      ]
+      "examples": ["پاچة", "پنچر"]
     }
   ],
   "words": [
@@ -225,14 +211,7 @@
     "حجي",
     "خالة"
   ],
-  "nameExamples": [
-    "أبو حسن",
-    "أم علي",
-    "حمودي",
-    "حجي كريم",
-    "أم جاسم",
-    "سجاد"
-  ],
+  "nameExamples": ["أبو حسن", "أم علي", "حمودي", "حجي كريم", "أم جاسم", "سجاد"],
   "humor": {
     "style": [
       "Deadpan, absurd logic about everyday Baghdad life; the characters take the absurd completely seriously.",
