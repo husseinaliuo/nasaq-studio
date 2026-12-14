@@ -14,7 +14,7 @@ on:
       part:
         type: choice
         default: image
-        options: [image, kling, wan]
+        options: [image, kling45, minimax, kling, wan]
       resolution:
         type: choice
         default: 720p

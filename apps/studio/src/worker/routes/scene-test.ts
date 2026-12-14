@@ -24,8 +24,24 @@ import { jobView, keepLinks, storeOutputs } from './dialect-test';
 export const sceneTest = new Hono<{ Bindings: Env }>();
 
 const SCENARIO_KEY = `tests/${SCENE_TEST.id}/scenario.json`;
-const PARTS = ['image', 'kling', 'wan'] as const;
+const PARTS = ['image', 'kling', 'wan', 'kling45', 'minimax'] as const;
 type Part = (typeof PARTS)[number];
+
+interface VideoPart {
+  modelId: string;
+  min: number;
+  max: number;
+  steps?: readonly number[];
+  resolution?: '480p' | '720p';
+}
+
+/** Each video part: its model, the lengths it takes, and the resolution it runs at. */
+const VIDEO: Record<Exclude<Part, 'image'>, VideoPart> = {
+  kling: { modelId: 'hf-kling-3.0-std-i2v', min: 3, max: 15, resolution: '720p' },
+  wan: { modelId: 'hf-wan-2.6-i2v', min: 5, max: 15, steps: [5, 10, 15] },
+  kling45: { modelId: 'hf-kling-4.5-preview-i2v', min: 3, max: 45, resolution: '480p' },
+  minimax: { modelId: 'hf-minimax-h3-highspeed-i2v', min: 4, max: 15 },
+};
 const experimentOf = (part: Part) => `${SCENE_TEST.id}-${part}`;
 
 async function partOf(c: { req: { json: () => Promise<unknown> } }) {
@@ -122,18 +138,12 @@ sceneTest.post('/start', async (c) => {
         : undefined;
     if (!imageUrl)
       return c.json({ error: { code: 'NEEDS_IMAGE', message: 'Run the image part first.' } }, 409);
-    const kling = part === 'kling';
-    // Kling takes 3 to 15 s; Wan 2.6 takes 5, 10 or 15.
-    const durationS = kling
-      ? Math.min(15, Math.max(3, seconds))
-      : seconds <= 5
-        ? 5
-        : seconds <= 10
-          ? 10
-          : 15;
-    const res = kling ? '720p' : resolution;
+    const video = VIDEO[part];
+    const fit = Math.min(video.max, Math.max(video.min, seconds));
+    const durationS = video.steps ? (video.steps.find((s) => s >= fit) ?? video.max) : fit;
+    const res = video.resolution ?? resolution;
     request = {
-      modelId: kling ? 'hf-kling-3.0-std-i2v' : 'hf-wan-2.6-i2v',
+      modelId: video.modelId,
       idempotencyKey: `${SCENE_TEST.id}:${part}:${res}:${durationS}s`,
       input: {
         prompt: scenePrompt(scenario, DIALECTS['ar-IQ-baghdad']),
