@@ -3,6 +3,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { ApiError } from '../shared/health';
 import { health } from './routes/health';
 import { internal } from './routes/internal';
+import { media } from './routes/media';
 
 export type AppBindings = { Bindings: Env };
 
@@ -12,6 +13,8 @@ app.use('*', secureHeaders());
 
 app.route('/health', health);
 app.route('/internal', internal);
+// Signed links to the test files (staging only).
+app.route('/media', media);
 
 app.notFound((c) => c.json<ApiError>({ error: { code: 'NOT_FOUND' } }, 404));
 

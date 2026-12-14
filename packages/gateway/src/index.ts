@@ -1,3 +1,18 @@
+export {
+  MemorySpendLedger,
+  SqlSpendLedger,
+  fromMicros,
+  toMicros,
+  type BudgetLimits,
+  type SpendCounts,
+  type SpendLedger,
+  type SpendLine,
+  type SpendProvider,
+  type SpendStatus,
+  type SpendSummary,
+  type SqlDatabase,
+  type SqlStatement,
+} from './budget';
 export { GatewayError, type GatewayErrorCode } from './errors';
 export {
   describeRaw,
@@ -33,5 +48,7 @@ export {
 } from './providers/anthropic';
 export type { Provider, ProviderState, Submitted, TextProvider } from './providers/provider';
 export { MODELS, TEXT_MODELS, findModel, findTextModel } from './registry';
+export { describeKey, priceKey, registryPrice, registryRate, type PriceKey } from './prices';
+export { SqlJobStore } from './sql-store';
 export { MemoryJobStore, type JobStore } from './store';
 export type * from './types';

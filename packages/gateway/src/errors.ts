@@ -17,7 +17,13 @@ export type GatewayErrorCode =
   | 'PROVIDER_NOT_CONFIGURED'
   | 'BAD_RESPONSE'
   /** The provider's price answer could not be read with confidence; never guessed. */
-  | 'PRICE_UNCLEAR';
+  | 'PRICE_UNCLEAR'
+  /** Neither the provider nor our list has a price for this input: it is not sent. */
+  | 'PRICE_UNKNOWN'
+  /** The request would pass the total or the per-experiment budget (decision 3). */
+  | 'BUDGET_EXCEEDED'
+  /** No budget is set for this provider, so it is not used for paid requests. */
+  | 'BUDGET_NOT_SET';
 
 export interface GatewayErrorOptions {
   /** Safe to send the same request again (with the same idempotency key). */

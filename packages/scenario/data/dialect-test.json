@@ -1,0 +1,76 @@
+{
+  "id": "0.7",
+  "about": "Dialect test with the video model's own audio: the five Iraqi lines of the Phase 0 plan, each a 4-second shot, on three models, with the same first frame of each character for every model.",
+  "seconds": 4,
+  "characters": [
+    {
+      "id": "a",
+      "name": "أبو حسن",
+      "role": "رجال بالخمسين",
+      "image": "Photorealistic vertical portrait, chest up, of an invented Iraqi man in his fifties: heavy build, short grey hair, thick grey mustache, white dishdasha. He sits in a modest Baghdad living room in warm afternoon light and looks at the camera, mouth closed, neutral expression. No text or logos.",
+      "look": "an Iraqi man in his fifties with short grey hair, a thick grey mustache and a white dishdasha",
+      "voice": "a deep, slightly hoarse voice"
+    },
+    {
+      "id": "b",
+      "name": "حمودي",
+      "role": "شاب بالعشرين",
+      "image": "Photorealistic vertical portrait, chest up, of an invented young Iraqi man of about twenty: slim, short black hair, light stubble, plain grey t-shirt. He sits on a sofa in a Baghdad home in warm afternoon light and looks at the camera, mouth closed, neutral expression. No text or logos.",
+      "look": "a young Iraqi man of about twenty with short black hair, light stubble and a grey t-shirt",
+      "voice": "a young, quick voice"
+    }
+  ],
+  "lines": [
+    {
+      "n": 1,
+      "speaker": "a",
+      "line": "شنو هذا؟ گلتلك جيب صمون، مو تجيب سمچ!",
+      "delivery": "angry, raising his voice",
+      "tests": "گ وچ، والعصبية"
+    },
+    {
+      "n": 2,
+      "speaker": "a",
+      "line": "شلون تاكل پاچة الساعة ثلاثة الفجر؟ إنت صاحي؟",
+      "delivery": "astonished, frowning",
+      "tests": "پ، ورقم بالكلام، والاستغراب"
+    },
+    {
+      "n": 3,
+      "speaker": "b",
+      "line": "أخوي، الواي فاي طافي، شلون أعيش هسه؟",
+      "delivery": "dramatic, exaggerated despair",
+      "tests": "كلمة إنگليزية، والمبالغة"
+    },
+    {
+      "n": 4,
+      "speaker": "b",
+      "line": "چا ليش ما گلتلي إن الامتحان باچر؟",
+      "delivery": "shocked, eyes wide",
+      "tests": "چ وگ، والصدمة"
+    },
+    {
+      "n": 5,
+      "speaker": "a",
+      "line": "خمسة وعشرين ألف على كيلو الطماطة؟ ليش، الطماطة مخلّصة كلية؟",
+      "delivery": "sarcastic, dry",
+      "tests": "رقم كبير، وثبات صوت أ بثلاث لقطات، والتهكم"
+    }
+  ],
+  "models": [
+    { "modelId": "hf-seedance-2.5-i2v", "resolution": "480p" },
+    { "modelId": "hf-kling-3.0-std-i2v", "resolution": "720p" },
+    { "modelId": "hf-wan-3.0-i2v", "resolution": "720p" }
+  ],
+  "experiments": [
+    { "id": "0.7-characters", "lines": [], "models": [] },
+    {
+      "id": "0.7-a",
+      "lines": [1],
+      "models": ["hf-seedance-2.5-i2v", "hf-kling-3.0-std-i2v", "hf-wan-3.0-i2v"]
+    },
+    { "id": "0.7-b", "lines": [2, 3, 4, 5], "models": ["hf-seedance-2.5-i2v"] },
+    { "id": "0.7-c", "lines": [2, 3, 4, 5], "models": ["hf-kling-3.0-std-i2v"] },
+    { "id": "0.7-d", "lines": [2, 3, 4, 5], "models": ["hf-wan-3.0-i2v"] }
+  ]
+}

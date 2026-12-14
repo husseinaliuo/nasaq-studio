@@ -39,13 +39,13 @@ jobs:
             exit 1
           fi
           {
-            echo "## Higgsfield prices for a 5-second shot with audio"
+            echo "## Higgsfield prices: a 5-second shot with audio, or one image"
             echo
-            echo "| Model | Resolution | Price | Per second | Our list | From |"
+            echo "| Model | Resolution | Price | Per unit | Our list | From |"
             echo "| --- | --- | --- | --- | --- | --- |"
-            jq -r '.results[] | if .ok then "| \(.modelId) | \(.resolution) | \(.usd) USD | \(.perSecond) | \(.registryPerSecond) | \(if .source == "provider_rate" then "Higgsfield rate text" else "Higgsfield quote" end)\(if .credits then ", \(.credits) credits" else "" end) |" else "| \(.modelId) | \(.resolution) | error \(.error.code): \(.error.message) | | | |" end' result.json
+            jq -r '.results[] | if .ok then "| \(.modelId) | \(.resolution) | \(.usd) USD | \(.perUnit) per \(.unit) | \(.registryPerUnit // "none") | \(if .source == "provider_rate" then "Higgsfield rate text" else "Higgsfield quote" end)\(if .credits then ", \(.credits) credits" else "" end) |" else "| \(.modelId) | \(.resolution) | error \(.error.code): \(.error.message) | | | |" end' result.json
             echo
-            echo "Higgsfield rate text = its standard per-second rate × 5 seconds, before any account discount."
+            echo "Higgsfield rate text = its standard rate × 5 seconds (or 1 image), before any account discount. Our list is the gateway's price for the same resolution and audio, used when Higgsfield gives none."
             # The provider's raw answer for each failure (secrets and URL signatures already removed by the Worker).
             if jq -e '[.results[] | select(.ok == false and .error.raw)] | length > 0' result.json > /dev/null; then
               echo

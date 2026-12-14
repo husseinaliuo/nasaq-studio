@@ -3,9 +3,9 @@ import {
   GatewayError,
   MODELS,
   MemoryJobStore,
-  TEXT_MODELS,
-  anthropicProvider,
   higgsfieldProvider,
+  registryRate,
+  type GatewayInput,
   type ImageToVideoInput,
 } from '@nasaq/gateway';
 import {
@@ -18,13 +18,11 @@ import {
 } from '@nasaq/scenario';
 import { Hono } from 'hono';
 import type { ApiError } from '../../shared/health';
+import { spendView, stagingGateway } from '../budget';
+import { safeEqual, type Secrets } from '../security';
+import { dialectTest } from './dialect-test';
 
-/** Secrets the owner sets in Cloudflare. They never appear in code or git. */
-export interface Secrets {
-  HF_API_KEY?: string;
-  STAGING_RUN_TOKEN?: string;
-  ANTHROPIC_API_KEY?: string;
-}
+export { safeEqual, type Secrets } from '../security';
 
 type InternalError =
   ApiError['error']['code'] | 'UNAUTHORIZED' | 'MISSING_SECRET' | 'INVALID_INPUT';
@@ -33,22 +31,22 @@ function fail(code: InternalError, extra: Record<string, unknown> = {}) {
   return { error: { code, ...extra } };
 }
 
-/** Compares without leaking, through timing, how much of the token was right. */
-export function safeEqual(given: string, expected: string): boolean {
-  const a = new TextEncoder().encode(given);
-  const b = new TextEncoder().encode(expected);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  return diff === 0;
-}
-
-/** Each probe asks for the price of one 5-second shot. Errors are expected and useful. */
-const PROBES: Array<{ modelId: string; resolution: ImageToVideoInput['resolution'] }> = [
+/**
+ * Each probe asks for the price of one 5-second shot, or one image. Errors are expected and
+ * useful: they show the raw answer.
+ */
+const PROBES: Array<{
+  modelId: string;
+  resolution: ImageToVideoInput['resolution'];
+  image?: true;
+}> = [
   { modelId: 'hf-seedance-2.5-i2v', resolution: '480p' },
   { modelId: 'hf-seedance-2.5-i2v', resolution: '720p' },
   { modelId: 'hf-wan-3.0-i2v', resolution: '480p' },
   { modelId: 'hf-wan-3.0-i2v', resolution: '720p' },
   { modelId: 'hf-kling-3.0-std-i2v', resolution: '720p' },
+  // The first frames of the dialect test (0.7) come from Soul 2.
+  { modelId: 'hf-soul-2', resolution: '720p', image: true },
 ];
 const PROBE_SECONDS = 5;
 
@@ -84,15 +82,22 @@ internal.post('/estimate', async (c) => {
   const imageUrl = new URL('/samples/frame-9x16.png', c.req.url).toString();
 
   const results = await Promise.all(
-    PROBES.map(async ({ modelId, resolution }) => {
+    PROBES.map(async ({ modelId, resolution, image }) => {
       const model = MODELS.find((m) => m.id === modelId);
-      const input: ImageToVideoInput = {
-        prompt: 'Price check only. A man says one short line to the camera.',
-        imageUrl,
-        durationS: PROBE_SECONDS,
-        resolution,
-        withAudio: true,
-      };
+      const units = image ? 1 : PROBE_SECONDS;
+      const input: GatewayInput = image
+        ? {
+            prompt: 'Price check only. A portrait of an invented Iraqi man in his fifties.',
+            resolution,
+            aspectRatio: '9:16',
+          }
+        : {
+            prompt: 'Price check only. A man says one short line to the camera.',
+            imageUrl,
+            durationS: PROBE_SECONDS,
+            resolution,
+            withAudio: true,
+          };
       try {
         const { usd, credits, ratePerSecondUsd, source } = await gateway.estimate(modelId, input);
         return {
@@ -102,9 +107,10 @@ internal.post('/estimate', async (c) => {
           ok: true,
           usd,
           ...(credits !== undefined ? { credits } : {}),
-          perSecond: ratePerSecondUsd ?? Number((usd / PROBE_SECONDS).toFixed(4)),
-          // Our price list (registry), for comparison. It has one rate per model for now.
-          registryPerSecond: model?.costPerUnitUsd,
+          unit: model?.unit,
+          perUnit: ratePerSecondUsd ?? Number((usd / units).toFixed(4)),
+          // Our price list (registry) for this same resolution and audio, for comparison.
+          registryPerUnit: model ? (registryRate(model, input) ?? null) : null,
           // provider_rate: from Higgsfield's standard per-second rate text, before any discount.
           source,
         };
@@ -159,13 +165,8 @@ internal.post('/scenario', async (c) => {
     );
   }
 
-  const gateway = new Gateway({
-    models: MODELS,
-    providers: {},
-    store: new MemoryJobStore(),
-    textModels: TEXT_MODELS,
-    textProviders: { anthropic: anthropicProvider({ apiKey: env.ANTHROPIC_API_KEY }) },
-  });
+  // The staging gateway records the cost in the spend ledger (D1), outside every limit.
+  const gateway = stagingGateway(env);
   c.header('Cache-Control', 'no-store');
   const about = {
     env: env.APP_ENV,
@@ -180,6 +181,7 @@ internal.post('/scenario', async (c) => {
       {
         dialect: DIALECTS['ar-IQ-baghdad'],
         template: TEMPLATES.tahshish,
+        experiment: '0.6',
       },
     );
     return c.json({ ...about, ...outcome });
@@ -200,3 +202,12 @@ internal.post('/scenario', async (c) => {
     );
   }
 });
+
+/** What the tests have spent, by provider and test, and what is left of the budget. Free. */
+internal.get('/spend', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(await spendView(c.env));
+});
+
+/** Test 0.7: start a part, then check it until its videos are stored. */
+internal.route('/dialect-test', dialectTest);

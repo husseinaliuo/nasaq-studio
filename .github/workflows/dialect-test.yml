@@ -1,0 +1,146 @@
+name: Dialect test (0.7)
+
+# Test 0.7 on staging, one part at a time (packages/scenario/data/dialect-test.json):
+#   0.7-characters  the two first frames (Soul 2), needed before any video
+#   0.7-a           line 1 on Seedance, Kling and Wan
+#   0.7-b / c / d   lines 2 to 5 on Seedance / Kling / Wan
+# "start" sends real requests to Higgsfield and COSTS MONEY. The gateway prices each request
+# first and refuses it if the part would pass 2 USD or Higgsfield would pass 15 USD in all
+# (decision 3). Starting a part again sends nothing twice.
+# "check" is free: it asks for the status of what was sent, copies finished files to R2 and
+# prints links to watch them (valid 72 hours).
+# Needs STAGING_RUN_TOKEN here (GitHub secret) and the same value plus HF_API_KEY on the
+# staging Worker (Cloudflare secrets).
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Which part
+        type: choice
+        options:
+          - 0.7-characters
+          - 0.7-a
+          - 0.7-b
+          - 0.7-c
+          - 0.7-d
+      action:
+        description: check = look only (free), start = send (costs money)
+        type: choice
+        default: check
+        options:
+          - check
+          - start
+
+permissions:
+  contents: read
+
+# One part at a time, never two runs spending together.
+concurrency:
+  group: dialect-test
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.action }} ${{ inputs.experiment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://nasaq-studio-staging.husseinalih2233.workers.dev' }}
+      EXPERIMENT: ${{ inputs.experiment }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - name: Check the token is set
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add STAGING_RUN_TOKEN in GitHub → Settings → Secrets and variables → Actions (same value as on the staging Worker)."
+            exit 1
+          fi
+
+      - name: Send the requests (costs money)
+        if: inputs.action == 'start'
+        run: |
+          body=$(jq -nc --arg e "$EXPERIMENT" '{experiment: $e}')
+          code=$(curl -sS -o start.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d "$body" "$STAGING_URL/api/internal/dialect-test/start") || true
+          jq 'del(.jobs[].links)' start.json 2>/dev/null || cat start.json
+          if [ "$code" != "200" ]; then
+            echo "::error::The staging Worker answered HTTP $code (see the body above)."
+            exit 1
+          fi
+          if jq -e '.refused' start.json > /dev/null; then
+            echo "::warning::Not sent: $(jq -r '"\(.refused.key): \(.refused.code): \(.refused.message)"' start.json)"
+          fi
+
+      - name: Wait for the files
+        run: |
+          body=$(jq -nc --arg e "$EXPERIMENT" '{experiment: $e}')
+          # "check" looks once; "start" looks every 20 seconds for up to 25 minutes.
+          tries=1
+          if [ "$ACTION" = "start" ]; then tries=75; fi
+          for i in $(seq 1 "$tries"); do
+            code=$(curl -sS -o check.json -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+              -d "$body" "$STAGING_URL/api/internal/dialect-test/check") || true
+            if [ "$code" != "200" ]; then
+              jq . check.json 2>/dev/null || cat check.json
+              echo "::error::The staging Worker answered HTTP $code (see the body above)."
+              exit 1
+            fi
+            echo "Look $i: $(jq -r '[.jobs[].status] | group_by(.) | map("\(.[0]) \(length)") | join(", ") | if . == "" then "nothing sent yet" else . end' check.json)"
+            if [ "$(jq -r '.done' check.json)" = "true" ]; then break; fi
+            if [ "$i" -lt "$tries" ]; then sleep 20; fi
+          done
+          jq 'del(.jobs[].links)' check.json
+
+      - name: Write the summary
+        if: always()
+        run: |
+          [ -f check.json ] || exit 0
+          {
+            echo "## Dialect test $EXPERIMENT ($ACTION)"
+            echo
+            if [ -f start.json ] && jq -e '.refused' start.json > /dev/null; then
+              jq -r '"**Not sent:** \(.refused.key): \(.refused.code): \(.refused.message)\n"' start.json
+            fi
+            if [ "$EXPERIMENT" = "0.7-characters" ]; then
+              echo "| Character | Status | Cost | Image |"
+              echo "| --- | --- | --- | --- |"
+              jq -r '.jobs[] | (.status == "failed" or .status == "blocked" or .status == "canceled") as $over
+                | (if .status == "completed" then "\(.costUsd) USD" elif $over then "not billed" else "\(.costUsd // "?") USD reserved" end) as $cost
+                | "| \(.character // .key) | \(.status)\(if .error then " (\(.error))" else "" end) | \($cost) | \(if (.links | length) > 0 then (.links | map("[open](\(.))") | join(" ")) elif $over then "-" else "not stored yet" end) |"' check.json
+            else
+              echo "| Line | Who | Model | Status | Cost | Watch |"
+              echo "| --- | --- | --- | --- | --- | --- |"
+              jq -r '
+                {"hf-seedance-2.5-i2v": "Seedance 2.5, 480p", "hf-kling-3.0-std-i2v": "Kling 3.0, 720p", "hf-wan-3.0-i2v": "Wan 3.0, 720p"} as $names
+                | .jobs | sort_by(.line, .modelId)[]
+                | (.status == "failed" or .status == "blocked" or .status == "canceled") as $over
+                | (if .status == "completed" then "\(.costUsd) USD" elif $over then "not billed" else "\(.costUsd // "?") USD reserved" end) as $cost
+                | "| \(.line): \(.text) | \(.character // "") | \($names[.modelId] // .modelId) | \(.status)\(if .error then " (\(.error))" else "" end)\(if .note then " (\(.note))" else "" end) | \($cost) | \(if (.links | length) > 0 then (.links | map("[▶ watch](\(.))") | join(" ")) elif $over then "-" else "not stored yet" end) |"' check.json
+            fi
+            echo
+            jq -r --arg e "$EXPERIMENT" '
+              ([.spend.experiments[] | select(.experiment == $e) | .countedUsd] | add // 0) as $part
+              | "**Spent:** this part \($part) of \(.spend.limits.perExperimentUsd) USD. Higgsfield in all: \(.spend.higgsfield.usedUsd) of \(.spend.higgsfield.totalUsd) USD, \(.spend.higgsfield.leftUsd) USD left."' check.json
+            echo
+            if [ "$(jq -r '.done' check.json)" != "true" ]; then
+              echo "Not finished yet. Run this workflow again with **check** (free) to see the rest."
+              echo
+            fi
+            echo "Links open for 72 hours. The files stay in R2 (nasaq-media-staging, folder tests/$EXPERIMENT)."
+            if [ "$EXPERIMENT" != "0.7-characters" ]; then
+              echo
+              echo "### Score each video from 1 to 5"
+              echo
+              echo "| Line | Model | Iraqi dialect | Same words | Lips | Voice stays the same |"
+              echo "| --- | --- | --- | --- | --- | --- |"
+              jq -r '
+                {"hf-seedance-2.5-i2v": "Seedance", "hf-kling-3.0-std-i2v": "Kling", "hf-wan-3.0-i2v": "Wan"} as $names
+                | .jobs | sort_by(.line, .modelId)[] | "| \(.line) | \($names[.modelId] // .modelId) | | | | |"' check.json
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
