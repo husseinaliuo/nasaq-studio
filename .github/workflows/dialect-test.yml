@@ -38,9 +38,10 @@ on:
 permissions:
   contents: read
 
-# One part at a time, never two runs spending together.
+# One run per part, so parts can run in parallel (the owner's speed rule). Spending stays safe:
+# the gateway reserves each request in the ledger atomically, under both limits, before sending.
 concurrency:
-  group: dialect-test
+  group: dialect-test-${{ inputs.experiment }}
   cancel-in-progress: false
 
 jobs:
