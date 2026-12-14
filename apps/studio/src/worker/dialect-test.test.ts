@@ -2,7 +2,7 @@ import { SqlSpendLedger, type SqlDatabase } from '@nasaq/gateway';
 import { HIGGSFIELD_ESTIMATE_ANSWERS, appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './app';
-import { mediaLink } from './routes/media';
+import { contentRange, mediaLink } from './routes/media';
 
 // Nothing here reaches Higgsfield, R2 or D1: a fake Higgsfield (fetch), a fake R2 bucket, and
 // the app's real D1 migrations on SQLite in memory.
@@ -36,7 +36,8 @@ function fakeBucket() {
         body: new Blob([file.bytes.slice(offset, end + 1)]).stream(),
         size: file.bytes.length,
         httpEtag: '"etag"',
-        ...(asked ? { range: { offset, length: end - offset + 1 } } : {}),
+        // Like real R2: every field present, the unused one undefined.
+        ...(asked ? { range: { offset, length: end - offset + 1, suffix: undefined } } : {}),
         writeHttpMetadata: (headers: Headers) => headers.set('content-type', file.type),
       };
     },
@@ -286,5 +287,15 @@ describe('signed links to the test files', () => {
     const old = await mediaLink(ORIGIN, key, TOKEN, Date.now() - 80 * 3600 * 1000);
     expect(await (await open(old)).json()).toEqual({ error: { code: 'LINK_EXPIRED' } });
     expect((await open(link, {}, env({ APP_ENV: 'production' }))).status).toBe(404);
+  });
+});
+
+describe('content ranges as R2 returns them', () => {
+  it('reads offset ranges even when suffix is present but undefined', () => {
+    expect(
+      contentRange({ offset: 0, length: 2, suffix: undefined } as unknown as R2Range, 10).header,
+    ).toBe('bytes 0-1/10');
+    expect(contentRange({ offset: 4 } as R2Range, 10).header).toBe('bytes 4-9/10');
+    expect(contentRange({ suffix: 3 } as R2Range, 10).header).toBe('bytes 7-9/10');
   });
 });
