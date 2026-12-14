@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local runs that call real providers. Never commit .dev.vars.
+# Local development and tests work without any of these.
+HF_API_KEY=
+FAL_KEY=
+STAGING_RUN_TOKEN=

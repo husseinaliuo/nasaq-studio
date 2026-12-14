@@ -12,6 +12,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'gateway',
+          root: './packages/gateway',
+          environment: 'node',
+        },
+      },
+      {
+        test: {
           name: 'ui',
           root: './packages/ui',
           environment: 'jsdom',

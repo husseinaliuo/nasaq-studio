@@ -59,12 +59,28 @@ tooling/eslint     قواعد ESLint الخاصة بنسق
 **الأسرار (تحطها إنت، ولا تنكتب بأي ملف):**
 
 1. بـ GitHub ← Settings ← Secrets and variables ← Actions: `CLOUDFLARE_API_TOKEN` (توكن بصلاحيات Workers وD1 وR2 بس) و`CLOUDFLARE_ACCOUNT_ID`.
-2. بـ Cloudflare، بعد أول نشر لـ staging، لكل Worker من لوحة التحكم (Settings ← Variables and Secrets) أو بالأمر:
+2. بـ Cloudflare، لكل Worker من لوحة التحكم (Settings ← Variables and Secrets) أو بالأمر:
 
    ```sh
    cd apps/studio && pnpm exec wrangler secret put HF_API_KEY --env staging
    ```
 
-   الأسرار الجاية بالمرحلة 0: `HF_API_KEY` و`HIGGSFIELD_WEBHOOK_SECRET` و`FAL_KEY` و`ANTHROPIC_API_KEY` و`STAGING_RUN_TOKEN`.
+   - `HF_API_KEY`: مفتاح Higgsfield كما نسخته من open.higgsfield.ai، بسطر واحد.
+   - `STAGING_RUN_TOKEN`: رمز عشوائي طويل تولّده بنفسك (مثلاً `openssl rand -hex 32`)، وتحط نفس القيمة بأسرار GitHub. بيه تشتغل أدوات staging الداخلية، وهي ما موجودة بالإنتاج أصلاً.
+   - الجايات: `FAL_KEY` و`ANTHROPIC_API_KEY` و`HIGGSFIELD_WEBHOOK_SECRET`.
+
+**فحص الأسعار على staging:** GitHub ← Actions ← Staging price check ← Run workflow. يسأل Higgsfield شكد يكلف كل نموذج فيديو لحسابنا (`POST /estimate`)، بدون توليد وبدون أي كلفة، ويكتب النتيجة بجدول. ويتأكد بنفس الوقت إن مسارات النماذج صحيحة.
 
 حتى تحمي الإنتاج: GitHub ← Settings ← Environments ← production ← Required reviewers.
+
+## طبقة النماذج (packages/gateway)
+
+كل نداء لنموذج يمر من هنا: Higgsfield أساسي وfal بديل. القواعد المطبّقة والمختبرة:
+
+- كل إرسال لـ Higgsfield ويّاه `Idempotency-Key`. إذا انقطع الاتصال بدون جواب، نعيد الإرسال بنفس المفتاح، وHiggsfield ما يحاسب مرتين.
+- fal ما عنده هالمفتاح، فإذا انقطع الاتصال ما نعيد. الطلب يتسجل «غامض» حتى ما ندفع مرتين.
+- إذا فشل التوليد أو وقف Higgsfield، يتحول تلقائياً للبديل. التوليد الفاشل ما ينحسب.
+- المحتوى الممنوع (`nsfw`) ما يتحول لمزوّد ثاني أبداً.
+- إذا خلص الوقت، نلغي الطلب عند المزوّد نفسه. وإذا ما ينلغى لأنه بدا، نخليه يكمّل.
+- كل طلب ينحسب سعره من estimate مال Higgsfield، أو من قائمة الأسعار إذا ما جاوب.
+- أي نموذج مساره مو مؤكد ما ينادى أبداً. مصادر المسارات مكتوبة بـ `packages/gateway/src/registry.ts`.

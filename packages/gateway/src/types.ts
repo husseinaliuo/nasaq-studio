@@ -1,0 +1,102 @@
+/** What a model does. The product asks for a capability; the gateway picks the model. */
+export type Capability =
+  'text' | 'image' | 'image_to_video' | 'upscale' | 'tts' | 'lipsync' | 'music' | 'moderation';
+
+export type ProviderId = 'higgsfield' | 'fal';
+
+/**
+ * Where a model's path and input fields come from:
+ * - docs: the provider's own documentation
+ * - template: Higgsfield's official app template (higgsfield-ai/app-templates)
+ * - unverified: not confirmed yet; the gateway refuses to call it
+ */
+export type Verification = 'docs' | 'template' | 'unverified';
+
+export type CostUnit = 'second' | 'image';
+
+/** The one input shape the pipeline uses for a talking or moving shot. */
+export interface ImageToVideoInput {
+  prompt: string;
+  imageUrl: string;
+  durationS: number;
+  resolution: '480p' | '720p' | '1080p';
+  /** Native audio: dialogue in quotes inside the prompt becomes speech with lip-sync. */
+  withAudio: boolean;
+}
+
+export interface ImageInput {
+  prompt: string;
+  referenceUrls?: string[];
+  aspectRatio?: '9:16' | '1:1' | '16:9';
+}
+
+export interface UpscaleInput {
+  videoUrl: string;
+  durationS: number;
+  targetResolution: '720p' | '1080p';
+}
+
+export type GatewayInput = ImageToVideoInput | ImageInput | UpscaleInput;
+
+export interface ModelEntry {
+  id: string;
+  capability: Capability;
+  provider: ProviderId;
+  /** Path after the provider's base URL, for example "bytedance/seedance-2.5/image-to-video". */
+  path: string;
+  verification: Verification;
+  enabled: boolean;
+  unit: CostUnit;
+  /** Our best known price. Higgsfield's estimate endpoint is the authority when it answers. */
+  costPerUnitUsd: number;
+  costVerified: boolean;
+  /** Model to try when this one fails before producing anything. */
+  fallbackId?: string;
+  /** Builds the provider's JSON body from our input. */
+  toBody: (input: GatewayInput) => Record<string, unknown>;
+  /** How many cost units this input uses. */
+  units: (input: GatewayInput) => number;
+  note?: string;
+}
+
+export type JobStatus =
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'blocked'
+  | 'canceled'
+  /** We may or may not have been charged: the provider never answered and resending is unsafe. */
+  | 'ambiguous';
+
+export interface MediaOutput {
+  kind: 'image' | 'video' | 'audio';
+  url: string;
+}
+
+export type CostSource = 'provider_estimate' | 'registry';
+
+export interface JobRecord {
+  id: string;
+  idempotencyKey: string;
+  modelId: string;
+  provider: ProviderId;
+  status: JobStatus;
+  input: GatewayInput;
+  providerRequestId?: string;
+  statusUrl?: string;
+  responseUrl?: string;
+  cancelUrl?: string;
+  units: number;
+  costUsd: number;
+  costSource: CostSource;
+  submitAttempts: number;
+  outputs: MediaOutput[];
+  error?: { code: string; message: string; correlationId?: string };
+  /** Set on a fallback job: the job it replaced. */
+  fallbackFrom?: string;
+  /** Set on a job that failed over: the job that replaced it. */
+  replacedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
