@@ -1,7 +1,7 @@
 import { GatewayError } from './errors';
 import type { Estimate, PriceContext } from './estimate';
-import type { Provider } from './providers/provider';
-import { findModel } from './registry';
+import type { Provider, TextProvider } from './providers/provider';
+import { findModel, findTextModel } from './registry';
 import type { JobStore } from './store';
 import type {
   CostSource,
@@ -10,6 +10,11 @@ import type {
   JobStatus,
   ModelEntry,
   ProviderId,
+  TextModelEntry,
+  TextProviderId,
+  TextRequest,
+  TextResult,
+  TokenUsage,
 } from './types';
 
 export interface GatewayOptions {
@@ -17,6 +22,9 @@ export interface GatewayOptions {
   /** Only providers whose key is set. A missing one is skipped in favour of the fallback. */
   providers: Partial<Record<ProviderId, Provider>>;
   store: JobStore;
+  /** Text models (the scenario writer) and their providers, set only where their key is set. */
+  textModels?: readonly TextModelEntry[];
+  textProviders?: Partial<Record<TextProviderId, TextProvider>>;
   /** Ask the provider for the price before each submit (free on Higgsfield). */
   useProviderEstimate?: boolean;
   /** Sends of one request before giving up on a provider (same idempotency key each time). */
@@ -85,6 +93,8 @@ export class Gateway {
   private readonly models: readonly ModelEntry[];
   private readonly providers: Partial<Record<ProviderId, Provider>>;
   private readonly store: JobStore;
+  private readonly textModels: readonly TextModelEntry[];
+  private readonly textProviders: Partial<Record<TextProviderId, TextProvider>>;
   private readonly useProviderEstimate: boolean;
   private readonly maxSubmitAttempts: number;
   private readonly now: () => Date;
@@ -95,6 +105,8 @@ export class Gateway {
     this.models = options.models;
     this.providers = options.providers;
     this.store = options.store;
+    this.textModels = options.textModels ?? [];
+    this.textProviders = options.textProviders ?? {};
     this.useProviderEstimate = options.useProviderEstimate ?? true;
     this.maxSubmitAttempts = options.maxSubmitAttempts ?? 3;
     this.now = options.now ?? (() => new Date());
@@ -115,6 +127,42 @@ export class Gateway {
       );
     }
     return { usd: model.units(input) * model.costPerUnitUsd, source: 'registry' };
+  }
+
+  /**
+   * One text request (the scenario writer), with its cost from the token counts. Temporary
+   * errors (429, 5xx, 529 overloaded, a lost connection) are tried again, up to
+   * maxSubmitAttempts, waiting as the provider asks. Resending text can cost a few cents twice
+   * at worst, and it starts nothing that cannot be undone, unlike a video.
+   * A refusal or a cut-off answer comes back as it is (see stopReason), already costed.
+   */
+  async text(modelId: string, request: TextRequest): Promise<TextResult> {
+    const model = findTextModel(this.textModels, modelId);
+    if (!model) throw new GatewayError('UNKNOWN_MODEL', `Unknown model ${modelId}`);
+    if (model.verification === 'unverified') {
+      throw new GatewayError('UNVERIFIED_MODEL', `${modelId} is not verified yet`);
+    }
+    if (!model.enabled) throw new GatewayError('MODEL_DISABLED', `${modelId} is disabled`);
+    const provider = this.textProviders[model.provider];
+    if (!provider)
+      throw new GatewayError('PROVIDER_NOT_CONFIGURED', `No key for ${model.provider}`);
+
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const answer = await provider.complete(model.model, request);
+        return {
+          ...answer,
+          modelId: model.id,
+          costUsd: tokenCost(model, answer.usage),
+          attempts: attempt,
+        };
+      } catch (err) {
+        const again =
+          err instanceof GatewayError && err.retryable && attempt < this.maxSubmitAttempts;
+        if (!again) throw err;
+        await this.sleep(err.retryAfterMs ?? 1000 * 2 ** (attempt - 1));
+      }
+    }
   }
 
   async submit(request: SubmitRequest): Promise<JobRecord> {
@@ -355,4 +403,16 @@ export class Gateway {
     await this.store.put(updated);
     return updated;
   }
+}
+
+/** USD for one text answer, rounded to a millionth of a dollar. */
+export function tokenCost(model: TextModelEntry, usage: TokenUsage): number {
+  const prices = model.pricesPerMTokUsd;
+  const usd =
+    (usage.input * prices.input +
+      usage.output * prices.output +
+      usage.cacheWrite * prices.cacheWrite +
+      usage.cacheRead * prices.cacheRead) /
+    1_000_000;
+  return Math.round(usd * 1e6) / 1e6;
 }

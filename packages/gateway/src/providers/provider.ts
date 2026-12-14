@@ -1,5 +1,12 @@
 import type { Estimate, PriceContext } from '../estimate';
-import type { JobRecord, MediaOutput, ProviderId } from '../types';
+import type {
+  JobRecord,
+  MediaOutput,
+  ProviderId,
+  TextAnswer,
+  TextProviderId,
+  TextRequest,
+} from '../types';
 
 export interface Submitted {
   requestId: string;
@@ -46,4 +53,10 @@ export function collectOutputs(data: Record<string, unknown>): MediaOutput[] {
   add('audio', data.audio);
   if (Array.isArray(data.audios)) data.audios.forEach((item) => add('audio', item));
   return outputs;
+}
+
+/** A text model provider: one request, one answer. */
+export interface TextProvider {
+  id: TextProviderId;
+  complete(model: string, request: TextRequest): Promise<TextAnswer>;
 }

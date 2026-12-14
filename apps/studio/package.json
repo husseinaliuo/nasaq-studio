@@ -16,6 +16,7 @@
   "dependencies": {
     "@nasaq/gateway": "workspace:*",
     "@nasaq/i18n": "workspace:*",
+    "@nasaq/scenario": "workspace:*",
     "@nasaq/ui": "workspace:*",
     "hono": "5.0.3",
     "react": "19.3.1",

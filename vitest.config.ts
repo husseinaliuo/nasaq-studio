@@ -19,6 +19,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'scenario',
+          root: './packages/scenario',
+          environment: 'node',
+        },
+      },
+      {
+        test: {
           name: 'ui',
           root: './packages/ui',
           environment: 'jsdom',

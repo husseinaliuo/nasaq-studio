@@ -104,3 +104,59 @@ export interface JobRecord {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Text models (the scenario writer) answer in one request, so they live apart from media jobs. */
+export type TextProviderId = 'anthropic';
+
+/** USD per million tokens. */
+export interface TokenPrices {
+  input: number;
+  output: number;
+  /** Writing the prompt cache (5-minute cache). */
+  cacheWrite: number;
+  cacheRead: number;
+}
+
+export interface TextModelEntry {
+  id: string;
+  capability: 'text';
+  provider: TextProviderId;
+  /** The provider's model name, for example "claude-sonnet-5-5". */
+  model: string;
+  verification: Verification;
+  enabled: boolean;
+  pricesPerMTokUsd: TokenPrices;
+  costVerified: boolean;
+  note?: string;
+}
+
+export interface TextRequest {
+  /** Instructions that stay the same between calls; cached by the provider when it can. */
+  system: string;
+  prompt: string;
+  /** A JSON Schema the answer must follow (structured output). The answer is then JSON text. */
+  jsonSchema?: Record<string, unknown>;
+  /** Covers thinking and the answer together. */
+  maxTokens: number;
+}
+
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cacheWrite: number;
+  cacheRead: number;
+}
+
+export interface TextAnswer {
+  text: string;
+  /** end_turn when complete; refusal and max_tokens mean the text cannot be trusted as JSON. */
+  stopReason: string;
+  usage: TokenUsage;
+  requestId?: string;
+}
+
+export interface TextResult extends TextAnswer {
+  modelId: string;
+  costUsd: number;
+  attempts: number;
+}

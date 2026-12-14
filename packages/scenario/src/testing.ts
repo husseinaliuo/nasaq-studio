@@ -1,0 +1,7 @@
+import wataniya from '../test-fixtures/wataniya.json';
+
+/**
+ * Test data only, never used by the app: a complete answer in the shape the text model must
+ * return, for idea 1 (waiting for the national grid in summer). Written by hand to the rules.
+ */
+export const SCENARIO_ANSWERS = { wataniya } as const;

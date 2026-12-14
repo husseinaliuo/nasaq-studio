@@ -1,0 +1,71 @@
+{
+  "decision": "write",
+  "refusal_reason": "none",
+  "title": "انتظار الوطنية",
+  "logline": "أبو حسن يجهّز البيت كله حتى يستقبل الوطنية، وهي تجي ثانية وحدة وترجع.",
+  "setting": "A small Baghdad living room on a July afternoon, blazing heat outside, curtains half closed, a dusty air cooler in the corner",
+  "characters": [
+    {
+      "id": "a",
+      "name": "أبو حسن",
+      "look": "an Iraqi man in his fifties, heavy build, thick grey mustache, white dishdasha, a small towel on his shoulder",
+      "voice": "a deep, hoarse voice"
+    },
+    {
+      "id": "b",
+      "name": "حمودي",
+      "look": "his son, about twenty, thin, curly black hair, faded football shirt and shorts",
+      "voice": "a quick, cheeky voice"
+    }
+  ],
+  "shots": [
+    {
+      "n": 1,
+      "kind": "talk",
+      "beat": "setup",
+      "seconds": 4,
+      "cast": ["a"],
+      "speaker": "a",
+      "line": "حمودي، الوطنية راح تجي هسه. كلشي يشتغل سوة!",
+      "delivery": "excited, whispering like a general",
+      "visual": "Abu Hassan stands on a plastic chair beside the electricity meter, sweating, pointing at it like a commander",
+      "camera": "slow push in"
+    },
+    {
+      "n": 2,
+      "kind": "talk",
+      "beat": "escalation",
+      "seconds": 4,
+      "cast": ["a", "b"],
+      "speaker": "b",
+      "line": "يابه شغلت المبردة والسبلت والغسالة والثلاجة!",
+      "delivery": "proud, out of breath",
+      "visual": "Hammoudi holds four plugs next to a crowded power strip, grinning, his father behind him",
+      "camera": "handheld"
+    },
+    {
+      "n": 3,
+      "kind": "silent",
+      "beat": "reaction",
+      "seconds": 2,
+      "cast": [],
+      "speaker": "none",
+      "line": "",
+      "delivery": "",
+      "visual": "Close-up of the electricity meter light flashing once and going dark",
+      "camera": "static"
+    },
+    {
+      "n": 4,
+      "kind": "talk",
+      "beat": "punchline",
+      "seconds": 4,
+      "cast": ["a"],
+      "speaker": "a",
+      "line": "إجت وشافت شكد نريد منها، ورجعت.",
+      "delivery": "flat and tired, staring at the camera",
+      "visual": "Abu Hassan sits on the floor of the dark room, fanning himself with a plate, staring straight at the camera",
+      "camera": "slow pull out"
+    }
+  ]
+}

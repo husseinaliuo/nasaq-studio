@@ -1,4 +1,6 @@
 import { HIGGSFIELD_ESTIMATE_ANSWERS } from '@nasaq/gateway/testing';
+import { TEST_IDEAS } from '@nasaq/scenario';
+import { SCENARIO_ANSWERS } from '@nasaq/scenario/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from './app';
 import { safeEqual, type Secrets } from './routes/internal';
@@ -127,5 +129,85 @@ describe('POST /api/internal/estimate', () => {
       ['hf-wan-3.0-i2v', '720p', true, 0.375, 0.075, 'provider_rate'],
       ['hf-kling-3.0-std-i2v', '720p', true, 0.5355, 0.1071, 'provider_rate'],
     ]);
+  });
+});
+
+describe('POST /api/internal/scenario', () => {
+  const postScenario = (e: Env, body: unknown) =>
+    app.request(
+      'https://staging.example/api/internal/scenario',
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      e,
+    );
+  const withKey = () => env({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+
+  it('needs the Anthropic key', async () => {
+    const res = await postScenario(env(), { ideaNumber: 1 });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      error: { code: 'MISSING_SECRET', name: 'ANTHROPIC_API_KEY' },
+    });
+  });
+
+  it.each([[{ ideaNumber: 11 }], [{ ideaNumber: 0 }], [{ idea: '  ' }], [{}], ['not json']])(
+    'refuses %j without calling any model',
+    async (body) => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const res = await postScenario(withKey(), body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it('writes one test idea through Anthropic only, with its shot prompts and cost', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json({
+        content: [{ type: 'text', text: JSON.stringify(SCENARIO_ANSWERS.wataniya) }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 120, output_tokens: 3800, cache_read_input_tokens: 3400 },
+      }),
+    );
+    const res = await postScenario(withKey(), { ideaNumber: 1 });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown> & { prompts: unknown[] };
+    expect(body).toMatchObject({
+      env: 'staging',
+      model: 'anthropic-sonnet-5.5',
+      ideaNumber: 1,
+      idea: TEST_IDEAS[0],
+      kind: 'scenario',
+      answers: 1,
+      costUsd: 0.03858,
+    });
+    expect(body.prompts).toHaveLength(4);
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([
+      'https://api.anthropic.com/v1/messages',
+    ]);
+  });
+
+  it('says clearly when Anthropic refuses the key', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json(
+        { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } },
+        { status: 401, headers: { 'request-id': 'req_9' } },
+      ),
+    );
+    const res = await postScenario(withKey(), { idea: 'واحد ينتظر الوطنية' });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({
+      kind: 'error',
+      idea: 'واحد ينتظر الوطنية',
+      error: {
+        code: 'AUTH',
+        status: 401,
+        message: 'Anthropic authentication_error: invalid x-api-key',
+        requestId: 'req_9',
+      },
+    });
   });
 });
