@@ -1,0 +1,47 @@
+name: Staging price check
+
+# Asks Higgsfield, through the staging Worker, what each video model costs for our account.
+# It uses POST /estimate only: nothing is generated and nothing is charged.
+# Needs STAGING_RUN_TOKEN here (GitHub secret) and the same value plus HF_API_KEY on the
+# staging Worker (Cloudflare secrets).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  estimate:
+    name: Ask Higgsfield for prices
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://nasaq-studio-staging.husseinalih2233.workers.dev' }}
+    steps:
+      - name: Check the token is set
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add STAGING_RUN_TOKEN in GitHub → Settings → Secrets and variables → Actions (same value as on the staging Worker)."
+            exit 1
+          fi
+
+      - name: Ask for prices
+        run: |
+          code=$(curl -sS -o result.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $TOKEN" "$STAGING_URL/api/internal/estimate") || true
+          jq . result.json 2>/dev/null || cat result.json
+          if [ "$code" != "200" ]; then
+            echo "::error::The staging Worker answered HTTP $code (see the body above)."
+            exit 1
+          fi
+          {
+            echo "## Higgsfield prices for a 5-second shot with audio"
+            echo
+            echo "| Model | Resolution | Result |"
+            echo "| --- | --- | --- |"
+            jq -r '.results[] | "| \(.modelId) | \(.resolution) | \(if .ok then "\(.usd) USD (\(.perSecond) per second, listed \(.listedPerSecond))" else "error \(.error.code): \(.error.message)" end) |"' result.json
+          } >> "$GITHUB_STEP_SUMMARY"
