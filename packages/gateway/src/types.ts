@@ -26,6 +26,8 @@ export interface ImageToVideoInput {
   withAudio: boolean;
   /** Only for models that ask for it (Wan 3.0); the others follow the image. 9:16 by default. */
   aspectRatio?: AspectRatio;
+  /** One request makes the whole scene as several shots, its timing written in the prompt. */
+  multiShots?: boolean;
 }
 
 export interface ImageInput {

@@ -1,0 +1,30 @@
+name: Staging price probe (free)
+
+# Asks Higgsfield's estimate for any model paths: to learn prices and check that paths exist
+# before a model is added. Estimate never generates and never charges.
+on:
+  workflow_dispatch:
+    inputs:
+      probes:
+        description: 'JSON list: [{"path": "...", "body": {...}, "seconds": 5, "resolution": "720p", "withAudio": true}]'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://nasaq-studio-staging.husseinalih2233.workers.dev' }}
+      PROBES: ${{ inputs.probes }}
+    steps:
+      - name: Ask for prices
+        run: |
+          body=$(jq -nc --argjson p "$PROBES" '{probes: $p}')
+          code=$(curl -sS -o result.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' -d "$body" "$STAGING_URL/api/internal/estimate-paths") || true
+          jq . result.json || cat result.json
+          [ "$code" = "200" ] || { echo "::error::HTTP $code"; exit 1; }

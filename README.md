@@ -82,6 +82,10 @@ tooling/eslint     قواعد ESLint الخاصة بنسق
 - `start`: **يكلّف فلوس**. يبعث طلبات الجزء لـ Higgsfield ويستنى لحد 25 دقيقة. إذا بعثته مرتين ما يتكرر شي.
 - الأجزاء: `0.7-characters` (صورتين أول للشخصيتين)، و`0.7-a` (الجملة 1 على الثلاث نماذج، 4 ثواني: قصيرة، وانحفظت للسجل)، و`0.7-a2` (الجملة 1 مرة ثانية على Kling وWan بطولها الصحيح)، و`0.7-c1` و`0.7-c2` (الجمل 2–3 و4–5 على Kling)، و`0.7-d` (الجمل 2 لـ 5 على Wan). طول كل لقطة ينحسب من جملتها. الجمل بـ `packages/scenario/data/dialect-test.json`.
 
+**المشهد المترابط:** GitHub ← Actions ← Scene test: `write` يكتب مشهد بشخصيتين بكاتب السيناريو، و`start` بـ `image` يرسم الاثنين بنفس الإطار، وبعدها `kling` أو `wan` يسوّي المشهد كله بطلب multi-shot واحد. `check` مجاني.
+
+**فحص أسعار أي مسار:** GitHub ← Actions ← Staging price probe (مجاني): يسأل estimate مال Higgsfield عن أي مسار ونموذج قبل ما ننضيفه.
+
 **الميزانية (القرار 3):** كل طلب مدفوع لـ Higgsfield ينحسب سعره وينحجز بدفتر المصروف (جدول `provider_spend` بـ D1) **قبل** ما ينبعث. الـ Gateway يرفض الطلب (`BUDGET_EXCEEDED`) إذا مجموع Higgsfield راح يعدّي 15 دولار، أو التجربة الوحدة راح تعدّي 2 دولار. الطلب اللي يفشل أو ينمنع ينفك حجزه لأن Higgsfield ما يحاسب عليه. fal ما إله ميزانية، فما ينادى بفلوس أبداً لحد ما تقرر. Anthropic ينسجل بنفس الدفتر بس خارج السقف. الأرقام بـ `apps/studio/src/worker/budget.ts`، وتغييرها يحتاج PR. تشوف المصروف بـ `GET /api/internal/spend` (مجاني، بنفس رمز staging).
 
 حتى تحمي الإنتاج: GitHub ← Settings ← Environments ← production ← Required reviewers.

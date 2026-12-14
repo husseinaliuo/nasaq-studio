@@ -57,7 +57,11 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 /** Copies a finished job's files to R2 right away: the provider's links expire after 7 days. */
-async function storeOutputs(env: Env, store: SqlJobStore, job: JobRecord): Promise<JobRecord> {
+export async function storeOutputs(
+  env: Env,
+  store: SqlJobStore,
+  job: JobRecord,
+): Promise<JobRecord> {
   const keys: string[] = [];
   for (const [i, output] of job.outputs.entries()) {
     const response = await fetch(output.url);
@@ -79,7 +83,7 @@ async function storeOutputs(env: Env, store: SqlJobStore, job: JobRecord): Promi
  * What the workflow sees of a job. It never holds a link to a file: the run pages of the
  * repository are public, so links go to the private database instead (keepLinks).
  */
-function jobView(job: JobRecord, note?: string) {
+export function jobView(job: JobRecord, note?: string) {
   return {
     id: job.id,
     key: job.idempotencyKey,
@@ -99,7 +103,7 @@ function jobView(job: JobRecord, note?: string) {
  * Writes a fresh link (LINK_HOURS hours) to each stored file of a job into review_links, in the
  * staging database. Only the owner's tools read that table; nothing prints it.
  */
-async function keepLinks(env: Env & Secrets, origin: string, job: JobRecord) {
+export async function keepLinks(env: Env & Secrets, origin: string, job: JobRecord) {
   if (!env.STAGING_RUN_TOKEN || !job.storedKeys?.length) return;
   const now = Date.now();
   const expiresAt = new Date(now + LINK_HOURS * 3600 * 1000).toISOString();

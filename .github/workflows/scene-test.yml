@@ -1,0 +1,55 @@
+name: Scene test (connected dialogue)
+
+# write: the scenario writer writes one two-person scene (a few cents, Anthropic).
+# start: image (Soul 2, both people in one frame), then kling or wan (one multi-shot request
+#        for the whole scene). COSTS MONEY; the gateway's budget refuses anything over the limits.
+# check: free; status, timing and stored files. No links are printed: they stay private.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        default: check
+        options: [check, write, start]
+      part:
+        type: choice
+        default: image
+        options: [image, kling, wan]
+      resolution:
+        type: choice
+        default: 720p
+        options: [480p, 720p]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scene-test-${{ inputs.part }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.action }} ${{ inputs.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://nasaq-studio-staging.husseinalih2233.workers.dev' }}
+      ACTION: ${{ inputs.action }}
+      PART: ${{ inputs.part }}
+      RES: ${{ inputs.resolution }}
+    steps:
+      - name: Run
+        run: |
+          call() { code=$(curl -sS -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$2" "$STAGING_URL/api/internal/scene-test/$1") || true; }
+          body=$(jq -nc --arg p "$PART" --arg r "$RES" '{part: $p, resolution: $r}')
+          if [ "$ACTION" = "write" ]; then call write '{}'; jq . out.json; [ "$code" = 200 ] || exit 1; exit 0; fi
+          if [ "$ACTION" = "start" ]; then call start "$body"; jq . out.json; [ "$code" = 200 ] || exit 1; fi
+          tries=1; [ "$ACTION" = "start" ] && tries=110
+          for i in $(seq 1 "$tries"); do
+            call check "$body"; [ "$code" = 200 ] || { jq . out.json; exit 1; }
+            echo "Look $i: $(jq -r '[.jobs[] | "\(.status)\(if .seconds then " in \(.seconds)s" else "" end)"] | join(", ")' out.json)"
+            [ "$(jq -r .done out.json)" = true ] && break
+            [ "$i" -lt "$tries" ] && sleep 20
+          done
+          jq . out.json
