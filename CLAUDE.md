@@ -11,7 +11,7 @@
   - `nasaq-media-staging` للتجربة
   - `nasaq-media-production` للإطلاق
 - مزوّد رسائل OTP: OTPIQ (التفاصيل بقسم 6 من الخطة).
-- التوليد عبر Higgsfield API.
+- التوليد عبر Higgsfield API. اقرأ `docs/HIGGSFIELD_API_OFFICIAL.md` (تعليمات Higgsfield الرسمية) ثم `docs/HIGGSFIELD_NOTES.md` (تعديلاتنا، وهي تتقدم عند التعارض).
 - المستودع فارغ. نبدي من **المرحلة 0**.
 
 ## قواعد ثابتة
