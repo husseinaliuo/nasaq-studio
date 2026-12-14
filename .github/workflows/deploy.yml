@@ -82,14 +82,20 @@ jobs:
             echo "::warning::Could not find the workers.dev address in the deploy output; skipping the live check."
             exit 0
           fi
+          # A new workers.dev address can take a few minutes to start answering,
+          # so wait and try again (about 4 minutes in total) before failing.
           echo "Checking $URL/api/health"
-          for attempt in 1 2 3 4 5; do
-            if curl -fsS "$URL/api/health" -o health.json && grep -q '"ok":true' health.json; then
+          waits=(10 15 20 30 30 30 30 30 30 0)
+          for i in "${!waits[@]}"; do
+            code=$(curl -sS -o health.json -w '%{http_code}' "$URL/api/health") || true
+            if [ "$code" = "200" ] && grep -q '"ok":true' health.json && grep -q "\"env\":\"$TARGET\"" health.json; then
+              echo "Attempt $((i + 1)): healthy"
               cat health.json
               exit 0
             fi
-            sleep 5
+            echo "Attempt $((i + 1)): HTTP $code, not healthy yet"
+            sleep "${waits[$i]}"
           done
-          echo "::error::$URL/api/health did not report ok"
-          cat health.json || true
+          echo "::error::$URL/api/health did not report ok for $TARGET after about 4 minutes"
+          cat health.json 2>/dev/null || true
           exit 1
