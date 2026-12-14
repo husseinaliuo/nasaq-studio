@@ -70,6 +70,8 @@ tooling/eslint     قواعد ESLint الخاصة بنسق
    - `HF_API_KEY`: مفتاح Higgsfield كما نسخته من open.higgsfield.ai، بسطر واحد.
    - `STAGING_RUN_TOKEN`: رمز عشوائي طويل تولّده بنفسك (مثلاً `openssl rand -hex 32`)، وتحط نفس القيمة بأسرار GitHub. بيه تشتغل أدوات staging الداخلية، وهي ما موجودة بالإنتاج أصلاً.
    - `ANTHROPIC_API_KEY`: مفتاح Claude من console.anthropic.com، لكاتب السيناريو.
+   - `AUTH_SECRET`: رمز عشوائي طويل (`openssl rand -hex 32`)، مختلف لكل بيئة. بيه تنحفظ رموز الدخول والجلسات مشفّرة. إذا تبدّل، كل الناس يطلعون من حساباتهم.
+   - `OTPIQ_API_KEY`: من لوحة OTPIQ. مفتاح التطوير (Development Key) لـ staging، والحقيقي (`sk_live`) للإنتاج بس.
    - الجايات: `FAL_KEY` و`HIGGSFIELD_WEBHOOK_SECRET`.
 
 **فحص الأسعار على staging:** GitHub ← Actions ← Staging price check ← Run workflow. يسأل Higgsfield عن سعر كل نموذج فيديو (`POST /estimate`)، بدون توليد وبدون أي كلفة، ويتأكد بنفس الوقت إن مسارات النماذج صحيحة. Higgsfield يجاوب بنص بيه سعر الثانية لكل دقة (السعر القياسي قبل خصم الحساب)، والفحص يحسب منه سعر لقطة 5 ثواني ويكتبه بجدول. إذا ما انقرا السعر بثقة يطلع خطأ `PRICE_UNCLEAR` ويا الجواب الخام، بدون تخمين.
