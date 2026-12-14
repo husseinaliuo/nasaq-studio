@@ -6,52 +6,198 @@
     {
       "letter": "گ",
       "sound": "the Iraqi g, as in go",
-      "examples": ["گال", "گاعد", "يگول", "گلبي"]
+      "examples": [
+        "گال",
+        "گاعد",
+        "يگول",
+        "گلبي",
+        "گلتلك"
+      ]
     },
-    { "letter": "چ", "sound": "ch, as in chair", "examples": ["چاي", "چا", "هيچ", "باچر"] },
-    { "letter": "پ", "sound": "p", "examples": ["پاچة", "پنچر"] }
+    {
+      "letter": "چ",
+      "sound": "ch, as in chair",
+      "examples": [
+        "چاي",
+        "چا",
+        "هيچ",
+        "باچر"
+      ]
+    },
+    {
+      "letter": "پ",
+      "sound": "p",
+      "examples": [
+        "پاچة",
+        "پنچر"
+      ]
+    }
   ],
   "words": [
-    { "instead": "ماذا", "say": "شنو" },
-    { "instead": "لماذا", "say": "ليش" },
-    { "instead": "أين", "say": "وين" },
-    { "instead": "متى", "say": "شوكت" },
-    { "instead": "كيف", "say": "شلون" },
-    { "instead": "كم", "say": "شكد" },
-    { "instead": "الآن", "say": "هسه" },
-    { "instead": "غداً", "say": "باچر" },
-    { "instead": "أمس", "say": "البارحة" },
-    { "instead": "سوف", "say": "راح" },
-    { "instead": "يوجد", "say": "اكو" },
-    { "instead": "لا يوجد", "say": "ماكو" },
-    { "instead": "جداً", "say": "كلش" },
-    { "instead": "كثيراً", "say": "هواية" },
-    { "instead": "نعم", "say": "إي" },
-    { "instead": "حسناً", "say": "زين" },
-    { "instead": "لكن", "say": "بس" },
-    { "instead": "هذه", "say": "هاي" },
-    { "instead": "هؤلاء", "say": "هذولة" },
-    { "instead": "هكذا", "say": "هيچ" },
-    { "instead": "أنا", "say": "آني" },
-    { "instead": "نحن", "say": "إحنا" },
-    { "instead": "يتكلم", "say": "يحچي" },
-    { "instead": "يقول", "say": "يگول" },
-    { "instead": "يجلس", "say": "يگعد" },
-    { "instead": "أعطني", "say": "انطيني" },
-    { "instead": "انظر", "say": "باوع" },
-    { "instead": "لا أعرف", "say": "ما أدري" },
-    { "instead": "لا تقلق", "say": "لا تحاتي" },
-    { "instead": "ماذا حدث؟", "say": "شصار؟" },
-    { "instead": "ما بك؟", "say": "شبيك؟" },
-    { "instead": "كل شيء", "say": "كلشي" },
-    { "instead": "طفل", "say": "جاهل" },
-    { "instead": "امرأة", "say": "مرة" },
-    { "instead": "شاي", "say": "چاي" },
-    { "instead": "رز", "say": "تمن" },
-    { "instead": "ماء", "say": "ماي" },
-    { "instead": "الحر", "say": "الشوب" },
-    { "instead": "كهرباء الحكومة", "say": "الوطنية" },
-    { "instead": "مولّد الحي", "say": "المولدة" }
+    {
+      "instead": "ماذا",
+      "say": "شنو"
+    },
+    {
+      "instead": "لماذا",
+      "say": "ليش"
+    },
+    {
+      "instead": "أين",
+      "say": "وين"
+    },
+    {
+      "instead": "متى",
+      "say": "شوكت"
+    },
+    {
+      "instead": "كيف",
+      "say": "شلون"
+    },
+    {
+      "instead": "كم",
+      "say": "شكد"
+    },
+    {
+      "instead": "الآن",
+      "say": "هسه"
+    },
+    {
+      "instead": "غداً",
+      "say": "باچر"
+    },
+    {
+      "instead": "أمس",
+      "say": "البارحة"
+    },
+    {
+      "instead": "سوف",
+      "say": "راح"
+    },
+    {
+      "instead": "يوجد",
+      "say": "اكو"
+    },
+    {
+      "instead": "لا يوجد",
+      "say": "ماكو"
+    },
+    {
+      "instead": "جداً",
+      "say": "كلش"
+    },
+    {
+      "instead": "كثيراً",
+      "say": "هواية"
+    },
+    {
+      "instead": "نعم",
+      "say": "إي"
+    },
+    {
+      "instead": "حسناً",
+      "say": "زين"
+    },
+    {
+      "instead": "لكن",
+      "say": "بس"
+    },
+    {
+      "instead": "هذه",
+      "say": "هاي"
+    },
+    {
+      "instead": "هؤلاء",
+      "say": "هذولة"
+    },
+    {
+      "instead": "هكذا",
+      "say": "هيچ"
+    },
+    {
+      "instead": "أنا",
+      "say": "آني"
+    },
+    {
+      "instead": "نحن",
+      "say": "إحنا"
+    },
+    {
+      "instead": "يتكلم",
+      "say": "يحچي"
+    },
+    {
+      "instead": "يقول",
+      "say": "يگول"
+    },
+    {
+      "instead": "يجلس",
+      "say": "يگعد"
+    },
+    {
+      "instead": "أعطني",
+      "say": "انطيني"
+    },
+    {
+      "instead": "انظر",
+      "say": "باوع"
+    },
+    {
+      "instead": "لا أعرف",
+      "say": "ما أدري"
+    },
+    {
+      "instead": "لا تقلق",
+      "say": "لا تحاتي"
+    },
+    {
+      "instead": "ماذا حدث؟",
+      "say": "شصار؟"
+    },
+    {
+      "instead": "ما بك؟",
+      "say": "شبيك؟"
+    },
+    {
+      "instead": "كل شيء",
+      "say": "كلشي"
+    },
+    {
+      "instead": "طفل",
+      "say": "جاهل"
+    },
+    {
+      "instead": "امرأة",
+      "say": "مرة"
+    },
+    {
+      "instead": "شاي",
+      "say": "چاي"
+    },
+    {
+      "instead": "رز",
+      "say": "تمن"
+    },
+    {
+      "instead": "ماء",
+      "say": "ماي"
+    },
+    {
+      "instead": "الحر",
+      "say": "الشوب"
+    },
+    {
+      "instead": "كهرباء الحكومة",
+      "say": "الوطنية"
+    },
+    {
+      "instead": "مولّد الحي",
+      "say": "المولدة"
+    },
+    {
+      "instead": "قلت لك",
+      "say": "گلتلك"
+    }
   ],
   "expressions": [
     "شكو ماكو؟",
@@ -79,7 +225,14 @@
     "حجي",
     "خالة"
   ],
-  "nameExamples": ["أبو حسن", "أم علي", "حمودي", "حجي كريم", "أم جاسم", "سجاد"],
+  "nameExamples": [
+    "أبو حسن",
+    "أم علي",
+    "حمودي",
+    "حجي كريم",
+    "أم جاسم",
+    "سجاد"
+  ],
   "humor": {
     "style": [
       "Deadpan, absurd logic about everyday Baghdad life; the characters take the absurd completely seriously.",
@@ -103,7 +256,8 @@
     "Modern Standard Arabic (fusha) words and grammar, even in one line.",
     "Egyptian (إزيك، كده، عايز), Levantine (هيك، شو، بدّي) or Gulf (وش، حيل) words.",
     "A heavy rural or Bedouin accent, unless the idea asks for it.",
-    "Stereotypes about a sect, tribe, province or nationality: they are not jokes."
+    "Stereotypes about a sect, tribe, province or nationality: they are not jokes.",
+    "Dropping letters from common words: write گلتلك (I told you), never گتلك."
   ],
   "examples": [
     "إجت الوطنية! شغّلوا المبردة بسرعة گبل لا تزعل وترجع.",
