@@ -16,6 +16,8 @@ export interface SendResult {
   headers: Headers;
   contentType: string | null;
   body: unknown;
+  /** Set when the provider redirected the call: the address that finally answered. */
+  redirectedTo?: string;
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -67,6 +69,7 @@ export async function send(options: SendOptions): Promise<SendResult> {
     headers: response.headers,
     contentType: response.headers.get('content-type'),
     body,
+    ...(response.redirected && response.url ? { redirectedTo: response.url } : {}),
   };
 }
 

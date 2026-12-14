@@ -82,4 +82,29 @@ describe('Higgsfield estimate', () => {
     expect(raw).not.toContain('key-secret');
     expect(raw).not.toContain('key-id-01234567');
   });
+
+  it('says where a redirect led, and keeps the correlation id for Higgsfield support', async () => {
+    const provider = higgsfieldProvider({
+      apiKey: 'key-id-01234567:key-secret-0123456789',
+      fetch: async () => {
+        const res = new Response('<!doctype html><title>Docs</title>', {
+          headers: { 'content-type': 'text/html', 'x-correlation-id': 'corr-42' },
+        });
+        Object.defineProperty(res, 'redirected', { value: true });
+        Object.defineProperty(res, 'url', {
+          value: 'https://platform.example/estimate/x?token=abc',
+        });
+        return res;
+      },
+    });
+    const error = await provider.estimate!('kling-video/v3.0/std/image-to-video', {}).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: 'BAD_RESPONSE', correlationId: 'corr-42' });
+    const raw = (error as { raw: string }).raw;
+    expect(raw).toContain(
+      'HTTP 200 text/html (after a redirect to https://platform.example/estimate/x?[signature removed])',
+    );
+    expect(raw).not.toContain('token=abc');
+  });
 });

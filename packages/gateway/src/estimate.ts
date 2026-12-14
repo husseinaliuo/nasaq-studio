@@ -55,15 +55,21 @@ export function parseEstimate(body: unknown): Estimate | undefined {
  * Signed URLs are cut at the query string, because their signature works like a password.
  */
 export function describeRaw(
-  answer: { status: number; contentType: string | null; body: unknown },
+  answer: { status: number; contentType: string | null; body: unknown; redirectedTo?: string },
   secrets: string[],
   limit = 800,
 ): string {
-  let text = typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body);
-  for (const secret of secrets) {
-    if (secret) text = text.split(secret).join('[redacted]');
-  }
-  text = text.replace(/(https?:\/\/[^\s"?]+)\?[^\s"]*/g, '$1?[signature removed]');
+  const clean = (value: string) => {
+    let text = value;
+    for (const secret of secrets) {
+      if (secret) text = text.split(secret).join('[redacted]');
+    }
+    return text.replace(/(https?:\/\/[^\s"?]+)\?[^\s"]*/g, '$1?[signature removed]');
+  };
+  let text = clean(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
   if (text.length > limit) text = `${text.slice(0, limit)}…`;
-  return `HTTP ${answer.status} ${answer.contentType ?? 'no content-type'}: ${text}`;
+  const redirect = answer.redirectedTo
+    ? ` (after a redirect to ${clean(answer.redirectedTo)})`
+    : '';
+  return `HTTP ${answer.status} ${answer.contentType ?? 'no content-type'}${redirect}: ${text}`;
 }

@@ -119,6 +119,7 @@ export function higgsfieldProvider(options: HiggsfieldOptions): Provider {
           'Higgsfield estimate: no dollar amount in the answer',
           {
             httpStatus: answer.status,
+            correlationId: answer.headers.get('x-correlation-id') ?? undefined,
             raw: describeRaw(answer, [
               apiKey,
               ...apiKey.split(':').filter((part) => part.length >= 8),

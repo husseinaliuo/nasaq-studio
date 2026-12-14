@@ -48,6 +48,6 @@ jobs:
             if jq -e '[.results[] | select(.ok == false and .error.raw)] | length > 0' result.json > /dev/null; then
               echo
               echo "### Raw answers from Higgsfield"
-              jq -r '.results[] | select(.ok == false and .error.raw) | "\n**\(.modelId) \(.resolution)**\n\n```\n\(.error.raw)\n```"' result.json
+              jq -r '.results[] | select(.ok == false and .error.raw) | "\n**\(.modelId) \(.resolution)**\(if .error.correlationId then " (X-Correlation-ID: \(.error.correlationId))" else "" end)\n\n```\n\(.error.raw)\n```"' result.json
             fi
           } >> "$GITHUB_STEP_SUMMARY"
