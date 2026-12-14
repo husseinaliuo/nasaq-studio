@@ -1,0 +1,32 @@
+name: First whole videos (0.9)
+
+# Joins the test 0.7 shots (lines 1 to 5) into one video per model, with Arabic subtitles,
+# and stores them in R2. Free: no model is called. Prints numbers only, never a link.
+on:
+  workflow_dispatch:
+  push:
+    branches: [run/first-videos]
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      STAGING_RUN_TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://nasaq-studio-staging.husseinalih2233.workers.dev' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Assemble, store, keep the links privately
+        run: pnpm dlx tsx@4 packages/assembly/scripts/first-videos.ts

@@ -97,6 +97,16 @@ importers:
         specifier: 4.173.1
         version: 4.173.1(@types/node@22.20.8)(vitest@4.1.12(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.3(@types/node@22.20.8)(esbuild@0.28.2)))
 
+  packages/assembly:
+    dependencies:
+      '@expo-google-fonts/ibm-plex-sans-arabic':
+        specifier: 0.4.2
+        version: 0.4.2
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+
   packages/gateway: {}
 
   packages/i18n: {}
@@ -518,6 +528,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@expo-google-fonts/ibm-plex-sans-arabic@0.4.2':
+    resolution: {integrity: sha512-Cx24iSo/4pWBKHVf69tbVLDUiHWCSTHrhKPw/+SYWLDnyiX10WXh+amNWRSo9N3ruwd+qk9AQgDaIY1KO0u1Ig==}
 
   '@fontsource/ibm-plex-sans-arabic@5.3.1':
     resolution: {integrity: sha512-MGCFBnmbHH3AAsJCVVQE6MteuXGHhTub4RiRkgWog/Gqso7U1tGVQfH7Y6QgxKaF5am/b3i4g1wMvA/OpKuafw==}
@@ -2416,6 +2429,8 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@expo-google-fonts/ibm-plex-sans-arabic@0.4.2': {}
 
   '@fontsource/ibm-plex-sans-arabic@5.3.1': {}
 
