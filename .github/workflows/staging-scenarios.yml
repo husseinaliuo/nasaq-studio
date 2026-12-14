@@ -52,7 +52,8 @@ jobs:
               -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
               -d "{\"ideaNumber\": $n}" "$STAGING_URL/api/internal/scenario") || code=000
             echo "Idea $n: HTTP $code"
-            jq -c '{kind, reason, answers, costUsd, title: .scenario.title, error}' "scenarios/idea-$n.json" 2>/dev/null || cat "scenarios/idea-$n.json"
+            # The whole answer, on one line, so it can be read from the run log too.
+            jq -c . "scenarios/idea-$n.json" 2>/dev/null || cat "scenarios/idea-$n.json"
             if [ "$code" = "503" ]; then
               echo "::error::The staging Worker is missing a secret (see the line above)."
               exit 1
