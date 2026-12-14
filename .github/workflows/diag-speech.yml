@@ -1,0 +1,29 @@
+name: Diagnose speech timing (temporary)
+on:
+  push:
+    branches: [diag/speech-timing]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Measure each test video; print numbers only, never links
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/b5b9adc9-059a-449b-a20e-b2b4dddd040c/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"sql":"SELECT j.idempotency_key AS k, r.url AS u FROM review_links r JOIN gateway_jobs j ON j.id = r.job_id WHERE r.experiment = '"'"'0.7-a'"'"'"}' > rows.json
+          jq -r '.result[0].results[] | "\(.k)\t\(.u)"' rows.json | while IFS=$'\t' read -r key url; do
+            curl -sS -o v.mp4 "$url"
+            echo "=== $key"
+            ffprobe -v error -show_entries format=duration:stream=codec_type,duration -of compact v.mp4
+            echo "silences (-35dB, 0.25s):"
+            ffmpeg -nostats -i v.mp4 -af silencedetect=noise=-35dB:d=0.25 -f null - 2>&1 | grep -oE "silence_(start|end): [0-9.]+" | tr '\n' ' '; echo
+            echo "loudness per 0.5s:"
+            ffmpeg -nostats -i v.mp4 -af "asetnsamples=n=24000,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level" -f null - 2>&1 | grep -oE "RMS_level=-?[0-9.inf]+" | sed 's/RMS_level=//' | awk '{printf "%.0f ", $1}'; echo
+          done
