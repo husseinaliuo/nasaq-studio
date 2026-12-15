@@ -46,7 +46,8 @@
       "name": "nasaq-studio-staging",
       "vars": {
         "APP_ENV": "staging",
-        "GENERATION": "off",
+        // Live on staging only (the owner's decision, 15 Dec 2026), under the budget in budget.ts.
+        "GENERATION": "live",
       },
       "workflows": [
         {
