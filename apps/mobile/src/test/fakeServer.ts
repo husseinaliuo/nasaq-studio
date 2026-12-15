@@ -5,6 +5,7 @@
 import type {
   AuthUser,
   CreditsResponse,
+  GenerationView,
   ProjectStreamEvent,
   ProjectSummary,
   ProjectView,
@@ -70,6 +71,16 @@ export const DRAFT: ProjectView = {
   createdAt: '2026-12-15T10:00:00.000Z',
 };
 
+/** A video of DRAFT, just started with the fast tier. */
+export const GENERATION: GenerationView = {
+  id: 'g1',
+  projectId: 'p1',
+  tier: 'fast',
+  status: 'queued',
+  credits: 14,
+  createdAt: '2026-12-15T10:05:00.000Z',
+};
+
 /** The stream POST /api/projects sends for DRAFT: two previews, then the draft. */
 export const WRITE_EVENTS: ProjectStreamEvent[] = [
   { type: 'started', id: 'p1' },
@@ -103,6 +114,12 @@ export interface FakeServer {
   project: ProjectView;
   /** What GET /api/projects lists: the library, newest first. */
   projects: ProjectSummary[];
+  /**
+   * What GET /api/generations/:id answers, one after the other (the last one repeats), and
+   * what POST generate starts. POST answers GENERATION_PAUSED when `paused` is set.
+   */
+  generations: GenerationView[];
+  paused: boolean;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -118,7 +135,10 @@ export function installFakeServer(): FakeServer {
     writeEvents: WRITE_EVENTS,
     project: DRAFT,
     projects: [],
+    generations: [GENERATION],
+    paused: false,
   };
+  let polls = 0;
   let override: Override | undefined;
   server.override = (fn) => {
     override = fn;
@@ -167,6 +187,19 @@ export function installFakeServer(): FakeServer {
           }),
         };
         return json({ project: server.project });
+      }
+      case `/api/projects/${server.project.id}/generate`: {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        if (server.paused) return fail('GENERATION_PAUSED', 503);
+        const generation = server.generations[0]!;
+        server.project = { ...server.project, generation };
+        return json({ generation }, 202);
+      }
+      case `/api/generations/${server.generations[0]?.id}`: {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        const generation = server.generations[Math.min(polls, server.generations.length - 1)]!;
+        polls += 1;
+        return json({ generation });
       }
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':

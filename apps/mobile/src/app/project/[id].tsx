@@ -1,11 +1,28 @@
-import type { LineProblem, ProjectShot, ProjectView } from '@nasaq/api';
+import {
+  isActiveGeneration,
+  type LineProblem,
+  type ProjectShot,
+  type ProjectView,
+  type TierEstimate,
+  type TierId,
+} from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Panel, Paper, paperText, Screen, TextField } from '@/components';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AppText,
+  Button,
+  LinkRow,
+  Notice,
+  Panel,
+  Paper,
+  paperText,
+  Screen,
+  TextField,
+} from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
-import { colors, space } from '@/theme';
+import { colors, radius, space, touchTarget } from '@/theme';
 
 type Load =
   | { status: 'loading' }
@@ -35,6 +52,9 @@ export default function ProjectScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [tier, setTier] = useState<TierId | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
 
   const [attempt, setAttempt] = useState(0);
 
@@ -84,6 +104,17 @@ export default function ProjectScreen() {
     }
   }
 
+  async function generate(chosen: TierEstimate) {
+    if (!project || starting) return;
+    setStarting(true);
+    setStartError(null);
+    const r = await api.projects.generate(project.id, chosen.id);
+    setStarting(false);
+    if (r.ok) router.push(`/generation/${r.data.generation.id}`);
+    else if (r.code === 'SIGNED_OUT') await expire();
+    else setStartError(projectErrorMessage(r.code));
+  }
+
   if (load.status !== 'ready') {
     return (
       <Screen>
@@ -123,14 +154,37 @@ export default function ProjectScreen() {
   }
 
   const names = new Map(p.characters.map((c) => [c.id, c.name]));
+  const running = p.generation && isActiveGeneration(p.generation.status) ? p.generation : null;
+  const balance = p.estimate?.balance ?? 0;
+  const tiers = p.estimate?.tiers ?? [];
+  // The user's pick, or else the first choice the balance covers.
+  const chosen =
+    tiers.find((x) => x.id === tier) ?? tiers.find((x) => x.credits <= balance) ?? tiers[0];
+  const affordable = !!chosen && chosen.credits <= balance;
+
+  let footer;
+  if (changed.length > 0) {
+    footer = <Button label={t('project.save')} busy={saving} onPress={() => void save()} />;
+  } else if (running) {
+    footer = (
+      <Button
+        label={t('project.openVideo')}
+        onPress={() => router.push(`/generation/${running.id}`)}
+      />
+    );
+  } else if (chosen) {
+    footer = (
+      <Button
+        label={t('project.generateFor', { count: chosen.credits })}
+        busy={starting}
+        disabled={!affordable}
+        onPress={() => void generate(chosen)}
+      />
+    );
+  }
+
   return (
-    <Screen
-      footer={
-        changed.length > 0 ? (
-          <Button label={t('project.save')} busy={saving} onPress={() => void save()} />
-        ) : undefined
-      }
-    >
+    <Screen footer={footer}>
       <Stack.Screen options={{ title: t('project.title') }} />
       <View style={styles.head}>
         <AppText variant="title" accessibilityRole="header">
@@ -138,6 +192,21 @@ export default function ProjectScreen() {
         </AppText>
         {p.logline ? <AppText variant="muted">{p.logline}</AppText> : null}
       </View>
+
+      {p.generation && (
+        <Panel padded={false}>
+          <LinkRow
+            label={
+              running
+                ? t('project.videoRunning')
+                : p.generation.status === 'done'
+                  ? t('project.videoDone')
+                  : t('project.videoFailed')
+            }
+            onPress={() => router.push(`/generation/${p.generation!.id}`)}
+          />
+        </Panel>
+      )}
 
       {saveError && <Notice tone="danger">{saveError}</Notice>}
       {saved && <Notice tone="success">{t('project.saved')}</Notice>}
@@ -169,26 +238,24 @@ export default function ProjectScreen() {
           <AppText variant="label" accessibilityRole="header">
             {t('project.costTitle')}
           </AppText>
-          <Panel>
-            {p.estimate.tiers.map((tier) => (
-              <View key={tier.id} style={styles.tier} accessible>
-                <View style={styles.flex}>
-                  <AppText>{t(`project.tiers.${tier.id}`)}</AppText>
-                  {tier.credits > p.estimate!.balance && (
-                    <AppText variant="small" tone="danger">
-                      {t('project.notEnough')}
-                    </AppText>
-                  )}
-                </View>
-                <AppText variant="heading" style={styles.amount}>
-                  {t('credits.balanceValue', { count: tier.credits })}
-                </AppText>
-              </View>
+          <Panel padded={false}>
+            {tiers.map((option) => (
+              <TierRow
+                key={option.id}
+                tier={option}
+                selected={option.id === chosen?.id}
+                short={option.credits > balance}
+                onPress={() => {
+                  setStartError(null);
+                  setTier(option.id);
+                }}
+              />
             ))}
           </Panel>
-          <AppText variant="small">{t('project.balance', { count: p.estimate.balance })}</AppText>
+          <AppText variant="small">{t('project.balance', { count: balance })}</AppText>
+          {changed.length > 0 && <AppText variant="small">{t('project.saveFirst')}</AppText>}
+          {startError && <Notice tone="danger">{startError}</Notice>}
           <AppText variant="small">{t('project.costNote')}</AppText>
-          <AppText variant="small">{t('project.generateSoon')}</AppText>
         </View>
       )}
     </Screen>
@@ -198,6 +265,46 @@ export default function ProjectScreen() {
 /** The line shown in a field: the user's change if there is one, else the saved line. */
 function n(edits: Record<number, string>, shot: ProjectShot) {
   return edits[shot.n] ?? shot.line ?? '';
+}
+
+/** One quality to choose: its name, its cost, and whether the balance covers it. */
+function TierRow({
+  tier,
+  selected,
+  short,
+  onPress,
+}: {
+  tier: TierEstimate;
+  selected: boolean;
+  short: boolean;
+  onPress: () => void;
+}) {
+  const name = t(`project.tiers.${tier.id}`);
+  const cost = t('credits.balanceValue', { count: tier.credits });
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={t('common.pair', { first: name, second: cost })}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tier, pressed && styles.pressed]}
+    >
+      <View style={[styles.radio, selected && styles.radioOn]}>
+        {selected && <View style={styles.radioDot} />}
+      </View>
+      <View style={styles.flex}>
+        <AppText>{name}</AppText>
+        {short && (
+          <AppText variant="small" tone="danger">
+            {t('project.notEnough')}
+          </AppText>
+        )}
+      </View>
+      <AppText variant="heading" style={styles.amount}>
+        {cost}
+      </AppText>
+    </Pressable>
+  );
 }
 
 function TalkLine({
@@ -245,6 +352,25 @@ const styles = StyleSheet.create({
   shot: { gap: space[1] },
   flex: { flex: 1 },
   section: { gap: space[3] },
-  tier: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  tier: {
+    minHeight: touchTarget + 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+  },
+  pressed: { backgroundColor: colors.surfaceHigh },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: colors.accent },
+  radioDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.accent },
   amount: { fontVariant: ['tabular-nums'] },
 });
