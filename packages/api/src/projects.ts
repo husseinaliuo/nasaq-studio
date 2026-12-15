@@ -51,7 +51,10 @@ export const DEFAULT_TEMPLATE_ID: TemplateId = 'tahshish';
 export const isTemplateId = (id: unknown): id is TemplateId =>
   typeof id === 'string' && (TEMPLATE_IDS as readonly string[]).includes(id);
 /** How many saved characters each template takes. */
-export const TEMPLATE_CAST_MAX: Record<TemplateId, number> = { tahshish: 2, talking: 1 };
+export const TEMPLATE_CAST_MAX: Record<TemplateId, number> = { tahshish: 5, talking: 1 };
+/** Who speaks, in the order they first speak: "a" is the first person, "e" the fifth. */
+export const SPEAKER_IDS = ['a', 'b', 'c', 'd', 'e'] as const;
+export type SpeakerId = (typeof SPEAKER_IDS)[number];
 /** How many lines a scenario the user writes may have (minTalkShots to shots.max of the template). */
 export const TEMPLATE_OWN_LINES: Record<TemplateId, { min: number; max: number }> = {
   tahshish: { min: 2, max: 5 },
@@ -180,8 +183,8 @@ export type OwnCharacter =
   { castId: string } | { name: string; description?: string; voiceId?: VoiceId };
 
 export interface OwnLineInput {
-  /** "a" is the first character, "b" the second. */
-  speaker: 'a' | 'b';
+  /** "a" is the first character, "b" the second, and so on. */
+  speaker: SpeakerId;
   line: string;
 }
 

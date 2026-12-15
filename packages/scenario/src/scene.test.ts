@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DIALECTS, SCENARIO_ANSWERS_SCENARIO } from './scene.fixture.test-helper';
 import { TEMPLATES } from './profiles';
 import { sceneImagePrompt, scenePrompt, sceneSeconds } from './scene';
-import { readScenario } from './schema';
+import { readScenario, type Character, type Scenario } from './schema';
 import { TALKING_ANSWERS } from './testing';
 
 describe('one connected scene', () => {
@@ -37,6 +37,43 @@ describe('one connected scene', () => {
     expect(withMusic).not.toContain('No music');
     expect(withMusic).toContain('No subtitles, no text on screen.');
     expect(withMusic).toContain('Only the person in each shot speaks.');
+  });
+});
+
+describe('a scene with three people', () => {
+  const base = SCENARIO_ANSWERS_SCENARIO;
+  const [a, b] = base.characters as [Character, Character];
+  const c: Character = {
+    id: 'c',
+    name: 'زينب',
+    look: 'his daughter, about sixteen, in a school uniform',
+    voice: 'a bright, quick voice',
+  };
+  const talks = base.shots.filter((s) => s.kind === 'talk');
+  const scenario: Scenario = {
+    ...base,
+    characters: [a, b, c],
+    shots: base.shots.map((s) =>
+      s.kind === 'talk' && s === talks[1] ? { ...s, speaker: 'c', cast: ['a', 'b', 'c'] } : s,
+    ),
+  };
+
+  it('draws all three in one frame, left to right, turned towards each other', () => {
+    const prompt = sceneImagePrompt(scenario);
+    expect(prompt).toContain('From left to right:');
+    expect(prompt).toContain(`${c.look} on the far right`);
+    expect(prompt).toContain('All 3 are fully visible');
+    expect(prompt).toContain('not on the camera');
+  });
+
+  it('names every person with a fixed voice and says who answers whom', () => {
+    const prompt = scenePrompt(scenario, DIALECTS['ar-IQ-baghdad']);
+    expect(prompt).toContain('3 people talking to each other');
+    expect(prompt).toContain(`Person C: ${c.look}, always with ${c.voice}.`);
+    expect(prompt).toContain('Person A turns to person B');
+    expect(prompt).toContain('Person C turns to person A');
+    expect(prompt).toContain('Person A turns to person C');
+    expect(prompt).toContain('the others react');
   });
 });
 

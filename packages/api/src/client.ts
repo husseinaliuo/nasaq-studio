@@ -100,7 +100,7 @@ export interface WriteScenarioOptions {
   onStarted?: (id: string) => void;
   /** The kind of video; the server makes a sketch when this is left out. */
   templateId?: TemplateId;
-  /** Saved characters to cast, in order ("a" then "b"): at most TEMPLATE_CAST_MAX. */
+  /** Saved characters to cast, in order ("a", "b", and so on): at most TEMPLATE_CAST_MAX. */
   castIds?: readonly string[];
   /** Give up when nothing arrives for this long (the writer thinks before it writes). */
   idleMs?: number;

@@ -7,6 +7,7 @@ import {
   type ProjectFailureCode,
   type ProjectView,
   type ScriptProblem,
+  SPEAKER_IDS,
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
@@ -58,7 +59,8 @@ function serverMessage(p: OwnProblem, script: ParsedScript): string {
 
 /**
  * A new video (the owner's decision, 15 Dec 2026): the user writes the scenario in one box, a
- * row per line, and nothing else. One person talks to the camera; two talk to each other. The
+ * row per line, and nothing else. One person talks to the camera; two or more talk to each other,
+ * as many as the customer writes (up to the five lines a video holds). The
  * model draws the people and gives them voices from the scenario, and a name that matches a
  * saved character keeps that character's look.
  */
@@ -136,7 +138,7 @@ export default function NewIdeaScreen() {
         const match = characters.find((c) => squash(c.name) === name);
         return match ? { castId: match.id } : { name };
       }),
-      lines: script.lines.map((l) => ({ speaker: l.speaker === 1 ? 'b' : 'a', line: l.line })),
+      lines: script.lines.map((l) => ({ speaker: SPEAKER_IDS[l.speaker]!, line: l.line })),
     };
     setProblems([]);
     setWriting({ status: 'writing' });

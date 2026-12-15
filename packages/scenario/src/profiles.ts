@@ -3,6 +3,7 @@ import baghdad from '../data/dialects/ar-IQ-baghdad.json';
 import talking from '../data/templates/talking.json';
 import tahshish from '../data/templates/tahshish.json';
 import testIdeas from '../data/test-ideas.json';
+import { CHARACTER_IDS } from './schema';
 
 // Cloudflare Workers forbid code generated from strings, so Zod skips its eval-based fast path.
 z.config({ jitless: true });
@@ -58,7 +59,8 @@ export const TemplateSchema = z.strictObject({
   shots: range(1, 12),
   talkSeconds: range(1, 15),
   silentSeconds: range(1, 10),
-  characters: range(1, 2),
+  // Up to one person per id: the customer decides how many (each one needs a line).
+  characters: range(1, CHARACTER_IDS.length),
   /** The fewest talk shots a video needs. */
   minTalkShots: z.number().int().min(1).max(12),
   /** How the video is built, in English, for the prompt: one sentence or two. */

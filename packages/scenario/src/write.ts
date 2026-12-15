@@ -14,7 +14,7 @@ export type TextClient = (request: TextRequest) => Promise<TextResult>;
 export interface WriteOptions {
   dialect: DialectProfile;
   template: Template;
-  /** Characters the user saved, cast as "a" then "b": no more than the template has. */
+  /** Characters the user saved, cast as "a", "b" and so on: no more than the template has. */
   cast?: readonly CastMember[];
   /** Extra answers asked for when one breaks a rule. One by default, so the cost stays known. */
   repairs?: number;

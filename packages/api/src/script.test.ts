@@ -33,11 +33,18 @@ describe('the scenario typed in one box', () => {
     expect(long.lines[0]!.line).toBe('هلو گلتله بصراحة وبكل هدوء: لا');
   });
 
+  it('takes as many people as the customer writes, up to one per line a video holds', () => {
+    const s = parseScript('أبو علي: هلو\nأم علي: هلا\nعلي: شكو\nزينب: ماكو\nأبو علي: يلا');
+    expect(s.problems).toEqual([]);
+    expect(s.names).toEqual(['أبو علي', 'أم علي', 'علي', 'زينب']);
+    expect(s.lines.map((l) => l.speaker)).toEqual([0, 1, 2, 3, 0]);
+  });
+
   it('says which row is wrong', () => {
     expect(parseScript('').problems).toEqual([{ code: 'SCRIPT_EMPTY' }]);
     expect(parseScript('شلونكم').problems).toEqual([{ code: 'NO_SPEAKER', row: 1 }]);
-    expect(parseScript('أ: هلو\nب: هلا\nج: شكو').problems).toEqual([
-      { code: 'TOO_MANY_PEOPLE', row: 3, max: 2 },
+    expect(parseScript('أ: هلو\nب: هلا\nج: شكو\nد: ماكو\nه: يلا\nو: باي').problems).toEqual([
+      { code: 'TOO_MANY_PEOPLE', row: 6, max: 5 },
     ]);
     expect(parseScript('أ: هلو\nب:').problems).toEqual([{ code: 'EMPTY_LINE', row: 2 }]);
     // A name whose line is on the row below is fine.

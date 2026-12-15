@@ -4,7 +4,7 @@ import type { Character, Scenario } from './schema';
 import { pronunciationCue } from './shots';
 
 /*
- * One connected scene in one request (multi-shot): both characters in the same room and light,
+ * One connected scene in one request (multi-shot): all the characters in the same room and light,
  * looking at each other, each line answering the one before, in one shared tone. This replaces
  * separate shots per line, which made each speaker sound like he was in his own scene.
  */
@@ -23,14 +23,37 @@ function byId(scenario: Scenario, id: string): Character {
   return character;
 }
 
+/** "Person A" for the first character, "Person B" for the second, and so on. */
+const label = (scenario: Scenario, id: string) =>
+  `Person ${String.fromCharCode(65 + scenario.characters.findIndex((c) => c.id === id))}`;
+
+/** Where each person stands in the first frame, left to right. */
+function placements(people: readonly Character[]): string {
+  if (people.length === 2) {
+    const [a, b] = people as [Character, Character];
+    return `${capital(a.look)} sits on the left, and ${b.look} sits on the right.`;
+  }
+  const spots = people.map((p, i) => {
+    const where =
+      i === 0
+        ? 'on the far left'
+        : i === people.length - 1
+          ? 'on the far right'
+          : `in place ${i + 1} from the left`;
+    return `${p.look} ${where}`;
+  });
+  return `From left to right: ${capital(spots.join('; '))}.`;
+}
+
 /**
- * The first frame. Two characters: both in the same place and light, facing each other. One
- * character: that person alone, looking into the lens, as in a phone selfie video.
+ * The first frame. Two or more characters: all in the same place and light, turned towards each
+ * other. One character: that person alone, looking into the lens, as in a phone selfie video.
  */
 export function sceneImagePrompt(scenario: Scenario): string {
-  const [a, b] = scenario.characters;
+  const people = scenario.characters;
+  const [a] = people;
   if (!a) throw new RangeError('A scene needs a character');
-  if (!b) {
+  if (people.length === 1) {
     return [
       `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
       `${capital(a.look)}, framed from the chest up in the middle of the frame, as in a phone selfie video.`,
@@ -38,10 +61,14 @@ export function sceneImagePrompt(scenario: Scenario): string {
       'An invented person. No text or logos.',
     ].join(' ');
   }
+  const facing =
+    people.length === 2
+      ? 'They face each other in three-quarter view, both fully visible, in the same warm light, mouths closed, eyes on each other, not on the camera.'
+      : `All ${people.length} are fully visible and turned towards each other in three-quarter view, in the same warm light, mouths closed, eyes on each other, not on the camera.`;
   return [
     `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
-    `${capital(a.look)} sits on the left, and ${b.look} sits on the right.`,
-    'They face each other in three-quarter view, both fully visible, in the same warm light, mouths closed, eyes on each other, not on the camera.',
+    placements(people),
+    facing,
     'Invented people. No text or logos.',
   ].join(' ');
 }
@@ -83,25 +110,34 @@ export function scenePrompt(
   dialect: DialectProfile,
   options: SceneOptions = {},
 ): string {
-  const [a, b] = scenario.characters;
+  const people = scenario.characters;
+  const [a] = people;
   if (!a) throw new RangeError('A scene needs a character');
-  if (!b) return soloPrompt(scenario, dialect, a, options);
+  if (people.length === 1) return soloPrompt(scenario, dialect, a, options);
+  const who = people.length === 2 ? 'two people' : `${people.length} people`;
   const lines = [
-    `One continuous comedy scene, two people talking to each other in the same place. ${sentence(scenario.setting)}`,
-    `Person A: ${a.look}, always with ${a.voice}. Person B: ${b.look}, always with ${b.voice}.`,
-    `They face each other; whoever speaks looks at the other, never at the camera, and the listener reacts. Both speak ${dialect.videoCue}, in the same light-hearted tone, each line answering the one before.`,
+    `One continuous comedy scene, ${who} talking to each other in the same place. ${sentence(scenario.setting)}`,
+    people.map((p) => `${label(scenario, p.id)}: ${p.look}, always with ${p.voice}.`).join(' '),
+    people.length === 2
+      ? `They face each other; whoever speaks looks at the other, never at the camera, and the listener reacts. Both speak ${dialect.videoCue}, in the same light-hearted tone, each line answering the one before.`
+      : `They are together in one group; whoever speaks looks at the person they answer, never at the camera, and the others react. All speak ${dialect.videoCue}, in the same light-hearted tone, each line answering the one before.`,
     accent(scenario, dialect),
   ];
   let t = 0;
+  let previous: string | undefined;
   for (const shot of scenario.shots) {
     const span = `[${t}-${t + shot.seconds}s]`;
     if (shot.kind === 'talk') {
       const speaker = byId(scenario, shot.speaker);
-      const other = speaker.id === a.id ? 'B' : 'A';
-      const who = speaker.id === a.id ? 'A' : 'B';
+      // Who they answer: the last person who spoke, or, for the first line, someone else.
+      const toId =
+        previous && previous !== speaker.id
+          ? previous
+          : (people.find((p) => p.id !== speaker.id) ?? speaker).id;
       lines.push(
-        `Shot ${shot.n} ${span}: ${shot.camera}. Person ${who} turns to person ${other} and, ${shot.delivery}, says: "${shot.line}"`,
+        `Shot ${shot.n} ${span}: ${shot.camera}. ${label(scenario, speaker.id)} turns to person ${label(scenario, toId).slice(-1)} and, ${shot.delivery}, says: "${shot.line}"`,
       );
+      previous = speaker.id;
     } else {
       lines.push(`Shot ${shot.n} ${span}: ${shot.camera}. ${sentence(shot.visual)} No one speaks.`);
     }

@@ -9,7 +9,12 @@ import type { Template } from './profiles';
  *    words per second, who speaks, the punchline), with a clear message for each problem.
  */
 
-export const CHARACTER_IDS = ['a', 'b'] as const;
+/**
+ * Who can be in a video, in the order they first speak. The owner's decision (15 Dec 2026): the
+ * customer decides how many people and how they look. The only limit is the video itself: each
+ * person needs at least one line, and a video holds at most five lines (template shots.max).
+ */
+export const CHARACTER_IDS = ['a', 'b', 'c', 'd', 'e'] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 export const BEATS = ['setup', 'escalation', 'punchline', 'reaction'] as const;
 export type Beat = (typeof BEATS)[number];

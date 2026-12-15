@@ -72,6 +72,27 @@ describe('a scenario the user writes in one box', () => {
     });
   });
 
+  it('takes as many people as the customer writes, in the order they first speak', async () => {
+    await renderRouter(app, { initialUrl: '/new' });
+    await typeScript(
+      'أبو علي: منو شغّل المبردة؟\nأم علي: مو آني.\nزينب: آني بس شحنت الموبايل!\nأبو علي: يا ربي.',
+    );
+    await write();
+    expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
+    expect(ownCall()).toMatchObject({
+      body: {
+        templateId: 'tahshish',
+        characters: [{ name: 'أبو علي' }, { name: 'أم علي' }, { name: 'زينب' }],
+        lines: [
+          { speaker: 'a', line: 'منو شغّل المبردة؟' },
+          { speaker: 'b', line: 'مو آني.' },
+          { speaker: 'c', line: 'آني بس شحنت الموبايل!' },
+          { speaker: 'a', line: 'يا ربي.' },
+        ],
+      },
+    });
+  });
+
   it('makes one person talking to the camera, with no place, voice or style to pick', async () => {
     await renderRouter(app, { initialUrl: '/new' });
     await typeScript('أم علي: گطعوها!\nأم علي: صيانة،\nگالوا ساعتين!');
@@ -96,7 +117,7 @@ describe('a scenario the user writes in one box', () => {
     expect(await screen.findByText(t('own.fixFirst'))).toBeTruthy();
     expect(screen.getByText(t('script.problems.SCRIPT_EMPTY'))).toBeTruthy();
 
-    await typeScript('هلو شلونك\nعلي: هلو\nحسن: زين\nزينب: وآني؟');
+    await typeScript('هلو شلونك\nعلي: هلو\nحسن: زين\nزينب: وآني؟\nسارة: هلا\nعمر: يلا\nنور: باي');
     await write();
     expect(
       await screen.findByText(
@@ -105,7 +126,7 @@ describe('a scenario the user writes in one box', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        t('script.row', { row: 4, message: t('script.problems.TOO_MANY_PEOPLE', { max: 2 }) }),
+        t('script.row', { row: 7, message: t('script.problems.TOO_MANY_PEOPLE', { max: 5 }) }),
       ),
     ).toBeTruthy();
     expect(ownCall()).toBeUndefined();
