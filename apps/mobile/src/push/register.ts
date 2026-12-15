@@ -1,0 +1,52 @@
+import type { PushData } from '@nasaq/api';
+import * as SecureStore from 'expo-secure-store';
+import { api } from '@/session/api';
+import { phonePush } from './device';
+
+/** The token this phone last gave the server, so sign-out can take it back. */
+const TOKEN_KEY = 'nasaq.push.token';
+const options: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+};
+
+/**
+ * Gives the server this phone's push token, so a finished video can tell the user. With `ask`
+ * the phone asks permission first (when a video starts); without it, only a phone that already
+ * allowed is refreshed (at launch). Best effort: the app never waits on it or shows its failure.
+ */
+export async function enablePush(ask: boolean): Promise<boolean> {
+  const phone = await phonePush(ask);
+  if (!phone) return false;
+  const r = await api.push.save(phone);
+  if (!r.ok) return false;
+  await SecureStore.setItemAsync(TOKEN_KEY, phone.token, options).catch(() => undefined);
+  return true;
+}
+
+/**
+ * Before signing out: the server stops sending this account's notifications to this phone.
+ * The session must still be valid, so this runs first.
+ */
+export async function forgetPush(): Promise<void> {
+  const token = await SecureStore.getItemAsync(TOKEN_KEY, options).catch(() => null);
+  if (!token) return;
+  await api.push.remove(token);
+  await SecureStore.deleteItemAsync(TOKEN_KEY, options).catch(() => undefined);
+}
+
+/** The phone forgets its token without telling the server (the account is gone). */
+export async function dropPush(): Promise<void> {
+  await SecureStore.deleteItemAsync(TOKEN_KEY, options).catch(() => undefined);
+}
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/u;
+
+/** What a tapped notification asks to open, if it is one of ours. */
+export function pushTarget(data: unknown): PushData | null {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as Record<string, unknown>;
+  if (d.kind !== 'generation') return null;
+  if (typeof d.projectId !== 'string' || !ID.test(d.projectId)) return null;
+  if (typeof d.generationId !== 'string' || !ID.test(d.generationId)) return null;
+  return { kind: 'generation', projectId: d.projectId, generationId: d.generationId };
+}

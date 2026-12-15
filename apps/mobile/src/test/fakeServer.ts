@@ -243,6 +243,9 @@ export function installFakeServer(): FakeServer {
         server.characters = [...server.characters, character];
         return json({ character }, 201);
       }
+      case '/api/push/token':
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        return json(init.method === 'DELETE' ? { removed: true } : { saved: true });
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':
       case '/api/auth/account':

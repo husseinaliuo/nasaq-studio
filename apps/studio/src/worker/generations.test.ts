@@ -17,13 +17,15 @@ import {
 import { appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
 import { DIALECTS, SCENARIO_MODEL_ID, type TextClient } from '@nasaq/scenario';
 import { SCENARIO_ANSWERS } from '@nasaq/scenario/testing';
+import { t } from '@nasaq/i18n';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryOtpSender } from './auth/otp-sender';
 import { BUDGET } from './budget';
 import { CreditService } from './credits/service';
 import { planGeneration } from './generations/plan';
-import { GenerationRunner, experimentOf, videoKeyOf } from './generations/service';
+import { GenerationRunner, experimentOf, videoKeyOf, type PushSender } from './generations/service';
+import type { PushMessage } from './push/service';
 import { runGeneration, type RunOptions, type Steps } from './generations/workflow';
 import { createAdminRoutes } from './routes/admin';
 import { createAuthRoutes } from './routes/auth';
@@ -127,7 +129,7 @@ function gatewayWith(provider: Provider) {
 const videoBytes = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]).buffer;
 const fakeFetch = (async () => new Response(videoBytes)) as unknown as typeof fetch;
 
-function runnerWith(provider: Provider) {
+function runnerWith(provider: Provider, push?: PushSender) {
   return new GenerationRunner({
     db,
     secret: SECRET,
@@ -135,7 +137,21 @@ function runnerWith(provider: Provider) {
     gateway: gatewayWith(provider),
     store: fakeBucket(),
     fetch: fakeFetch,
+    ...(push ? { push } : {}),
   });
+}
+
+/** A fake phone service: keeps what would be sent. */
+function fakePush(fails = false) {
+  const sent: Array<{ userId: string; message: PushMessage }> = [];
+  const push: PushSender = {
+    send: async (userId, message) => {
+      if (fails) throw new Error('Expo is down');
+      sent.push({ userId, message });
+      return 1;
+    },
+  };
+  return { push, sent };
 }
 
 /** Steps as the Workflow runs them, without the waiting. */
@@ -521,7 +537,7 @@ describe('making the video', () => {
     expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe(
       'failed',
     );
-    expect(names.at(-1)).toBe('give back');
+    expect(names.slice(-2)).toEqual(['give back', 'notify']);
     const g = (await (
       await ask(a, token, `/generations/${generation.id}`)
     ).json()) as GenerationResponse;
@@ -909,5 +925,61 @@ describe('the admin panel', () => {
     expect(await list()).toEqual([
       expect.objectContaining({ id: generation.id, stuck: false, failure: 'blocked' }),
     ]);
+  });
+});
+
+describe('telling the phone', () => {
+  it('says the video is ready, and the tap opens its project', async () => {
+    const { project, generation } = await started();
+    const { push, sent } = fakePush();
+    const { steps, names } = fakeSteps();
+    expect(
+      await runGeneration(generation.id, runnerWith(fakeProvider().provider, push), steps, FAST),
+    ).toBe('done');
+    expect(names.at(-1)).toBe('notify');
+    expect(sent).toHaveLength(1);
+    const owner = await db
+      .prepare('SELECT user_id FROM generations WHERE id = ?1')
+      .bind(generation.id)
+      .first<{ user_id: string }>();
+    expect(sent[0]!.userId).toBe(owner!.user_id);
+    expect(sent[0]!.message).toEqual({
+      title: t('push.videoReady.title'),
+      body: t('push.videoReady.body'),
+      data: { kind: 'generation', projectId: project.id, generationId: generation.id },
+    });
+  });
+
+  it('says when it failed and the credits are back', async () => {
+    const { generation } = await started();
+    const { push, sent } = fakePush();
+    const fake = fakeProvider({ 'hf-kling-4.5-preview-i2v': ['failed'] });
+    const { steps } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider, push), steps, FAST)).toBe(
+      'failed',
+    );
+    expect(sent.map((s) => s.message.title)).toEqual([t('push.videoFailed.title')]);
+  });
+
+  it('sends nothing of the scenario through Apple or Google', async () => {
+    const { project, generation } = await started();
+    const { push, sent } = fakePush();
+    const { steps } = fakeSteps();
+    await runGeneration(generation.id, runnerWith(fakeProvider().provider, push), steps, FAST);
+    const message = JSON.stringify(sent[0]!.message);
+    expect(project.title).toBeTruthy();
+    expect(message).not.toContain(project.title!);
+    expect(message).not.toContain('الوطنية');
+  });
+
+  it('still finishes the video when the notification cannot go', async () => {
+    const { a, token, generation } = await started();
+    const { push } = fakePush(true);
+    const { steps } = fakeSteps();
+    expect(
+      await runGeneration(generation.id, runnerWith(fakeProvider().provider, push), steps, FAST),
+    ).toBe('done');
+    const res = await ask(a, token, `/generations/${generation.id}`);
+    expect(((await res.json()) as GenerationResponse).generation.status).toBe('done');
   });
 });

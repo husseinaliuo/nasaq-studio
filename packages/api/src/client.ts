@@ -18,6 +18,7 @@ import {
   type CharacterResponse,
 } from './characters';
 import type { ConsentsResponse } from './consents';
+import type { PushTokenRequest } from './push';
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 import {
@@ -443,6 +444,14 @@ export function createApiClient(options: ApiClientOptions) {
         call<ConsentsResponse>('/consents/ai', { method: 'POST', body: { version } }),
       /** Takes the consent back: nothing new is written or made until they agree again. */
       withdrawAi: () => call<ConsentsResponse>('/consents/ai', { method: 'DELETE' }),
+    },
+    push: {
+      /** Saves this phone, so the server can say when a video is ready. */
+      save: (request: PushTokenRequest) =>
+        call<{ saved: true }>('/push/token', { method: 'POST', body: request }),
+      /** Forgets this phone (before signing out). */
+      remove: (token: string) =>
+        call<{ removed: true }>('/push/token', { method: 'DELETE', body: { token } }),
     },
     generations: {
       /** Where a video is; once done, with a fresh link to it. */

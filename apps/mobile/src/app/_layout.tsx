@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PushListener } from '@/push';
 import { SessionProvider, useSession } from '@/session';
 import { colors, fonts } from '@/theme';
 
@@ -51,31 +52,34 @@ function Navigator({ ready }: { ready: boolean }) {
   if (loading) return null;
   const signedIn = state.status === 'signedIn';
   return (
-    <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.surface },
-        headerStyle: { backgroundColor: colors.surface },
-        headerShadowVisible: false,
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
-        headerBackButtonDisplayMode: 'minimal',
-      }}
-    >
-      <Stack.Protected guard={signedIn} redirectTo="sign-in">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="new" />
-        <Stack.Screen name="consent" />
-        <Stack.Screen name="project/[id]" />
-        <Stack.Screen name="generation/[id]" />
-        <Stack.Screen name="report/[id]" />
-        <Stack.Screen name="characters/index" />
-        <Stack.Screen name="characters/[id]" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn} redirectTo="/">
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-        <Stack.Screen name="verify" />
-      </Stack.Protected>
-      <Stack.Screen name="help" />
-    </Stack>
+    <>
+      {signedIn && <PushListener />}
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: colors.surface },
+          headerStyle: { backgroundColor: colors.surface },
+          headerShadowVisible: false,
+          headerTintColor: colors.ink,
+          headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
+          headerBackButtonDisplayMode: 'minimal',
+        }}
+      >
+        <Stack.Protected guard={signedIn} redirectTo="sign-in">
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="new" />
+          <Stack.Screen name="consent" />
+          <Stack.Screen name="project/[id]" />
+          <Stack.Screen name="generation/[id]" />
+          <Stack.Screen name="report/[id]" />
+          <Stack.Screen name="characters/index" />
+          <Stack.Screen name="characters/[id]" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn} redirectTo="/">
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+          <Stack.Screen name="verify" />
+        </Stack.Protected>
+        <Stack.Screen name="help" />
+      </Stack>
+    </>
   );
 }

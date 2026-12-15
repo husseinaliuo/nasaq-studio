@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { dropPush, forgetPush } from '@/push/register';
 import { api } from './api';
 import { clearSession, loadSession, saveSession, saveUser } from './storage';
 
@@ -82,11 +83,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     // The device forgets the session even without a connection; the server is told when it can be.
+    // Its notifications stop first, while the session can still ask for that.
+    await forgetPush();
     await api.auth.signOut();
     await end(null);
   }, [end]);
 
   const signOutEverywhere = useCallback(async () => {
+    await forgetPush();
     const r = await api.auth.signOutEverywhere();
     if (r.ok) await end('signedOutEverywhere');
     else if (r.code === 'SIGNED_OUT') await end('expired');
@@ -95,6 +99,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = useCallback(async () => {
     const r = await api.auth.deleteAccount();
+    if (r.ok) await dropPush();
     if (r.ok) await end('deleted');
     else if (r.code === 'SIGNED_OUT') await end('expired');
     return r;

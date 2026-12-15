@@ -21,6 +21,8 @@ export interface Runner {
   timeOut(id: string, part: 'image' | 'video'): Promise<void>;
   save(id: string): Promise<void>;
   fail(id: string, failure: GenerationFailure): Promise<void>;
+  /** Tells the user's phones how it ended. Best effort: it never fails the generation. */
+  notify(id: string): Promise<void>;
 }
 
 export interface RunOptions {
@@ -34,12 +36,30 @@ export interface RunOptions {
 
 export const RUN: RunOptions = { pollSeconds: 20, imageChecks: 30, videoChecks: 90 };
 
-/** Runs one generation to its end. Whatever happens, a failed one has its credits back. */
+/**
+ * Runs one generation to its end. Whatever happens, a failed one has its credits back, and the
+ * user's phones hear how it ended.
+ */
 export async function runGeneration(
   id: string,
   runner: Runner,
   step: Steps,
   options: RunOptions = RUN,
+): Promise<'done' | 'failed'> {
+  const result = await make(id, runner, step, options);
+  try {
+    await step.do('notify', () => runner.notify(id));
+  } catch (err) {
+    console.error(`Generation ${id}: the notification was not sent`, err);
+  }
+  return result;
+}
+
+async function make(
+  id: string,
+  runner: Runner,
+  step: Steps,
+  options: RunOptions,
 ): Promise<'done' | 'failed'> {
   const waitFor = async (part: 'image' | 'video', checks: number): Promise<boolean> => {
     for (let n = 0; n < checks; n++) {

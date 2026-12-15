@@ -2,6 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { sql, stagingGateway } from '../budget';
 import type { Secrets } from '../security';
 import type { AuthSecrets } from '../routes/auth';
+import { PushService } from '../push/service';
 import { GenerationRunner } from './service';
 import { runGeneration, type Steps } from './workflow';
 
@@ -17,11 +18,13 @@ export class GenerationWorkflow extends WorkflowEntrypoint<Env, GenerationParams
   override async run(event: Readonly<WorkflowEvent<GenerationParams>>, step: WorkflowStep) {
     const env = this.env as Env & Secrets & AuthSecrets;
     if (!env.AUTH_SECRET) throw new Error('AUTH_SECRET is not set');
+    const db = sql(env);
     const runner = new GenerationRunner({
-      db: sql(env),
+      db,
       secret: env.AUTH_SECRET,
       gateway: stagingGateway(env),
       store: env.MEDIA,
+      push: new PushService({ db }),
     });
     const steps: Steps = {
       do: (name, callback) => step.do(name, RETRIES, callback as never) as never,
