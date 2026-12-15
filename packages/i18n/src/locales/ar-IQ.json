@@ -364,5 +364,89 @@
     "granted": "إنت موافق على هذا.",
     "loading": "دنتأكد من موافقتك…",
     "retry": "جرّب مرة ثانية"
+  },
+  "admin": {
+    "title": "لوحة الفريق",
+    "signedOut": "سجّل دخولك بحسابك بالفريق حتى تفتح اللوحة.",
+    "signIn": "سجّل دخولك",
+    "forbidden": "هاي الصفحة لفريق نسق بس. إذا انت من الفريق، اطلب من المسؤول يعطيك دور.",
+    "role": "دورك: {role}",
+    "roles": {
+      "support": "دعم",
+      "moderator": "مراجعة",
+      "admin": "مسؤول"
+    },
+    "tabs": {
+      "overview": "الأرقام",
+      "reports": "البلاغات",
+      "users": "الحسابات",
+      "audit": "السجل"
+    },
+    "overview": {
+      "users": "الحسابات",
+      "newToday": "جديدة اليوم",
+      "videosToday": "فيديوات اليوم",
+      "done": "جاهزة",
+      "failed": "ما زبطت",
+      "running": "تشتغل هسه",
+      "openReports": "بلاغات تنتظر",
+      "costToday": "كلفة اليوم",
+      "costScenarios": "كلفة السيناريوهات",
+      "costVideos": "كلفة الفيديوات",
+      "creditsCharged": "رصيد انصرف",
+      "creditsHeld": "رصيد محجوز",
+      "usd": "{amount} دولار"
+    },
+    "reports": {
+      "open": "تنتظر",
+      "reviewed": "انحسمت",
+      "empty": "ماكو بلاغات تنتظر.",
+      "emptyReviewed": "ماكو بلاغات محسومة بعد.",
+      "reporter": "المبلّغ: {phone}",
+      "owner": "صاحب الفيديو: {phone}",
+      "note": "ملاحظته: {note}",
+      "prompt": "وصف المشهد",
+      "noVideo": "الفيديو انحذف ويا حساب صاحبه.",
+      "hidden": "الفيديو مخفي عن صاحبه.",
+      "noLink": "ماكو ملف نشوفه بعد.",
+      "keep": "خلّي الفيديو",
+      "hide": "اخفِ الفيديو",
+      "confirmHide": "أكّد الإخفاء",
+      "confirmHint": "الإخفاء يشيل الفيديو من صاحبه فوراً، ويسكّر كل البلاغات عليه.",
+      "decided": "انحفظ القرار."
+    },
+    "users": {
+      "searchLabel": "آخر أرقام الموبايل",
+      "searchHint": "مثلاً ⁦4567⁩",
+      "search": "دوّر",
+      "empty": "ماكو حساب يطابق.",
+      "balance": "الرصيد: {count}",
+      "open": "التفاصيل",
+      "close": "سكّر",
+      "history": "حركة الرصيد",
+      "projects": "المشاريع: {count}",
+      "videos": "الفيديوات",
+      "noHistory": "ماكو حركة بعد.",
+      "noVideos": "ماكو فيديوات بعد.",
+      "suspended": "موقوف"
+    },
+    "videoStatus": {
+      "queued": "بالدور",
+      "image": "دا نرسم",
+      "video": "دا نصوّر",
+      "saving": "دا نحفظ",
+      "done": "جاهز",
+      "failed": "ما زبط"
+    },
+    "audit": {
+      "empty": "ماكو شي بالسجل بعد.",
+      "entry": "{who}: {action}",
+      "actions": {
+        "report_hide": "أخفى فيديو بعد بلاغ",
+        "report_dismiss": "خلّى فيديو بعد بلاغ",
+        "generation_hide": "أخفى فيديو",
+        "other": "تغيير ثاني"
+      }
+    }
   }
 }

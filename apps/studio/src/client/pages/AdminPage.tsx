@@ -1,0 +1,109 @@
+import { STAFF_CAN, type StaffRole } from '@nasaq/api';
+import { t } from '@nasaq/i18n';
+import { Alert, Button, Card, Spinner } from '@nasaq/ui';
+import { useEffect, useState } from 'react';
+import { admin } from '../admin';
+import { onLinkClick } from '../router';
+import { AuditTab } from './admin/AuditTab';
+import { OverviewTab } from './admin/OverviewTab';
+import { ReportsTab } from './admin/ReportsTab';
+import { UsersTab } from './admin/UsersTab';
+
+type Tab = 'overview' | 'reports' | 'users' | 'audit';
+
+const allowed = (role: StaffRole): Tab[] => [
+  'overview',
+  ...((STAFF_CAN.reports as readonly StaffRole[]).includes(role) ? (['reports'] as const) : []),
+  ...((STAFF_CAN.accounts as readonly StaffRole[]).includes(role) ? (['users'] as const) : []),
+  ...((STAFF_CAN.audit as readonly StaffRole[]).includes(role) ? (['audit'] as const) : []),
+];
+
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'signedOut' }
+  | { kind: 'forbidden' }
+  | { kind: 'error'; network: boolean }
+  | { kind: 'ready'; role: StaffRole };
+
+/** The team's panel (task 1.8): what each role may see, as the server allows it. */
+export function AdminPage() {
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [tab, setTab] = useState<Tab>('overview');
+
+  useEffect(() => {
+    let live = true;
+    void admin.me().then((r) => {
+      if (!live) return;
+      if (r.ok) setLoad({ kind: 'ready', role: r.data.role });
+      else if (r.status === 401) setLoad({ kind: 'signedOut' });
+      else if (r.status === 403) setLoad({ kind: 'forbidden' });
+      else setLoad({ kind: 'error', network: r.code === 'network' });
+    });
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+
+  if (load.kind === 'loading') return <Spinner />;
+  if (load.kind === 'signedOut') {
+    return (
+      <Card title={t('admin.title')}>
+        <div className="stack">
+          <p>{t('admin.signedOut')}</p>
+          <a href="/sign-in" onClick={onLinkClick}>
+            {t('admin.signIn')}
+          </a>
+        </div>
+      </Card>
+    );
+  }
+  if (load.kind === 'forbidden') return <Alert tone="warning">{t('admin.forbidden')}</Alert>;
+  if (load.kind === 'error') {
+    return (
+      <Alert
+        tone="danger"
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setLoad({ kind: 'loading' });
+              setAttempt((a) => a + 1);
+            }}
+          >
+            {t('common.retry')}
+          </Button>
+        }
+      >
+        {load.network ? t('errors.network') : t('errors.server')}
+      </Alert>
+    );
+  }
+
+  const tabs = allowed(load.role);
+  return (
+    <div className="admin">
+      <div className="page-intro">
+        <h1>{t('admin.title')}</h1>
+        <p className="muted">{t('admin.role', { role: t(`admin.roles.${load.role}`) })}</p>
+      </div>
+      <nav className="admin-tabs" aria-label={t('admin.title')}>
+        {tabs.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="admin-tab"
+            aria-current={tab === id ? 'page' : undefined}
+            onClick={() => setTab(id)}
+          >
+            {t(`admin.tabs.${id}`)}
+          </button>
+        ))}
+      </nav>
+      {tab === 'overview' && <OverviewTab />}
+      {tab === 'reports' && <ReportsTab />}
+      {tab === 'users' && <UsersTab />}
+      {tab === 'audit' && <AuditTab />}
+    </div>
+  );
+}

@@ -1,4 +1,13 @@
 import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } from './auth';
+import type {
+  AdminAuditEntry,
+  AdminOverview,
+  AdminReport,
+  AdminUserDetail,
+  AdminUserRow,
+  ReportDecision,
+  StaffRole,
+} from './admin';
 import type { ConsentsResponse } from './consents';
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
@@ -282,6 +291,28 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'POST',
           body: { tier },
         }),
+    },
+    /** The team's panel (web only). 403 means the account has no role for that part. */
+    admin: {
+      me: () => call<{ role: StaffRole }>('/admin/me', { method: 'GET' }),
+      overview: () => call<{ overview: AdminOverview }>('/admin/overview', { method: 'GET' }),
+      users: (search = '') =>
+        call<{ users: AdminUserRow[] }>(
+          `/admin/users${search ? `?q=${encodeURIComponent(search)}` : ''}`,
+          { method: 'GET' },
+        ),
+      user: (id: string) =>
+        call<{ user: AdminUserDetail }>(`/admin/users/${encodeURIComponent(id)}`, {
+          method: 'GET',
+        }),
+      reports: (status: 'open' | 'reviewed' = 'open') =>
+        call<{ reports: AdminReport[] }>(`/admin/reports?status=${status}`, { method: 'GET' }),
+      decide: (id: string, decision: ReportDecision) =>
+        call<{ ok: true }>(`/admin/reports/${encodeURIComponent(id)}/decision`, {
+          method: 'POST',
+          body: { decision },
+        }),
+      audit: () => call<{ entries: AdminAuditEntry[] }>('/admin/audit', { method: 'GET' }),
     },
     consents: {
       get: () => call<ConsentsResponse>('/consents', { method: 'GET' }),

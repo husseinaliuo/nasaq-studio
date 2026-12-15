@@ -1,4 +1,5 @@
 import { t } from '@nasaq/i18n';
+import { AdminPage } from './pages/AdminPage';
 import { DesignPage } from './pages/DesignPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -9,6 +10,8 @@ function Page({ pathname }: { pathname: string }) {
   switch (pathname) {
     case '/':
       return <HomePage />;
+    case '/admin':
+      return <AdminPage />;
     case '/design':
       return <DesignPage />;
     case '/sign-in':
