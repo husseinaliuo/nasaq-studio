@@ -66,6 +66,7 @@ function Navigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="new" />
         <Stack.Screen name="project/[id]" />
         <Stack.Screen name="generation/[id]" />
+        <Stack.Screen name="report/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />

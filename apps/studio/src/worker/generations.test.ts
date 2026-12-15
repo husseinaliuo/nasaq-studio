@@ -558,3 +558,60 @@ describe('who sees a video', () => {
     expect(left!.n).toBe(0);
   });
 });
+
+describe('reporting a video', () => {
+  const reports = async () =>
+    (
+      await db.prepare('SELECT * FROM reports ORDER BY created_at').all<{
+        reporter_id: string;
+        target_id: string;
+        reason: string;
+        note: string | null;
+        status: string;
+      }>()
+    ).results;
+
+  it('keeps one open report per person, with its reason and note', async () => {
+    const { a, token, generation } = await started();
+    const res = await ask(a, token, `/generations/${generation.id}/report`, 'POST', {
+      reason: 'real_person',
+      note: '  يشبه شخص حقيقي  ',
+    });
+    expect(res.status).toBe(201);
+    const first = (await res.json()) as { report: { id: string; status: string } };
+    expect(first.report.status).toBe('open');
+    const again = await ask(a, token, `/generations/${generation.id}/report`, 'POST', {
+      reason: 'other',
+    });
+    expect(((await again.json()) as typeof first).report.id).toBe(first.report.id);
+    const rows = await reports();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      target_id: generation.id,
+      reason: 'real_person',
+      note: 'يشبه شخص حقيقي',
+      status: 'open',
+    });
+  });
+
+  it('refuses an unknown reason, a long note, and a video that is not theirs', async () => {
+    const { a, token, generation } = await started();
+    const path = `/generations/${generation.id}/report`;
+    for (const body of [{ reason: 'boring' }, { reason: 'other', note: 'ا'.repeat(501) }, null]) {
+      const res = await ask(a, token, path, 'POST', body ?? undefined);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: { code: 'INVALID_REPORT' } });
+    }
+    const other = await signIn(a, '07801234567');
+    expect((await ask(a, other, path, 'POST', { reason: 'other' })).status).toBe(404);
+    expect((await ask(a, 'nope', path, 'POST', { reason: 'other' })).status).toBe(401);
+    expect(await reports()).toHaveLength(0);
+  });
+
+  it('removes their reports with the account', async () => {
+    const { a, token, generation } = await started();
+    await ask(a, token, `/generations/${generation.id}/report`, 'POST', { reason: 'hate' });
+    expect((await ask(a, token, '/auth/account', 'DELETE')).status).toBe(200);
+    expect(await reports()).toHaveLength(0);
+  });
+});

@@ -5,6 +5,8 @@ import {
   isGenerationErrorCode,
   type GenerationErrorCode,
   type GenerationResponse,
+  type ReportReason,
+  type ReportResponse,
 } from './generations';
 import {
   isProjectErrorCode,
@@ -285,6 +287,12 @@ export function createApiClient(options: ApiClientOptions) {
       get: (id: string) =>
         projectCall<GenerationResponse>(`/generations/${encodeURIComponent(id)}`, {
           method: 'GET',
+        }),
+      /** Reports a video; sending the same report twice keeps one. */
+      report: (id: string, reason: ReportReason, note?: string) =>
+        projectCall<ReportResponse>(`/generations/${encodeURIComponent(id)}/report`, {
+          method: 'POST',
+          body: note ? { reason, note } : { reason },
         }),
     },
   };

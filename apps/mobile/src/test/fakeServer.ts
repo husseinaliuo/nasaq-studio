@@ -201,6 +201,11 @@ export function installFakeServer(): FakeServer {
         polls += 1;
         return json({ generation });
       }
+      case `/api/generations/${server.generations[0]?.id}/report`: {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        if ((body as { reason?: string }).reason === 'boring') return fail('INVALID_REPORT', 400);
+        return json({ report: { id: 'r1', status: 'open' } }, 201);
+      }
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':
       case '/api/auth/account':
