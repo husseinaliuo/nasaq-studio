@@ -5,13 +5,11 @@ import {
   cleanCharacterText,
   type CharacterStyle,
   type CharacterView,
-  type VoiceId,
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
-import { VoicePicker } from '@/characters';
 import { AppText, Button, Notice, Panel, RadioRow, Screen, TextField } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, space } from '@/theme';
@@ -31,7 +29,6 @@ export default function CharacterScreen() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [style, setStyle] = useState<CharacterStyle>('realistic');
-  const [voiceId, setVoiceId] = useState<VoiceId | undefined>(undefined);
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +53,6 @@ export default function CharacterScreen() {
       setName(character.name);
       setDescription(character.description);
       setStyle(character.style);
-      setVoiceId(character.voiceId);
       setLoaded({ status: 'ready', character });
     })();
     return () => {
@@ -111,7 +107,6 @@ export default function CharacterScreen() {
       name: cleanName,
       description: cleanDescription,
       style,
-      ...(voiceId ? { voiceId } : {}),
     };
     const r = isNew
       ? await api.characters.create(input)
@@ -179,7 +174,6 @@ export default function CharacterScreen() {
         ))}
       </Panel>
       {loaded.character?.hasLook && <AppText variant="small">{t('characters.redrawNote')}</AppText>}
-      <VoicePicker value={voiceId} onChange={setVoiceId} disabled={saving} />
       {error && <Notice tone="danger">{error}</Notice>}
       {!isNew && (
         <>

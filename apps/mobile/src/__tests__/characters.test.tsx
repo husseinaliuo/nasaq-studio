@@ -82,29 +82,6 @@ describe('saved characters', () => {
     ).toBeTruthy();
   });
 
-  it('keeps a voice picked for a character, and lets it go back to the automatic one', async () => {
-    server.characters = [saved('c1', 'أبو حسن')];
-    await renderRouter(app, { initialUrl: '/characters/c1' });
-    await screen.findByDisplayValue('أبو حسن');
-    expect(
-      screen.getByRole('radio', { name: t('voices.auto') }).props.accessibilityState,
-    ).toMatchObject({
-      checked: true,
-    });
-    await fireEvent.press(screen.getByRole('radio', { name: t('voices.items.old-man') }));
-    await fireEvent.press(screen.getByRole('button', { name: t('characters.save') }));
-    await waitFor(() => expect(server.characters[0]?.voiceId).toBe('old-man'));
-    const call = server.calls.find((c) => c.path === '/api/characters/c1' && c.method === 'PATCH');
-    expect(call?.body).toMatchObject({ voiceId: 'old-man' });
-
-    await fireEvent.press(await screen.findByText('أبو حسن'));
-    const picked = await screen.findByRole('radio', { name: t('voices.items.old-man') });
-    expect(picked.props.accessibilityState).toMatchObject({ checked: true });
-    await fireEvent.press(screen.getByRole('radio', { name: t('voices.auto') }));
-    await fireEvent.press(screen.getByRole('button', { name: t('characters.save') }));
-    await waitFor(() => expect(server.characters[0]?.voiceId).toBeUndefined());
-  });
-
   it('changes one, and deletes it only on a second press', async () => {
     server.characters = [saved('c1', 'أبو حسن', true)];
     await renderRouter(app, { initialUrl: '/characters' });
@@ -127,75 +104,34 @@ describe('saved characters', () => {
     expect(server.characters).toEqual([]);
   });
 
-  it('are cast in a new idea, two at most', async () => {
-    server.characters = [saved('c1', 'أبو حسن'), saved('c2', 'حمودي'), saved('c3', 'أم علي')];
-    await renderRouter(app, { initialUrl: '/new?mode=ready' });
-    const pick = async (name: string) =>
-      fireEvent.press(
-        await screen.findByRole('checkbox', {
-          name: t('common.pair', { first: name, second: t('characters.styles.realistic') }),
-        }),
-      );
-    await pick('أبو حسن');
-    await pick('حمودي');
-    await pick('أم علي');
-    expect(screen.getByText(t('characters.pickMax'))).toBeTruthy();
-
-    await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'واحد ينتظر الوطنية');
-    await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
-    await waitFor(() =>
-      expect(
-        server.calls.find((c) => c.path === '/api/projects' && c.method === 'POST')?.body,
-      ).toEqual({ idea: 'واحد ينتظر الوطنية', templateId: 'tahshish', castIds: ['c1', 'c2'] }),
-    );
-  });
-
-  it('are one at most when one person talks to the camera', async () => {
+  it('keep their look when their name is in a new scenario', async () => {
     server.characters = [saved('c1', 'أبو حسن'), saved('c2', 'حمودي')];
-    await renderRouter(app, { initialUrl: '/new?mode=ready' });
-    const pick = async (name: string) =>
-      fireEvent.press(
-        await screen.findByRole('checkbox', {
-          name: t('common.pair', { first: name, second: t('characters.styles.realistic') }),
-        }),
-      );
-    await pick('أبو حسن');
-    await pick('حمودي');
-    await fireEvent.press(
-      screen.getByRole('radio', {
-        name: t('common.pair', {
-          first: t('templates.talking.name'),
-          second: t('templates.talking.meta'),
-        }),
-      }),
+    await renderRouter(app, { initialUrl: '/new' });
+    await fireEvent.changeText(
+      await screen.findByLabelText(t('script.label')),
+      'أبو  حسن: وين الوطنية؟\nسعد: راحت.',
     );
-    expect(screen.getByText(t('characters.pickHintOne'))).toBeTruthy();
-    await pick('حمودي');
-    expect(screen.getByText(t('characters.pickMaxOne'))).toBeTruthy();
-
-    await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'وحدة تشتكي من المولدة');
-    await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
     await waitFor(() =>
       expect(
-        server.calls.find((c) => c.path === '/api/projects' && c.method === 'POST')?.body,
-      ).toEqual({ idea: 'وحدة تشتكي من المولدة', templateId: 'talking', castIds: ['c1'] }),
+        server.calls.find((c) => c.path === '/api/projects/own' && c.method === 'POST')?.body,
+      ).toMatchObject({ templateId: 'tahshish', characters: [{ castId: 'c1' }, { name: 'سعد' }] }),
     );
   });
 
   it('explains a cast the server refuses', async () => {
     server.characters = [saved('c1', 'أبو حسن')];
     server.override((path, init) =>
-      path === '/api/projects' && init.method === 'POST'
+      path === '/api/projects/own' && init.method === 'POST'
         ? new Response(JSON.stringify({ error: { code: 'INVALID_CAST' } }), {
             status: 400,
             headers: { 'content-type': 'application/json' },
           })
         : undefined,
     );
-    await renderRouter(app, { initialUrl: '/new?mode=ready' });
-    await fireEvent.press(await screen.findByRole('checkbox', { checked: false }));
-    await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'فكرة');
-    await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
+    await renderRouter(app, { initialUrl: '/new' });
+    await fireEvent.changeText(await screen.findByLabelText(t('script.label')), 'أبو حسن: هلو');
+    await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
     expect(await screen.findByText(t('characters.errors.INVALID_CAST'))).toBeTruthy();
   });
 });

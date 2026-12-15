@@ -1,102 +1,76 @@
 import {
-  DEFAULT_TEMPLATE_ID,
-  IDEA_MAX_CHARS,
-  TEMPLATE_CAST_MAX,
-  TEMPLATE_IDS,
-  TEMPLATE_OWN_LINES,
-  isTemplateId,
+  fushaIn,
+  parseScript,
   type OwnProblem,
+  type OwnScenarioInput,
+  type ParsedScript,
   type ProjectFailureCode,
   type ProjectView,
-  type ScenarioPreviewEvent,
-  type TemplateId,
+  type ScriptProblem,
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import {
-  AppText,
-  Button,
-  LinkRow,
-  Notice,
-  Panel,
-  Paper,
-  paperText,
-  RadioRow,
-  Screen,
-  TextField,
-} from '@/components';
+import { AppText, Button, Notice, Screen, TextField } from '@/components';
 import { useCharacters } from '@/characters';
-import {
-  buildOwn,
-  emptyDraft,
-  OwnFields,
-  ownProblemMessage,
-  problemPlace,
-  type OwnDraft,
-  type PlacedProblem,
-} from '@/projects';
+import { ownProblemMessage } from '@/projects';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, space } from '@/theme';
 
-type Writing =
-  | { status: 'idle' }
-  | { status: 'writing'; preview?: ScenarioPreviewEvent }
-  | { status: 'error'; message: string };
+type Writing = { status: 'idle' } | { status: 'writing' } | { status: 'error'; message: string };
 
-type Mode = 'own' | 'ready';
-const MODES: Mode[] = ['own', 'ready'];
+/** The most a scenario can be, in characters, so the box stays a scenario and not a book. */
+const SCRIPT_MAX_CHARS = 1500;
+
+const squash = (text: string) => text.replace(/\s+/gu, ' ').trim();
+
+/** The script's own problems, each with the row it is on. */
+function scriptMessage(p: ScriptProblem): string {
+  const message = t(`script.problems.${p.code}`, { max: p.max ?? 0 });
+  return p.row ? t('script.row', { row: p.row, message }) : message;
+}
+
+const LINE_CODES = new Set<OwnProblem['code']>([
+  'UNKNOWN_SPEAKER',
+  'LINE_EMPTY',
+  'LINE_TOO_MANY_CHARS',
+  'LINE_NOT_ARABIC',
+  'LINE_DIGITS',
+  'LINE_QUOTES',
+  'LINE_TOO_LONG',
+]);
+const NAME_CODES = new Set<OwnProblem['code']>(['NAME_EMPTY', 'NAME_TOO_LONG', 'NAME_NOT_ARABIC']);
+
+/** What the server found, pointed at the row or the name it is about. */
+function serverMessage(p: OwnProblem, script: ParsedScript): string {
+  const message = ownProblemMessage(p);
+  if (p.index !== undefined && LINE_CODES.has(p.code)) {
+    const line = script.lines[p.index];
+    if (line) return t('script.row', { row: line.row, message });
+  }
+  if (p.index !== undefined && NAME_CODES.has(p.code)) {
+    const name = script.names[p.index];
+    if (name) return t('script.named', { name, message });
+  }
+  return message;
+}
 
 /**
- * A new scenario. By default the user writes it: the place, the characters and every line. Or,
- * for about a credit, they give an idea in one sentence and the scenario shows here line by line
- * while it is written.
+ * A new video (the owner's decision, 15 Dec 2026): the user writes the scenario in one box, a
+ * row per line, and nothing else. One person talks to the camera; two talk to each other. The
+ * model draws the people and gives them voices from the scenario, and a name that matches a
+ * saved character keeps that character's look.
  */
 export default function NewIdeaScreen() {
   const router = useRouter();
   const { expire } = useSession();
-  const params = useLocalSearchParams<{ template?: string; mode?: string }>();
-  const [mode, setMode] = useState<Mode>(params.mode === 'ready' ? 'ready' : 'own');
-  const [templateId, setTemplateId] = useState<TemplateId>(
-    isTemplateId(params.template) ? params.template : DEFAULT_TEMPLATE_ID,
-  );
-  const castMax = TEMPLATE_CAST_MAX[templateId];
-  const [idea, setIdea] = useState('');
-  const [touched, setTouched] = useState(false);
+  const [text, setText] = useState('');
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
-  const [draft, setDraft] = useState<OwnDraft>(() => emptyDraft(templateId));
-  const [problems, setProblems] = useState<PlacedProblem[]>([]);
+  const [problems, setProblems] = useState<string[]>([]);
   const saved = useCharacters();
-  const [castIds, setCastIds] = useState<string[]>([]);
-  const [castFull, setCastFull] = useState(false);
   const characters = saved.status === 'loading' ? [] : (saved.characters ?? []);
-  const toggle = (id: string) => {
-    setCastFull(false);
-    if (castIds.includes(id)) setCastIds(castIds.filter((c) => c !== id));
-    else if (castIds.length < castMax) setCastIds([...castIds, id]);
-    else setCastFull(true);
-  };
-  const pickTemplate = (id: TemplateId) => {
-    setTemplateId(id);
-    setCastFull(false);
-    setProblems([]);
-    // A template for one person keeps only the first character picked.
-    setCastIds((ids) => ids.slice(0, TEMPLATE_CAST_MAX[id]));
-    // Lines over the new template's limit are dropped, and short drafts get the lines they need.
-    setDraft((d) => {
-      const { min, max } = TEMPLATE_OWN_LINES[id];
-      const lines = d.lines.slice(0, max);
-      const blank = emptyDraft(id).lines;
-      for (let i = lines.length; i < min; i += 1) {
-        lines.push({ ...blank[i]!, key: Math.max(-1, ...lines.map((l) => l.key)) + 1 });
-      }
-      return { ...d, lines };
-    });
-  };
-  const stop = useRef<AbortController | null>(null);
-  useEffect(() => () => stop.current?.abort(), []);
-  // Sent to the consent screen by the first idea: write it when they come back having agreed.
+  // Sent to the consent screen by the first scenario: write it when they come back having agreed.
   const waitingForConsent = useRef(false);
   const writeRef = useRef<() => Promise<void>>(async () => undefined);
   useFocusEffect(
@@ -110,24 +84,20 @@ export default function NewIdeaScreen() {
     }, []),
   );
 
-  const clean = idea.replace(/\s+/gu, ' ').trim();
-  const tooLong = clean.length > IDEA_MAX_CHARS;
-  const fieldError = tooLong
-    ? t('idea.tooLong', { max: IDEA_MAX_CHARS })
-    : touched && !clean
-      ? t('idea.empty')
-      : null;
   const busy = writing.status === 'writing';
-  // Only characters still saved: one deleted on the other screen is left out.
-  const liveCast = castIds.filter((id) => characters.some((c) => c.id === id));
-  const savedNames = liveCast.map((id) => characters.find((c) => c.id === id)?.name ?? '');
-  const speakers = [
-    ...savedNames,
-    ...draft.fresh
-      .slice(0, Math.max(0, castMax - liveCast.length))
-      .map((c) => c.name.trim())
-      .filter(Boolean),
-  ].slice(0, castMax);
+  const script = parseScript(text, { placeWords: [t('script.placeWord')] });
+  // A tip, never a block: the video says the line as written, so fusha comes out as fusha.
+  const tips = script.lines.flatMap((l) => {
+    const fusha = fushaIn(l.line)[0];
+    return fusha
+      ? [
+          t('script.row', {
+            row: l.row,
+            message: t('own.fushaHint', { word: fusha.instead, say: fusha.say }),
+          }),
+        ]
+      : [];
+  });
 
   const failed = async (result: {
     code: ProjectFailureCode;
@@ -152,50 +122,31 @@ export default function NewIdeaScreen() {
     }
   };
 
-  async function writeOwn() {
+  async function write() {
     if (busy) return;
-    const built = buildOwn(draft, liveCast, templateId, castMax);
-    const place = (list: OwnProblem[]) =>
-      list.map((p) => ({
-        place: problemPlace(p, built.refs, draft.lines),
-        message: ownProblemMessage(p),
-      }));
-    if (built.problems.length) {
-      setProblems(place(built.problems));
+    if (script.problems.length) {
+      setProblems(script.problems.map(scriptMessage));
       setWriting({ status: 'error', message: t('own.fixFirst') });
       return;
     }
+    const input: OwnScenarioInput = {
+      templateId: script.names.length === 1 ? 'talking' : 'tahshish',
+      place: script.place,
+      characters: script.names.map((name) => {
+        const match = characters.find((c) => squash(c.name) === name);
+        return match ? { castId: match.id } : { name };
+      }),
+      lines: script.lines.map((l) => ({ speaker: l.speaker === 1 ? 'b' : 'a', line: l.line })),
+    };
     setProblems([]);
     setWriting({ status: 'writing' });
-    const result = await api.projects.writeOwn(built.input);
+    const result = await api.projects.writeOwn(input);
     if (result.ok) {
       setWriting({ status: 'idle' });
       router.replace({ pathname: '/project/[id]', params: { id: result.data.project.id } });
     } else if (result.code === 'INVALID_OWN' && result.ownProblems?.length) {
-      setProblems(place(result.ownProblems));
+      setProblems(result.ownProblems.map((p) => serverMessage(p, script)));
       setWriting({ status: 'error', message: t('own.fixFirst') });
-    } else {
-      await failed(result);
-    }
-  }
-
-  async function write() {
-    if (mode === 'own') return writeOwn();
-    setTouched(true);
-    if (!clean || tooLong || busy) return;
-    const controller = new AbortController();
-    stop.current = controller;
-    setWriting({ status: 'writing' });
-    const result = await api.projects.write(clean, {
-      templateId,
-      castIds: liveCast,
-      signal: controller.signal,
-      onPreview: (preview) => setWriting({ status: 'writing', preview }),
-    });
-    if (controller.signal.aborted) return;
-    if (result.ok) {
-      setWriting({ status: 'idle' });
-      router.replace({ pathname: '/project/[id]', params: { id: result.data.id } });
     } else {
       await failed(result);
     }
@@ -205,141 +156,48 @@ export default function NewIdeaScreen() {
     writeRef.current = write;
   });
 
-  const preview = writing.status === 'writing' ? writing.preview : undefined;
-  const names = new Map(preview?.characters.map((c) => [c.id, c.name]));
-
-  const castPanel = (
-    <>
-      <AppText variant="label" accessibilityRole="header">
-        {mode === 'own' ? t('own.charactersTitle') : t('characters.pickTitle')}
-      </AppText>
-      <AppText variant="small">
-        {mode === 'own'
-          ? castMax === 1
-            ? t('own.charactersHintOne')
-            : t('own.charactersHint')
-          : !characters.length
-            ? t('characters.pickNone')
-            : castMax === 1
-              ? t('characters.pickHintOne')
-              : t('characters.pickHint')}
-      </AppText>
-      <Panel padded={false}>
-        {characters.map((c) => (
-          <RadioRow
-            key={c.id}
-            multiple
-            label={c.name}
-            meta={t(`characters.styles.${c.style}`)}
-            selected={castIds.includes(c.id)}
-            onPress={() => !busy && toggle(c.id)}
-          />
-        ))}
-        <LinkRow
-          label={characters.length ? t('characters.manage') : t('characters.add')}
-          onPress={() => router.push('/characters')}
-          disabled={busy}
-        />
-      </Panel>
-      {castFull && (
-        <Notice tone="warning">
-          {castMax === 1 ? t('characters.pickMaxOne') : t('characters.pickMax')}
-        </Notice>
-      )}
-    </>
-  );
-
-  const label =
-    mode === 'own'
-      ? busy
-        ? t('own.writing')
-        : t('own.write')
-      : busy
-        ? t('idea.writing')
-        : t('idea.write');
-
   return (
-    <Screen footer={<Button label={label} busy={busy} onPress={() => void write()} />}>
+    <Screen
+      footer={
+        <Button
+          label={busy ? t('own.writing') : t('own.write')}
+          busy={busy}
+          onPress={() => void write()}
+        />
+      }
+    >
       <Stack.Screen options={{ title: t('idea.title') }} />
-      <AppText variant="label" accessibilityRole="header">
-        {t('own.modeTitle')}
-      </AppText>
-      <Panel padded={false}>
-        {MODES.map((m, i) => (
-          <RadioRow
-            key={m}
-            divider={i < MODES.length - 1}
-            label={m === 'own' ? t('own.modeOwn') : t('own.modeReady')}
-            meta={m === 'own' ? t('own.modeOwnMeta') : t('own.modeReadyMeta')}
-            selected={mode === m}
-            onPress={() => {
-              if (busy) return;
-              setMode(m);
-              setWriting({ status: 'idle' });
-            }}
-          />
-        ))}
-      </Panel>
-
-      <AppText variant="label" accessibilityRole="header">
-        {t('idea.kindTitle')}
-      </AppText>
-      <Panel padded={false}>
-        {TEMPLATE_IDS.map((id, i) => (
-          <RadioRow
-            key={id}
-            divider={i < TEMPLATE_IDS.length - 1}
-            label={t(`templates.${id}.name`)}
-            meta={t(`templates.${id}.meta`)}
-            selected={templateId === id}
-            onPress={() => !busy && pickTemplate(id)}
-          />
-        ))}
-      </Panel>
-
-      {mode === 'own' ? (
-        <>
-          {castPanel}
-          <OwnFields
-            templateId={templateId}
-            castMax={castMax}
-            savedCount={liveCast.length}
-            speakers={speakers}
-            draft={draft}
-            onChange={(d) => {
-              setDraft(d);
-              if (writing.status === 'error') setWriting({ status: 'idle' });
-            }}
-            problems={problems}
-            busy={busy}
-          />
-          <AppText variant="small">{t('own.free')}</AppText>
-        </>
-      ) : (
-        <>
-          <TextField
-            label={t('idea.label')}
-            hint={`${templateId === 'talking' ? t('idea.hintTalking') : t('idea.hint')} ${t('idea.counter', { count: clean.length, max: IDEA_MAX_CHARS })}`}
-            error={fieldError}
-            value={idea}
-            onChangeText={setIdea}
-            multiline
-            maxLength={IDEA_MAX_CHARS + 50}
-            editable={!busy}
-            style={styles.idea}
-            textAlignVertical="top"
-            returnKeyType="done"
-            submitBehavior="blurAndSubmit"
-            onSubmitEditing={() => void write()}
-          />
-          <AppText variant="small">{t('idea.free')}</AppText>
-          {castPanel}
-        </>
-      )}
+      <TextField
+        label={t('script.label')}
+        hint={t('script.hint')}
+        placeholder={t('script.example')}
+        value={text}
+        onChangeText={(value) => {
+          setText(value);
+          if (writing.status === 'error') setWriting({ status: 'idle' });
+          setProblems([]);
+        }}
+        multiline
+        maxLength={SCRIPT_MAX_CHARS}
+        editable={!busy}
+        style={styles.script}
+        textAlignVertical="top"
+      />
+      {tips.map((tip) => (
+        <AppText key={tip} variant="small" tone="muted">
+          {tip}
+        </AppText>
+      ))}
+      <AppText variant="small">{t('script.free')}</AppText>
 
       {writing.status === 'error' && <Notice tone="danger">{writing.message}</Notice>}
+      {problems.map((p) => (
+        <AppText key={p} variant="small" tone="danger">
+          {p}
+        </AppText>
+      ))}
 
-      {busy && mode === 'own' && (
+      {busy && (
         <View accessibilityLiveRegion="polite" style={styles.thinking}>
           <ActivityIndicator color={colors.inkMuted} />
           <AppText variant="muted" style={styles.flex}>
@@ -347,41 +205,12 @@ export default function NewIdeaScreen() {
           </AppText>
         </View>
       )}
-
-      {busy && mode === 'ready' && (
-        <View accessibilityLiveRegion="polite">
-          {preview?.title ? (
-            <Paper>
-              <AppText accessibilityRole="header" style={paperText.title}>
-                {preview.title}
-              </AppText>
-              {preview.answer > 1 && (
-                <AppText style={paperText.direction}>{t('idea.retrying')}</AppText>
-              )}
-              {preview.lines.map((line) => (
-                <View key={`${preview.answer}-${line.n}`} style={styles.line}>
-                  <AppText style={paperText.speaker}>{names.get(line.speaker) ?? ''}</AppText>
-                  <AppText style={paperText.line}>{line.line}</AppText>
-                </View>
-              ))}
-            </Paper>
-          ) : (
-            <View style={styles.thinking}>
-              <ActivityIndicator color={colors.inkMuted} />
-              <AppText variant="muted" style={styles.flex}>
-                {t('idea.thinking')}
-              </AppText>
-            </View>
-          )}
-        </View>
-      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  idea: { minHeight: 112 },
+  script: { minHeight: 220 },
   flex: { flex: 1 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  line: { gap: space[1] },
 });
