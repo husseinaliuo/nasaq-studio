@@ -4,6 +4,8 @@ import {
   type CharacterInput,
   type CharacterStyle,
   type CharacterView,
+  isVoiceId,
+  voiceCue,
 } from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 import type { CastMember } from '@nasaq/scenario';
@@ -15,6 +17,7 @@ interface Row {
   description: string;
   style: CharacterStyle;
   look_en: string | null;
+  voice_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -30,6 +33,7 @@ const view = (row: Row): CharacterView => ({
   name: row.name,
   description: row.description,
   style: row.style,
+  ...(isVoiceId(row.voice_id) ? { voiceId: row.voice_id } : {}),
   hasLook: row.look_en !== null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -78,10 +82,11 @@ export class CharacterService {
     const at = this.iso();
     await this.d.db
       .prepare(
-        `INSERT INTO characters (id, user_id, name, description, style, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)`,
+        `INSERT INTO characters (id, user_id, name, description, style, voice_id, created_at,
+           updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)`,
       )
-      .bind(id, userId, input.name, input.description, input.style, at)
+      .bind(id, userId, input.name, input.description, input.style, input.voiceId ?? null, at)
       .run();
     return view((await this.row(userId, id))!);
   }
@@ -94,10 +99,19 @@ export class CharacterService {
     await this.d.db
       .prepare(
         `UPDATE characters SET name = ?3, description = ?4, style = ?5,
-           look_en = CASE WHEN ?6 = 1 THEN NULL ELSE look_en END, updated_at = ?7
+           look_en = CASE WHEN ?6 = 1 THEN NULL ELSE look_en END, updated_at = ?7, voice_id = ?8
          WHERE id = ?1 AND user_id = ?2`,
       )
-      .bind(id, userId, input.name, input.description, input.style, redraw ? 1 : 0, this.iso())
+      .bind(
+        id,
+        userId,
+        input.name,
+        input.description,
+        input.style,
+        redraw ? 1 : 0,
+        this.iso(),
+        input.voiceId ?? null,
+      )
       .run();
     return view((await this.row(userId, id))!);
   }
@@ -126,6 +140,7 @@ export class CharacterService {
           description: row.description,
           style: row.style,
           ...(row.look_en ? { look: row.look_en } : {}),
+          ...(isVoiceId(row.voice_id) ? { voice: voiceCue(row.voice_id) } : {}),
         },
       });
     }

@@ -1,5 +1,6 @@
 /** Projects (/api/projects): an idea, its scenario as it is written, and what making it costs. */
 import type { GenerationView } from './generations';
+import type { VoiceId } from './voices';
 
 export const PROJECT_ERROR_CODES = [
   'INVALID_IDEA',
@@ -175,7 +176,8 @@ export const OWN_NAME_MAX = 30;
 export const OWN_DESCRIPTION_MAX = 200;
 
 /** A saved character by its id, or a new one by name and an optional description. */
-export type OwnCharacter = { castId: string } | { name: string; description?: string };
+export type OwnCharacter =
+  { castId: string } | { name: string; description?: string; voiceId?: VoiceId };
 
 export interface OwnLineInput {
   /** "a" is the first character, "b" the second. */

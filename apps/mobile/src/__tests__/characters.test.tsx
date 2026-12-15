@@ -82,6 +82,29 @@ describe('saved characters', () => {
     ).toBeTruthy();
   });
 
+  it('keeps a voice picked for a character, and lets it go back to the automatic one', async () => {
+    server.characters = [saved('c1', 'أبو حسن')];
+    await renderRouter(app, { initialUrl: '/characters/c1' });
+    await screen.findByDisplayValue('أبو حسن');
+    expect(
+      screen.getByRole('radio', { name: t('voices.auto') }).props.accessibilityState,
+    ).toMatchObject({
+      checked: true,
+    });
+    await fireEvent.press(screen.getByRole('radio', { name: t('voices.items.old-man') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('characters.save') }));
+    await waitFor(() => expect(server.characters[0]?.voiceId).toBe('old-man'));
+    const call = server.calls.find((c) => c.path === '/api/characters/c1' && c.method === 'PATCH');
+    expect(call?.body).toMatchObject({ voiceId: 'old-man' });
+
+    await fireEvent.press(await screen.findByText('أبو حسن'));
+    const picked = await screen.findByRole('radio', { name: t('voices.items.old-man') });
+    expect(picked.props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('radio', { name: t('voices.auto') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('characters.save') }));
+    await waitFor(() => expect(server.characters[0]?.voiceId).toBeUndefined());
+  });
+
   it('changes one, and deletes it only on a second press', async () => {
     server.characters = [saved('c1', 'أبو حسن', true)];
     await renderRouter(app, { initialUrl: '/characters' });

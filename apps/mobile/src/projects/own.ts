@@ -5,6 +5,7 @@ import {
   type OwnProblem,
   type OwnScenarioInput,
   type TemplateId,
+  type VoiceId,
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 
@@ -12,6 +13,8 @@ import { t } from '@nasaq/i18n';
 export interface FreshCharacter {
   name: string;
   description: string;
+  /** Left out: the writer picks a voice that fits. */
+  voiceId?: VoiceId;
 }
 
 export interface DraftLine {
@@ -74,7 +77,11 @@ export function buildOwn(
     if (ref.kind === 'saved') return { castId: ref.id };
     const c = draft.fresh[ref.slot]!;
     const description = squash(c.description);
-    return description ? { name: squash(c.name), description } : { name: squash(c.name) };
+    return {
+      name: squash(c.name),
+      ...(description ? { description } : {}),
+      ...(c.voiceId ? { voiceId: c.voiceId } : {}),
+    };
   });
   const lines: OwnLineInput[] = draft.lines.map((l) => ({
     speaker: refs.length > 1 && l.speaker === 1 ? 'b' : 'a',

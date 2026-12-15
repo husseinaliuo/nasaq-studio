@@ -1,6 +1,7 @@
 import {
   AI_CONSENT_VERSION,
   FUSHA_WORDS,
+  voiceCue,
   PRICING,
   TEMPLATE_CAST_MAX,
   TEMPLATE_IDS,
@@ -697,6 +698,35 @@ describe('a scenario the user writes', () => {
       lines: [{ n: 3, line: 'صيانة لجيبه.' }],
     });
     expect(edited.status).toBe(200);
+  });
+
+  it('uses the voice the user picked for a new character, word for word', async () => {
+    const model = fakeStructurer([{ text: JSON.stringify(answer()) }]);
+    const a = app(null, model.write);
+    const token = await signIn(a);
+    const voiced = {
+      ...input,
+      characters: [{ name: 'أم علي', description: 'امرأة بالأربعينات', voiceId: 'woman-sharp' }],
+    };
+    const bad = await call(a, token, '/own', 'POST', {
+      ...voiced,
+      characters: [{ name: 'أم علي', voiceId: 'robot' }],
+    });
+    expect(bad.status).toBe(400);
+    expect(model.requests).toHaveLength(0);
+
+    const res = await call(a, token, '/own', 'POST', voiced);
+    expect(res.status).toBe(201);
+    const cue = voiceCue('woman-sharp');
+    expect(model.requests[0]!.prompt).toContain(`<voice>${cue}</voice>`);
+    const { id } = ((await res.json()) as ProjectResponse).project;
+    const row = await db
+      .prepare('SELECT scenario_json FROM projects WHERE id = ?1')
+      .bind(id)
+      .first<{ scenario_json: string }>();
+    const saved = JSON.parse(row!.scenario_json) as { characters: { voice: string }[] };
+    // The model wrote another voice; the one picked wins.
+    expect(saved.characters[0]!.voice).toBe(cue);
   });
 
   it('lists what to fix, free, without asking the model or keeping a project', async () => {

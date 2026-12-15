@@ -2,6 +2,9 @@ import {
   DEFAULT_TEMPLATE_ID,
   IDEA_MAX_CHARS,
   isTemplateId,
+  isVoiceId,
+  voiceCue,
+  type VoiceId,
   PRICING,
   PROJECT_LIST_LIMIT,
   scenarioCredits,
@@ -86,16 +89,23 @@ function readOwnBody(body: Record<string, unknown>) {
   const { place, characters, lines } = body;
   if (typeof place !== 'string' || !Array.isArray(characters) || !Array.isArray(lines)) return null;
   if (characters.length > CHARACTER_IDS.length || lines.length > 10) return null;
-  const people: Array<{ castId: string } | { name: string; description: string }> = [];
+  const people: Array<
+    { castId: string } | { name: string; description: string; voiceId?: VoiceId }
+  > = [];
   for (const item of characters as unknown[]) {
     const r = item as Record<string, unknown> | null;
     if (r && typeof r.castId === 'string') people.push({ castId: r.castId });
     else if (
       r &&
       typeof r.name === 'string' &&
-      (r.description === undefined || typeof r.description === 'string')
+      (r.description === undefined || typeof r.description === 'string') &&
+      (r.voiceId === undefined || isVoiceId(r.voiceId))
     ) {
-      people.push({ name: r.name, description: (r.description as string | undefined) ?? '' });
+      people.push({
+        name: r.name,
+        description: (r.description as string | undefined) ?? '',
+        ...(isVoiceId(r.voiceId) ? { voiceId: r.voiceId } : {}),
+      });
     } else return null;
   }
   const said: OwnLine[] = [];
@@ -384,7 +394,12 @@ export function createProjectRoutes(
         return found.member;
       }
       saved.push(undefined);
-      return { name: p.name, description: p.description, style: 'realistic' };
+      return {
+        name: p.name,
+        description: p.description,
+        style: 'realistic',
+        ...(p.voiceId ? { voice: voiceCue(p.voiceId) } : {}),
+      };
     });
     const own = cleanOwnInput({ place: read.place, characters: members, lines: read.lines });
     const problems = ownProblems(template, own);

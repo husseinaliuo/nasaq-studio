@@ -1,3 +1,4 @@
+import { isVoiceId, type VoiceId } from './voices';
 /**
  * Saved characters (/api/characters, task 1.9): a person the user describes once and casts in
  * any video, drawn the same way each time. The English look the writer makes the first time is
@@ -31,6 +32,8 @@ export interface CharacterInput {
   name: string;
   description: string;
   style: CharacterStyle;
+  /** From the voice library. Left out: the writer picks a voice that fits. */
+  voiceId?: VoiceId;
 }
 
 export interface CharacterView extends CharacterInput {
@@ -63,5 +66,11 @@ export function readCharacterInput(raw: unknown): CharacterInput | null {
   const description = cleanCharacterText(r.description);
   if (!name || name.length > CHARACTER_NAME_MAX) return null;
   if (!description || description.length > CHARACTER_DESCRIPTION_MAX) return null;
-  return { name, description, style: r.style as CharacterStyle };
+  if (r.voiceId !== undefined && r.voiceId !== null && !isVoiceId(r.voiceId)) return null;
+  return {
+    name,
+    description,
+    style: r.style as CharacterStyle,
+    ...(isVoiceId(r.voiceId) ? { voiceId: r.voiceId } : {}),
+  };
 }

@@ -1,6 +1,7 @@
 import {
   AI_CONSENT_VERSION,
   CHARACTERS_MAX,
+  voiceCue,
   type CharacterListResponse,
   type CharacterResponse,
   type ProjectStreamEvent,
@@ -207,6 +208,33 @@ describe('saved characters', () => {
       .bind(id)
       .first<{ look_en: string | null }>();
     expect(after?.look_en).toBeNull();
+  });
+
+  it('keeps the voice picked for a character, and the video uses it word for word', async () => {
+    const writer = fakeWriter([JSON.stringify(SCENARIO_ANSWERS.wataniya)]);
+    const a = app(writer.write);
+    const token = await signIn(a);
+    expect((await create(a, token, { ...ABU_HASSAN, voiceId: 'robot' })).status).toBe(400);
+    const made = await create(a, token, { ...ABU_HASSAN, voiceId: 'old-man' });
+    expect(made.body.character).toMatchObject({ voiceId: 'old-man' });
+    const { id } = made.body.character;
+
+    await write(a, token, { idea: IDEA, castIds: [id] });
+    const cue = voiceCue('old-man');
+    expect(writer.requests[0]!.prompt).toContain(`<voice>${cue}</voice>`);
+    const row = await db
+      .prepare(
+        'SELECT scenario_json FROM projects WHERE user_id = (SELECT user_id FROM characters WHERE id = ?1)',
+      )
+      .bind(id)
+      .first<{ scenario_json: string }>();
+    const saved = JSON.parse(row!.scenario_json) as { characters: { id: string; voice: string }[] };
+    expect(saved.characters.find((c) => c.id === 'a')?.voice).toBe(cue);
+    expect(row!.scenario_json).toContain(cue);
+
+    // Taking the voice off leaves the choice to the writer again.
+    const off = await request(a, token, `/characters/${id}`, 'PATCH', ABU_HASSAN);
+    expect(((await off.json()) as CharacterResponse).character.voiceId).toBeUndefined();
   });
 
   it("refuses a cast of someone else's, a repeated or a third character", async () => {
