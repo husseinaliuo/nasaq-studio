@@ -36,6 +36,7 @@ afterEach(() => {
 it('waits a minute before another code can be asked for, then sends a new one', async () => {
   await renderRouter(app);
   await fireEvent.changeText(await screen.findByTestId('phone-input'), '07701234567');
+  await fireEvent.press(screen.getByRole('checkbox', { name: t('auth.agreeLabel') }));
   await fireEvent.press(screen.getByText(t('auth.sendCode')));
   expect(await screen.findByText(t('auth.resendIn', { seconds: RESEND_AFTER }))).toBeTruthy();
   expect(screen.queryByText(t('auth.resend'))).toBeNull();

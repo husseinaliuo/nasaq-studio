@@ -10,7 +10,11 @@ import { space } from '@/theme';
 
 /** Step 2 of signing in: the 6-digit code. It goes in by itself once the sixth digit is typed. */
 export default function VerifyScreen() {
-  const { phone = '', shown = '' } = useLocalSearchParams<{ phone: string; shown: string }>();
+  const {
+    phone = '',
+    shown = '',
+    agreed = '',
+  } = useLocalSearchParams<{ phone: string; shown: string; agreed: string }>();
   const { verifyCode, requestCode } = useSession();
   const input = useRef<TextInputInstance>(null);
   const [code, setCode] = useState('');
@@ -31,7 +35,7 @@ export default function VerifyScreen() {
     setBusy(true);
     setError(null);
     setNotice(null);
-    const r = await verifyCode(phone, value);
+    const r = await verifyCode(phone, value, agreed === '1');
     if (r.ok) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // The signed-in screens open by themselves: the navigator's guard moves on.

@@ -171,10 +171,13 @@ export function installFakeServer(): FakeServer {
     switch (path) {
       case '/api/auth/code':
         return json({ sent: true, phone: USER.phone });
-      case '/api/auth/verify':
-        return (body as { code?: string }).code === GOOD_CODE
-          ? json({ user: USER, isNew: true, token: TOKEN })
-          : fail('WRONG_CODE', 400);
+      case '/api/auth/verify': {
+        const sent = body as { code?: string; aiConsentVersion?: number };
+        if (sent.code !== GOOD_CODE) return fail('WRONG_CODE', 400);
+        // The consent ticked on the sign-in screen is kept with the sign-in.
+        if (sent.aiConsentVersion) server.consented = true;
+        return json({ user: USER, isNew: true, token: TOKEN });
+      }
       case '/api/auth/me':
         return signedIn ? json({ user: USER }) : fail('SIGNED_OUT', 401);
       case '/api/credits':
