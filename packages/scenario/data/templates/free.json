@@ -1,0 +1,41 @@
+{
+  "id": "free",
+  "name": "سيناريو حر",
+  "description": "an Iraqi video written freely by the user, any length, made part by part",
+  "aspectRatio": "9:16",
+  "totalSeconds": {
+    "min": 2,
+    "max": 600
+  },
+  "shots": {
+    "min": 1,
+    "max": 200
+  },
+  "talkSeconds": {
+    "min": 2,
+    "max": 10
+  },
+  "silentSeconds": {
+    "min": 2,
+    "max": 6
+  },
+  "characters": {
+    "min": 1,
+    "max": 26
+  },
+  "minTalkShots": 0,
+  "punchline": false,
+  "shape": "The user's own scenario, scene by scene, in the order they wrote it. Every spoken line is theirs, word for word.",
+  "speech": {
+    "wordsPerSecond": 1.8,
+    "pauseSeconds": 0.4,
+    "leadSeconds": 0.5,
+    "tailSeconds": 0.7
+  },
+  "visualStyle": "photorealistic, natural light, everyday Baghdad homes, shops and streets, warm colours",
+  "cameraMoves": ["static", "slow push in", "handheld"],
+  "words": {
+    "narrator": "الراوي",
+    "untitled": "سيناريو"
+  }
+}

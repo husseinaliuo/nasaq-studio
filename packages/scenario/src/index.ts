@@ -90,3 +90,19 @@ export {
   type PlannedShot,
 } from './own';
 export { PART_PEOPLE_MAX, frameSources, scenarioParts } from './parts';
+export {
+  FREE_TEXT_MAX_CHARS,
+  PART_SECONDS_MAX,
+  buildFree,
+  copiedFrom,
+  freeJsonSchema,
+  freePrompt,
+  freeSystemPrompt,
+  plainArabic,
+  readFreeText,
+  speakable,
+  splitLine,
+  type FreeOptions,
+  type FreeOutcome,
+  type SavedPerson,
+} from './free';

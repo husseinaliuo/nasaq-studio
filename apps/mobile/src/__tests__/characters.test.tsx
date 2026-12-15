@@ -104,7 +104,7 @@ describe('saved characters', () => {
     expect(server.characters).toEqual([]);
   });
 
-  it('keep their look when their name is in a new scenario', async () => {
+  it('are matched by name on the server, so the app sends the text as typed', async () => {
     server.characters = [saved('c1', 'أبو حسن'), saved('c2', 'حمودي')];
     await renderRouter(app, { initialUrl: '/new' });
     await fireEvent.changeText(
@@ -114,24 +114,8 @@ describe('saved characters', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
     await waitFor(() =>
       expect(
-        server.calls.find((c) => c.path === '/api/projects/own' && c.method === 'POST')?.body,
-      ).toMatchObject({ templateId: 'tahshish', characters: [{ castId: 'c1' }, { name: 'سعد' }] }),
+        server.calls.find((c) => c.path === '/api/projects/text' && c.method === 'POST')?.body,
+      ).toEqual({ text: 'أبو  حسن: وين الوطنية؟\nسعد: راحت.' }),
     );
-  });
-
-  it('explains a cast the server refuses', async () => {
-    server.characters = [saved('c1', 'أبو حسن')];
-    server.override((path, init) =>
-      path === '/api/projects/own' && init.method === 'POST'
-        ? new Response(JSON.stringify({ error: { code: 'INVALID_CAST' } }), {
-            status: 400,
-            headers: { 'content-type': 'application/json' },
-          })
-        : undefined,
-    );
-    await renderRouter(app, { initialUrl: '/new' });
-    await fireEvent.changeText(await screen.findByLabelText(t('script.label')), 'أبو حسن: هلو');
-    await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
-    expect(await screen.findByText(t('characters.errors.INVALID_CAST'))).toBeTruthy();
   });
 });

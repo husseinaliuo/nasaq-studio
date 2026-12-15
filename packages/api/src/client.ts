@@ -38,6 +38,7 @@ import {
   type PhotoView,
   type LineProblem,
   type OwnProblem,
+  type FreeScenarioInput,
   type OwnScenarioInput,
   type ProjectErrorCode,
   type ProjectListResponse,
@@ -367,6 +368,16 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'POST',
           body: input,
           timeoutMs: Math.max(timeoutMs, 90_000),
+        }),
+      /**
+       * A scenario written freely, any text: read into scenes by a small model. A long one takes
+       * a while, so the wait is longer. SCENARIO_REFUSED and SCENARIO_FAILED come with the project.
+       */
+      writeText: (input: FreeScenarioInput) =>
+        projectCall<ProjectResponse>('/projects/text', {
+          method: 'POST',
+          body: input,
+          timeoutMs: Math.max(timeoutMs, 240_000),
         }),
       /** The user's projects, newest first (at most PROJECT_LIST_LIMIT). */
       list: () => projectCall<ProjectListResponse>('/projects', { method: 'GET' }),

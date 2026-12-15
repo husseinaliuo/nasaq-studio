@@ -187,6 +187,7 @@ export function installFakeServer(): FakeServer {
         if ((init.method ?? 'GET') === 'GET') return json({ projects: server.projects });
         return server.consented ? ndjson(server.writeEvents) : fail('CONSENT_REQUIRED', 403);
       case '/api/projects/own':
+      case '/api/projects/text':
         if (!signedIn) return fail('SIGNED_OUT', 401);
         if (!server.consented) return fail('CONSENT_REQUIRED', 403);
         return json({ project: server.project }, 201);

@@ -29,6 +29,9 @@ import {
   cleanOwnInput,
   ownProblems,
   previewScenario,
+  FREE_TEXT_MAX_CHARS,
+  plainArabic,
+  readFreeText,
   structureScenario,
   writeScenario,
   type CastMember,
@@ -72,6 +75,8 @@ const templateOf = (project: Pick<Project, 'templateId'>) =>
 export const SCENARIO_EXPERIMENT = 'scenario';
 /** Spend ledger group for the small model that prepares a scenario the user wrote. */
 export const OWN_EXPERIMENT = 'own-scenario';
+/** Spend ledger group for the small model that reads a scenario written freely. */
+export const FREE_EXPERIMENT = 'free-scenario';
 /** Previews at most this often: each one is a few hundred bytes the phone has to draw. */
 const PREVIEW_EVERY_MS = 250;
 
@@ -168,6 +173,9 @@ export async function shownGeneration(
   return generationView(g, link, partUrls);
 }
 
+/** A name as typed, compared without spaces and the marks people vary. */
+const nameKey = (name: string) => plainArabic(name).replace(/\s+/gu, ' ').trim();
+
 async function bodyOf(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => null);
   return body !== null && typeof body === 'object' && !Array.isArray(body)
@@ -240,7 +248,10 @@ export function createProjectRoutes(
     const idea = typeof body.idea === 'string' ? body.idea.replace(/\s+/gu, ' ').trim() : '';
     if (!idea || idea.length > IDEA_MAX_CHARS) return c.json(fail('INVALID_IDEA'), 400);
     const templateId = body.templateId ?? DEFAULT_TEMPLATE_ID;
-    if (!isTemplateId(templateId)) return c.json(fail('INVALID_TEMPLATE'), 400);
+    // A scenario written freely comes only through /text.
+    if (!isTemplateId(templateId) || templateId === 'free') {
+      return c.json(fail('INVALID_TEMPLATE'), 400);
+    }
     const template = TEMPLATES[templateId];
     const castIds = body.castIds ?? [];
     if (
@@ -398,7 +409,9 @@ export function createProjectRoutes(
     if ('error' in s) return s.error;
     const body = await bodyOf(c);
     const templateId = body.templateId ?? DEFAULT_TEMPLATE_ID;
-    if (!isTemplateId(templateId)) return c.json(fail('INVALID_TEMPLATE'), 400);
+    if (!isTemplateId(templateId) || templateId === 'free') {
+      return c.json(fail('INVALID_TEMPLATE'), 400);
+    }
     const template = TEMPLATES[templateId];
     const read = readOwnBody(body);
     if (!read) return c.json(fail('INVALID_INPUT'), 400);
@@ -488,6 +501,97 @@ export function createProjectRoutes(
     }
     const project = await s.projects.get(s.user.id, id);
     if (!project) throw new Error('The project went missing while it was prepared');
+    const shown = await view(c, s, s.user, project);
+    if (outcome.kind === 'scenario') return c.json<ProjectResponse>({ project: shown }, 201);
+    return outcome.kind === 'refused'
+      ? c.json({ error: { code: 'SCENARIO_REFUSED', project: shown } }, 422)
+      : c.json({ error: { code: 'SCENARIO_FAILED', project: shown } }, 502);
+  });
+
+  /*
+   * A scenario written freely (the owner's decision, 16 Dec 2026: any text, no limits; what the
+   * video costs is charged to the user). The small model reads it into people and scenes, the
+   * spoken lines kept word for word, and the video is made part by part. A photo goes with a
+   * person by the name the text gives them; a name that matches a saved character keeps its look.
+   */
+  projects.post('/text', async (c) => {
+    const s = await session(c);
+    if ('error' in s) return s.error;
+    const body = await bodyOf(c);
+    const text = typeof body.text === 'string' ? body.text.replace(/\r\n?/gu, '\n').trim() : '';
+    if (!text || text.length > FREE_TEXT_MAX_CHARS) return c.json(fail('INVALID_INPUT'), 400);
+    const given = body.photos ?? [];
+    if (!Array.isArray(given) || given.length > CHARACTER_IDS.length) {
+      return c.json(fail('INVALID_INPUT'), 400);
+    }
+    const photosByName = new Map<string, string>();
+    for (const item of given as unknown[]) {
+      const r = item as Record<string, unknown> | null;
+      if (!r || typeof r.name !== 'string' || typeof r.photoId !== 'string') {
+        return c.json(fail('INVALID_INPUT'), 400);
+      }
+      photosByName.set(nameKey(r.name), r.photoId);
+    }
+    if (photosByName.size > 0 && !(await s.photos.owned(s.user.id, [...photosByName.values()]))) {
+      return c.json(fail('PHOTO_NOT_FOUND'), 404);
+    }
+    // Nothing of theirs goes to an AI provider before they agree (plan section 10).
+    if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
+    const read = structurerFor(s.env);
+    if (!read) return c.json(fail('NOT_CONFIGURED'), 503);
+    if ((await s.projects.writtenToday(s.user.id)) >= PRICING.scenarioDailyLimit) {
+      return c.json(fail('TOO_MANY_SCENARIOS'), 429);
+    }
+
+    // Saved characters, so a name the user wrote keeps the look it already has.
+    const savedCast = await s.characters.everyone(s.user.id);
+    const template = TEMPLATES.free;
+    const id = await s.projects.start({
+      userId: s.user.id,
+      idea: text.replace(/\s+/gu, ' ').slice(0, IDEA_MAX_CHARS),
+      templateId: template.id,
+      dialectId: DIALECT.id,
+      source: 'own',
+    });
+    const started = Date.now();
+    let outcome;
+    try {
+      outcome = await readFreeText(text, read, {
+        dialect: DIALECT,
+        template,
+        saved: savedCast.map((ch) => ch.member),
+        experiment: FREE_EXPERIMENT,
+      });
+    } catch (err) {
+      console.error('Reading a free scenario broke', err);
+      await s.projects.finish(id, { status: 'failed' }, { costUsd: 0, ms: Date.now() - started });
+      return c.json(fail('SCENARIO_FAILED'), 502);
+    }
+    const spend = { costUsd: outcome.costUsd, ms: Date.now() - started };
+    if (outcome.kind === 'scenario') {
+      const photos: ProjectPhotos = Object.fromEntries(
+        outcome.scenario.characters.flatMap((ch) => {
+          const photoId = photosByName.get(nameKey(ch.name));
+          return photoId ? [[ch.id, photoId]] : [];
+        }),
+      );
+      await s.projects.setPhotos(id, photos);
+      await s.projects.finish(id, { status: 'draft', scenario: outcome.scenario }, spend);
+      // The first video of a saved character sets how it looks in every later one.
+      for (const member of savedCast) {
+        const drawn = outcome.scenario.characters.find(
+          (ch) => nameKey(ch.name) === nameKey(member.member.name),
+        );
+        if (drawn) await s.characters.keepLook(s.user.id, member, drawn.look);
+      }
+    } else if (outcome.kind === 'refused') {
+      await s.projects.finish(id, { status: 'refused', reason: outcome.reason }, spend);
+    } else {
+      console.error('Reading a free scenario failed', outcome.reason, outcome.issues);
+      await s.projects.finish(id, { status: 'failed' }, spend);
+    }
+    const project = await s.projects.get(s.user.id, id);
+    if (!project) throw new Error('The project went missing while it was read');
     const shown = await view(c, s, s.user, project);
     if (outcome.kind === 'scenario') return c.json<ProjectResponse>({ project: shown }, 201);
     return outcome.kind === 'refused'

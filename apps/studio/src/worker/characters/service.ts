@@ -46,6 +46,18 @@ export interface Cast {
   member: CastMember;
 }
 
+const castOf = (row: Row): Cast => ({
+  id: row.id,
+  updatedAt: row.updated_at,
+  member: {
+    name: row.name,
+    description: row.description,
+    style: row.style,
+    ...(row.look_en ? { look: row.look_en } : {}),
+    ...(isVoiceId(row.voice_id) ? { voice: voiceCue(row.voice_id) } : {}),
+  },
+});
+
 /** Saved characters in D1. Every read and write is scoped to its owner. */
 export class CharacterService {
   private readonly now: () => number;
@@ -132,19 +144,18 @@ export class CharacterService {
     for (const id of ids) {
       const row = await this.row(userId, id);
       if (!row) return null;
-      cast.push({
-        id: row.id,
-        updatedAt: row.updated_at,
-        member: {
-          name: row.name,
-          description: row.description,
-          style: row.style,
-          ...(row.look_en ? { look: row.look_en } : {}),
-          ...(isVoiceId(row.voice_id) ? { voice: voiceCue(row.voice_id) } : {}),
-        },
-      });
+      cast.push(castOf(row));
     }
     return cast;
+  }
+
+  /** Every saved character, ready to cast: a scenario written freely finds them by name. */
+  async everyone(userId: string): Promise<Cast[]> {
+    const { results } = await this.d.db
+      .prepare('SELECT * FROM characters WHERE user_id = ?1 ORDER BY created_at, id')
+      .bind(userId)
+      .all<Row>();
+    return results.map(castOf);
   }
 
   /**

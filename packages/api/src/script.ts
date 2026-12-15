@@ -1,4 +1,4 @@
-import { OWN_NAME_MAX, SPEAKER_IDS } from './projects';
+import { OWN_NAME_MAX } from './projects';
 
 /*
  * The scenario as the user types it, in one box (the owner's decision, 15 Dec 2026): a row per
@@ -12,7 +12,7 @@ import { OWN_NAME_MAX, SPEAKER_IDS } from './projects';
  * The most people a video can have: each person needs a line, and a video holds at most five
  * lines. Not a rule on the story, only the length of the video.
  */
-export const SCRIPT_PEOPLE_MAX = SPEAKER_IDS.length;
+export const SCRIPT_PEOPLE_MAX = 5;
 
 export type ScriptProblemCode =
   /** Nothing written yet. */
@@ -63,8 +63,9 @@ const looksLikeName = (text: string) =>
  */
 export function parseScript(
   text: string,
-  options: { placeWords?: readonly string[] } = {},
+  options: { placeWords?: readonly string[]; maxPeople?: number } = {},
 ): ParsedScript {
+  const maxPeople = options.maxPeople ?? SCRIPT_PEOPLE_MAX;
   const placeWords = new Set((options.placeWords ?? []).map(squash));
   const result: ParsedScript = { place: '', names: [], lines: [], problems: [] };
   const rows = text.split(/\r?\n/u);
@@ -88,9 +89,8 @@ export function parseScript(
     }
     let speaker = result.names.indexOf(name);
     if (speaker < 0) {
-      if (result.names.length >= SCRIPT_PEOPLE_MAX) {
-        if (!crowded)
-          result.problems.push({ code: 'TOO_MANY_PEOPLE', row, max: SCRIPT_PEOPLE_MAX });
+      if (result.names.length >= maxPeople) {
+        if (!crowded) result.problems.push({ code: 'TOO_MANY_PEOPLE', row, max: maxPeople });
         crowded = true;
         return;
       }

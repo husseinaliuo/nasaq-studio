@@ -68,7 +68,7 @@ afterEach(() => jest.restoreAllMocks());
 const typeScript = async (text: string) =>
   fireEvent.changeText(await screen.findByLabelText(t('script.label')), text);
 const SCRIPT = 'علي: وين الوطنية؟\nأبو جاسم: باچر تجي.';
-const ownCall = () => server.calls.find((c) => c.path === '/api/projects/own');
+const ownCall = () => server.calls.find((c) => c.path === '/api/projects/text');
 
 describe('a photo for a person in the scenario', () => {
   it('uploads it after the user confirms their right, and sends it with that person', async () => {
@@ -90,9 +90,7 @@ describe('a photo for a person in the scenario', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
     expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
-    expect(ownCall()!.body).toMatchObject({
-      characters: [{ name: 'علي', photoId: 'p2' }, { name: 'أبو جاسم' }],
-    });
+    expect(ownCall()!.body).toEqual({ text: SCRIPT, photos: [{ name: 'علي', photoId: 'p2' }] });
   });
 
   it('uploads nothing when the user does not confirm, and lets the model design them', async () => {
@@ -104,10 +102,7 @@ describe('a photo for a person in the scenario', () => {
     expect(uploads).toHaveLength(0);
     await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
     expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
-    expect(ownCall()!.body).toMatchObject({
-      characters: [{ name: 'علي' }, { name: 'أبو جاسم' }],
-    });
-    expect(JSON.stringify(ownCall()!.body)).not.toContain('photoId');
+    expect(ownCall()!.body).toEqual({ text: SCRIPT });
   });
 
   it('says why when the photos permission is refused, or the server refuses the file', async () => {
