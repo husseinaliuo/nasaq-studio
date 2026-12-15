@@ -36,69 +36,69 @@ beforeEach(() => {
   store.set('nasaq.session.user', JSON.stringify(USER));
 });
 
-async function writeIdea(idea = 'واحد ينتظر الوطنية بعز الصيف') {
-  await renderRouter(app, { initialUrl: '/new?mode=ready' });
-  await fireEvent.changeText(await screen.findByLabelText(t('idea.label')), idea);
-  await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
+const SCRIPT = 'أبو حمودي: إجت الوطنية!\nحمودي: شغّلت المبردة والسبلت والغسالة!';
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+async function writeScript(script = SCRIPT) {
+  await renderRouter(app, { initialUrl: '/new' });
+  await fireEvent.changeText(await screen.findByLabelText(t('script.label')), script);
+  await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
 }
 
-describe('a new idea', () => {
+describe('a new video', () => {
   it('is reached from the start screen', async () => {
     await renderRouter(app);
     await fireEvent.press(await screen.findByText(t('start.newProject')));
-    expect(await screen.findByLabelText(t('own.placeLabel'))).toBeTruthy();
+    expect(await screen.findByLabelText(t('script.label'))).toBeTruthy();
   });
 
   it('becomes a scenario with its lines and what each choice costs', async () => {
-    await writeIdea();
+    await writeScript();
     expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
     expect(screen.getByDisplayValue('شغّلت المبردة والسبلت والغسالة!')).toBeTruthy();
     expect(screen.getByText(t('project.tiers.fast'))).toBeTruthy();
     expect(screen.getByText(t('credits.balanceValue', { count: 14 }))).toBeTruthy();
     // 20 credits is more than the 16 the user has.
     expect(screen.getByText(t('project.notEnough'))).toBeTruthy();
-    const call = server.calls.find((c) => c.path === '/api/projects');
-    expect(call).toMatchObject({ method: 'POST', body: { idea: 'واحد ينتظر الوطنية بعز الصيف' } });
+    const call = server.calls.find((c) => c.path === '/api/projects/own');
+    expect(call).toMatchObject({ method: 'POST', body: { templateId: 'tahshish' } });
   });
 
-  it('asks for an idea before writing, and keeps it short', async () => {
-    await renderRouter(app, { initialUrl: '/new?mode=ready' });
-    await fireEvent.press(await screen.findByRole('button', { name: t('idea.write') }));
-    expect(await screen.findByText(t('idea.empty'))).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'ب'.repeat(301));
-    expect(screen.getByText(t('idea.tooLong', { max: 300 }))).toBeTruthy();
-    expect(server.calls.some((c) => c.path === '/api/projects')).toBe(false);
+  it('asks for a scenario before writing', async () => {
+    await renderRouter(app, { initialUrl: '/new' });
+    await screen.findByLabelText(t('script.label'));
+    await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
+    expect(await screen.findByText(t('script.problems.SCRIPT_EMPTY'))).toBeTruthy();
+    expect(server.calls.some((c) => c.path.startsWith('/api/projects'))).toBe(false);
   });
 
-  it('says why when the idea is refused', async () => {
-    server.writeEvents = [
-      {
-        type: 'error',
-        code: 'SCENARIO_REFUSED',
-        project: { ...DRAFT, status: 'refused', refusalReason: 'real_person', shots: [] },
-      },
-    ];
-    await writeIdea('نكتة عن مطرب مشهور');
+  it('says why when the scenario is refused', async () => {
+    server.override((path) =>
+      path === '/api/projects/own'
+        ? json(
+            {
+              error: {
+                code: 'SCENARIO_REFUSED',
+                project: { ...DRAFT, status: 'refused', refusalReason: 'real_person', shots: [] },
+              },
+            },
+            422,
+          )
+        : undefined,
+    );
+    await writeScript('مطرب مشهور: هلو');
     expect(await screen.findByText(t('project.refusal.real_person'))).toBeTruthy();
   });
 
   it('explains the daily limit', async () => {
     server.override((path) =>
-      path === '/api/projects'
-        ? new Response(JSON.stringify({ error: { code: 'TOO_MANY_SCENARIOS' } }), {
-            status: 429,
-            headers: { 'content-type': 'application/json' },
-          })
+      path === '/api/projects/own'
+        ? json({ error: { code: 'TOO_MANY_SCENARIOS' } }, 429)
         : undefined,
     );
-    await writeIdea();
+    await writeScript();
     expect(await screen.findByText(t('project.errors.TOO_MANY_SCENARIOS'))).toBeTruthy();
-  });
-
-  it('says so when the connection drops while writing', async () => {
-    server.writeEvents = [{ type: 'started', id: 'p1' }];
-    await writeIdea();
-    expect(await screen.findByText(t('auth.errors.network'))).toBeTruthy();
   });
 });
 

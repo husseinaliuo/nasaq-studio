@@ -729,6 +729,17 @@ describe('a scenario the user writes', () => {
     expect(saved.characters[0]!.voice).toBe(cue);
   });
 
+  it('needs no place: the writer picks one that fits, and the first line names the project', async () => {
+    const model = fakeStructurer([{ text: JSON.stringify(answer()) }]);
+    const a = app(null, model.write);
+    const token = await signIn(a);
+    const res = await call(a, token, '/own', 'POST', { ...input, place: '' });
+    expect(res.status).toBe(201);
+    const project = ((await res.json()) as ProjectResponse).project;
+    expect(project.idea).toBe(lines[0]!.line);
+    expect(JSON.stringify(model.requests[0])).toContain('an ordinary Iraqi place');
+  });
+
   it('lists what to fix, free, without asking the model or keeping a project', async () => {
     const model = fakeStructurer([]);
     const a = app(null, model.write);
@@ -741,11 +752,7 @@ describe('a scenario the user writes', () => {
     expect(res.status).toBe(400);
     const body = (await res.json()) as InvalidOwnError;
     expect(body.error.code).toBe('INVALID_OWN');
-    expect(body.error.problems.map((p) => p.code)).toEqual([
-      'PLACE_EMPTY',
-      'UNKNOWN_SPEAKER',
-      'LINE_NOT_ARABIC',
-    ]);
+    expect(body.error.problems.map((p) => p.code)).toEqual(['UNKNOWN_SPEAKER', 'LINE_NOT_ARABIC']);
     expect(model.requests).toHaveLength(0);
     const count = await db.prepare('SELECT COUNT(*) AS n FROM projects').first<{ n: number }>();
     expect(count!.n).toBe(0);

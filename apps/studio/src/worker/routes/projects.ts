@@ -416,7 +416,8 @@ export function createProjectRoutes(
 
     const id = await s.projects.start({
       userId: s.user.id,
-      idea: own.place,
+      // With no place, the first line says what the video is.
+      idea: own.place || own.lines[0]!.line,
       templateId: template.id,
       dialectId: DIALECT.id,
       source: 'own',

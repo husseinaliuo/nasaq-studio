@@ -32,14 +32,17 @@ beforeEach(() => {
 });
 
 const writes = () =>
-  server.calls.filter((c) => c.path === '/api/projects' && c.method === 'POST').length;
+  server.calls.filter((c) => c.path === '/api/projects/own' && c.method === 'POST').length;
 
 describe('consent to the AI providers', () => {
-  it('asks before the first idea, then writes it once they agree', async () => {
+  it('asks before the first scenario, then writes it once they agree', async () => {
     server.consented = false;
-    await renderRouter(app, { initialUrl: '/new?mode=ready' });
-    await fireEvent.changeText(await screen.findByLabelText(t('idea.label')), 'واحد ينتظر الوطنية');
-    await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
+    await renderRouter(app, { initialUrl: '/new' });
+    await fireEvent.changeText(
+      await screen.findByLabelText(t('script.label')),
+      'علي: وين الوطنية؟',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
 
     expect(await screen.findByText(t('consent.who.body'))).toBeTruthy();
     await fireEvent.press(await screen.findByRole('button', { name: t('consent.agree') }));
@@ -55,11 +58,11 @@ describe('consent to the AI providers', () => {
 
   it('writes nothing when they leave without agreeing', async () => {
     server.consented = false;
-    await renderRouter(app, { initialUrl: '/new?mode=ready' });
-    await fireEvent.changeText(await screen.findByLabelText(t('idea.label')), 'فكرة');
-    await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
+    await renderRouter(app, { initialUrl: '/new' });
+    await fireEvent.changeText(await screen.findByLabelText(t('script.label')), 'علي: هلو');
+    await fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
     await fireEvent.press(await screen.findByRole('button', { name: t('consent.notNow') }));
-    expect(await screen.findByLabelText(t('idea.label'))).toBeTruthy();
+    expect(await screen.findByLabelText(t('script.label'))).toBeTruthy();
     expect(writes()).toBe(1);
     expect(server.consented).toBe(false);
   });

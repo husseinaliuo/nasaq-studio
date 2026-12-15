@@ -144,7 +144,6 @@ describe('ownProblems', () => {
       ],
     });
     expect(codes).toEqual([
-      'PLACE_EMPTY',
       'CHARACTER_COUNT',
       'NAME_NOT_ARABIC',
       'DESCRIPTION_TOO_LONG',

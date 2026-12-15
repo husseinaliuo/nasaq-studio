@@ -45,7 +45,7 @@ export interface OwnLine {
 }
 
 export interface OwnInput {
-  /** Where it happens, in the user's own words. */
+  /** Where it happens, in the user's own words. Empty: the writer picks a place that fits. */
   place: string;
   /** In order: the first is "a", the second "b". A saved look is kept word for word. */
   characters: readonly CastMember[];
@@ -143,8 +143,8 @@ const talkSeconds = (template: Template, line: string) =>
  */
 export function ownProblems(template: Template, input: OwnInput): OwnProblem[] {
   const problems: OwnProblem[] = [];
-  if (!input.place) problems.push({ code: 'PLACE_EMPTY' });
-  else if (input.place.length > PLACE_MAX_CHARS) problems.push({ code: 'PLACE_TOO_LONG' });
+  // The place is optional: with none, the writer picks one that fits the lines.
+  if (input.place.length > PLACE_MAX_CHARS) problems.push({ code: 'PLACE_TOO_LONG' });
 
   const people = input.characters.length;
   if (people < template.characters.min || people > template.characters.max) {
@@ -300,7 +300,7 @@ Judge the sketch as written: you cannot change it, so refuse when it breaks a ru
 
 # What to write
 - title: a short Arabic title in ${dialect.videoCue}. logline: one Arabic sentence that sums up the joke.
-- setting: the place and time in English, from the user's place, shared by every shot.
+- setting: the place and time in English, shared by every shot: from the user's place, or, when the place is empty, an ordinary Iraqi place that fits the lines.
 - characters: one entry per character given, with the same id.
   look: when the character has a saved look, copy it word for word. Otherwise write a short English description an image model can draw the same way every time (age, build, hair, clothes), starting with the style given (${CAST_STYLE_LIST}), from the name and the user's description. An ordinary Iraqi person when there is no description.
   voice: when the character has a voice, copy it word for word. Otherwise a short English noun phrase that fits the person ("a deep, hoarse voice").

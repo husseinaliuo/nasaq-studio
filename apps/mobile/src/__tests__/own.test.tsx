@@ -1,7 +1,7 @@
 import type { CharacterView } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { DRAFT, installFakeServer, TOKEN, USER, type FakeServer } from '@/test/fakeServer';
 import TabsLayout from '@/app/(tabs)/_layout';
 import RootLayout from '@/app/_layout';
@@ -47,16 +47,14 @@ beforeEach(() => {
 const ownCall = () => server.calls.find((c) => c.path === '/api/projects/own');
 const write = () => fireEvent.press(screen.getByRole('button', { name: t('own.write') }));
 
-describe('a scenario the user writes', () => {
-  it('is the default, and goes to the scenario with the lines as written', async () => {
+const typeScript = async (text: string) =>
+  fireEvent.changeText(await screen.findByLabelText(t('script.label')), text);
+
+describe('a scenario the user writes in one box', () => {
+  it('goes to the scenario with the lines as written, two people talking', async () => {
     await renderRouter(app, { initialUrl: '/new' });
-    await fireEvent.changeText(await screen.findByLabelText(t('own.nameFirst')), 'أبو حمودي');
-    await fireEvent.changeText(screen.getByLabelText(t('own.nameSecond')), 'حمودي');
-    await fireEvent.changeText(screen.getByLabelText(t('own.placeLabel')), 'بيت ببغداد بالصيف');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'إجت الوطنية!');
-    await fireEvent.changeText(
-      screen.getByLabelText(t('own.lineLabel', { n: 2 })),
-      'شغّلت المبردة والسبلت والغسالة!',
+    await typeScript(
+      'المكان: بيت ببغداد بالصيف\nأبو حمودي: إجت الوطنية!\nحمودي: شغّلت المبردة والسبلت والغسالة!',
     );
     await write();
     expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
@@ -74,40 +72,46 @@ describe('a scenario the user writes', () => {
     });
   });
 
-  it('sends the voice picked for a new character, and none when left automatic', async () => {
+  it('makes one person talking to the camera, with no place, voice or style to pick', async () => {
     await renderRouter(app, { initialUrl: '/new' });
-    await fireEvent.changeText(await screen.findByLabelText(t('own.nameFirst')), 'أم علي');
-    await fireEvent.changeText(screen.getByLabelText(t('own.nameSecond')), 'علي');
-    await fireEvent.press(
-      screen.getAllByRole('radio', { name: t('voices.items.woman-sharp') })[0]!,
-    );
-    await fireEvent.changeText(screen.getByLabelText(t('own.placeLabel')), 'مطبخ ببغداد');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'وين الغاز؟');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 2 })), 'خلص يمة!');
+    await typeScript('أم علي: گطعوها!\nأم علي: صيانة،\nگالوا ساعتين!');
+    expect(screen.queryByRole('radio')).toBeNull();
     await write();
     expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
-    expect(ownCall()?.body).toMatchObject({
-      characters: [{ name: 'أم علي', voiceId: 'woman-sharp' }, { name: 'علي' }],
+    expect(ownCall()!.body).toEqual({
+      templateId: 'talking',
+      place: '',
+      characters: [{ name: 'أم علي' }],
+      lines: [
+        { speaker: 'a', line: 'گطعوها!' },
+        { speaker: 'a', line: 'صيانة، گالوا ساعتين!' },
+      ],
     });
-    expect((ownCall()?.body as { characters: object[] }).characters[1]).not.toHaveProperty(
-      'voiceId',
-    );
   });
 
-  it('points at what is missing before asking the server', async () => {
+  it('points at the row to fix before asking the server', async () => {
     await renderRouter(app, { initialUrl: '/new' });
-    await screen.findByLabelText(t('own.placeLabel'));
+    await screen.findByLabelText(t('script.label'));
     await write();
     expect(await screen.findByText(t('own.fixFirst'))).toBeTruthy();
-    expect(screen.getByText(t('project.ownProblems.PLACE_EMPTY'))).toBeTruthy();
-    expect(screen.getAllByText(t('project.ownProblems.LINE_EMPTY'))).toHaveLength(2);
+    expect(screen.getByText(t('script.problems.SCRIPT_EMPTY'))).toBeTruthy();
+
+    await typeScript('هلو شلونك\nعلي: هلو\nحسن: زين\nزينب: وآني؟');
+    await write();
     expect(
-      screen.getByText(t('project.ownProblems.CHARACTER_COUNT', { min: 1, max: 2 })),
+      await screen.findByText(
+        t('script.row', { row: 1, message: t('script.problems.NO_SPEAKER') }),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        t('script.row', { row: 4, message: t('script.problems.TOO_MANY_PEOPLE', { max: 2 }) }),
+      ),
     ).toBeTruthy();
     expect(ownCall()).toBeUndefined();
   });
 
-  it('shows what the server found under the line and the name it is about', async () => {
+  it('shows what the server found next to the row and the name it is about', async () => {
     server.override((path) =>
       path === '/api/projects/own'
         ? json(
@@ -124,39 +128,30 @@ describe('a scenario the user writes', () => {
           )
         : undefined,
     );
-    await renderRouter(app, { initialUrl: '/new?template=talking' });
-    await fireEvent.changeText(await screen.findByLabelText(t('own.nameOnly')), 'Ali');
-    await fireEvent.changeText(screen.getByLabelText(t('own.placeLabel')), 'مطبخ');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'هلو');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 2 })), 'جملة طويلة');
+    await renderRouter(app, { initialUrl: '/new' });
+    await typeScript('Ali: هلو\n\nAli: جملة طويلة');
     await write();
-    expect(await screen.findByText(t('project.ownProblems.NAME_NOT_ARABIC'))).toBeTruthy();
     expect(
-      screen.getByText(t('project.ownProblems.LINE_TOO_LONG', { needs: 9.5, seconds: 6, max: 8 })),
+      await screen.findByText(
+        t('script.named', { name: 'Ali', message: t('project.ownProblems.NAME_NOT_ARABIC') }),
+      ),
     ).toBeTruthy();
-    // One person talking: nobody to pick for each line.
-    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(
+      screen.getByText(
+        t('script.row', {
+          row: 3,
+          message: t('project.ownProblems.LINE_TOO_LONG', { needs: 9.5, seconds: 6, max: 8 }),
+        }),
+      ),
+    ).toBeTruthy();
   });
 
-  it('casts a saved character, lets the user pick who says each line, and adds lines', async () => {
+  it('keeps the look of a saved character whose name is in the scenario', async () => {
     server.characters = [saved('c1', 'أبو جاسم')];
     await renderRouter(app, { initialUrl: '/new' });
-    await fireEvent.press(await screen.findByRole('checkbox', { name: /أبو جاسم/u }));
-    // The saved one is the first character, so only the second is typed in.
-    expect(screen.queryByLabelText(t('own.nameFirst'))).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText(t('own.nameSecond')), 'جاسم');
-    await fireEvent.changeText(screen.getByLabelText(t('own.placeLabel')), 'محل خضرة');
-    await fireEvent.press(screen.getByRole('button', { name: t('own.addLine') }));
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'بيش الطماطة؟');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 2 })), 'بألفين.');
-    await fireEvent.changeText(
-      screen.getByLabelText(t('own.lineLabel', { n: 3 })),
-      'البارحة بألف!',
-    );
-    // The third line goes to the first character.
-    await fireEvent.press(screen.getAllByRole('radio', { name: 'أبو جاسم' })[2]!);
+    await typeScript('أبو جاسم: بيش الطماطة؟\nجاسم: بألفين.\nأبو جاسم: البارحة بألف!');
     await write();
-    await waitFor(() => expect(ownCall()).toBeTruthy());
+    expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
     expect(ownCall()!.body).toMatchObject({
       characters: [{ castId: 'c1' }, { name: 'جاسم' }],
       lines: [
@@ -167,22 +162,10 @@ describe('a scenario the user writes', () => {
     });
   });
 
-  it('stops adding lines at the template limit and can remove the extra ones', async () => {
-    await renderRouter(app, { initialUrl: '/new?template=talking' });
-    await fireEvent.press(await screen.findByRole('button', { name: t('own.addLine') }));
-    expect(screen.queryByRole('button', { name: t('own.addLine') })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: t('own.removeLine', { n: 3 }) }));
-    expect(screen.queryByLabelText(t('own.lineLabel', { n: 3 }))).toBeNull();
-    expect(screen.getByRole('button', { name: t('own.addLine') })).toBeTruthy();
-  });
-
   it('asks for consent first, then writes it on the way back', async () => {
     server.consented = false;
-    await renderRouter(app, { initialUrl: '/new?template=talking' });
-    await fireEvent.changeText(await screen.findByLabelText(t('own.nameOnly')), 'أم علي');
-    await fireEvent.changeText(screen.getByLabelText(t('own.placeLabel')), 'مطبخ');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'گطعوها!');
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 2 })), 'صيانة!');
+    await renderRouter(app, { initialUrl: '/new' });
+    await typeScript('أم علي: گطعوها!\nأم علي: صيانة!');
     await write();
     expect(await screen.findByText(t('consent.who.body'))).toBeTruthy();
     await fireEvent.press(await screen.findByRole('button', { name: t('consent.agree') }));
@@ -193,19 +176,21 @@ describe('a scenario the user writes', () => {
 
   it('suggests the Iraqi word when a line has a fusha one, without blocking', async () => {
     await renderRouter(app, { initialUrl: '/new' });
-    await fireEvent.changeText(
-      await screen.findByLabelText(t('own.lineLabel', { n: 1 })),
-      'ماذا تريد الآن؟',
-    );
-    expect(screen.getByText(t('own.fushaHint', { word: 'ماذا', say: 'شنو' }))).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'شتريد هسه؟');
-    expect(screen.queryByText(t('own.fushaHint', { word: 'ماذا', say: 'شنو' }))).toBeNull();
+    await typeScript('علي: ماذا تريد الآن؟');
+    const tip = t('script.row', {
+      row: 1,
+      message: t('own.fushaHint', { word: 'ماذا', say: 'شنو' }),
+    });
+    expect(screen.getByText(tip)).toBeTruthy();
+    await typeScript('علي: شتريد هسه؟');
+    expect(screen.queryByText(tip)).toBeNull();
   });
 
-  it('still offers the ready-made scenario', async () => {
+  it('has no ready-made scenario, idea box or voice picker any more', async () => {
     await renderRouter(app, { initialUrl: '/new' });
-    await fireEvent.press(await screen.findByRole('radio', { name: /سيناريو جاهز/u }));
-    expect(screen.getByLabelText(t('idea.label'))).toBeTruthy();
-    expect(screen.getByRole('button', { name: t('idea.write') })).toBeTruthy();
+    await screen.findByLabelText(t('script.label'));
+    expect(screen.queryByRole('radio', { name: /سيناريو جاهز/u })).toBeNull();
+    expect(screen.queryByLabelText(t('idea.label'))).toBeNull();
+    expect(screen.queryByText(t('voices.items.woman-sharp'))).toBeNull();
   });
 });
