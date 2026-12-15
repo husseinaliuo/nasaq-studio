@@ -1,4 +1,4 @@
-import { PRICING, type Pricing, type TierEstimate } from '@nasaq/api';
+import { creditsForUsd, PRICING, type Pricing, type TierEstimate } from '@nasaq/api';
 import { MODELS, findModel, registryRate, type ModelEntry } from '@nasaq/gateway';
 import type { Scenario } from '@nasaq/scenario';
 import { videoSeconds } from '../generations/plan';
@@ -41,9 +41,6 @@ export function tierCostUsd(
 export function estimateCredits(scenario: Scenario, pricing: Pricing = PRICING): TierEstimate[] {
   return pricing.tiers.map((tier) => ({
     id: tier.id,
-    // The small offset keeps a whole result (3.0000000001) from rounding up to the next credit.
-    credits: Math.ceil(
-      (tierCostUsd(scenario, tier, pricing) * pricing.markup) / pricing.creditUsd - 1e-9,
-    ),
+    credits: creditsForUsd(tierCostUsd(scenario, tier, pricing), pricing),
   }));
 }

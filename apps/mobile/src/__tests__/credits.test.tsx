@@ -50,6 +50,7 @@ describe('credits', () => {
           id: 'l3',
           delta: 2,
           reason: 'settle',
+          item: 'scenario',
           balanceAfter: 13,
           createdAt: '2026-12-15T10:05:00.000Z',
         },
@@ -57,6 +58,7 @@ describe('credits', () => {
           id: 'l2',
           delta: -5,
           reason: 'hold',
+          item: 'video',
           balanceAfter: 11,
           createdAt: '2026-12-15T10:00:00.000Z',
         },
@@ -64,6 +66,7 @@ describe('credits', () => {
           id: 'l1',
           delta: 16,
           reason: 'trial',
+          item: 'video',
           balanceAfter: 16,
           createdAt: '2026-12-15T09:00:00.000Z',
         },
@@ -75,13 +78,15 @@ describe('credits', () => {
 
     const reasons = await screen.findAllByText(
       new RegExp(
-        [t('credits.reasons.settle'), t('credits.reasons.hold'), t('credits.reasons.trial')].join(
-          '|',
-        ),
+        [
+          t('credits.reasonsScenario.settle'),
+          t('credits.reasons.hold'),
+          t('credits.reasons.trial'),
+        ].join('|'),
       ),
     );
     expect(reasons.map((r) => r.props.children)).toEqual([
-      t('credits.reasons.settle'),
+      t('credits.reasonsScenario.settle'),
       t('credits.reasons.hold'),
       t('credits.reasons.trial'),
     ]);

@@ -42,6 +42,7 @@ export default function CreditsScreen() {
           <AppText>{t('credits.how.see')}</AppText>
           <AppText>{t('credits.how.hold')}</AppText>
           <AppText>{t('credits.how.refund')}</AppText>
+          <AppText>{t('credits.how.scenario')}</AppText>
         </Panel>
       </View>
 
@@ -74,7 +75,11 @@ function Row({ entry }: { entry: LedgerEntry }) {
   return (
     <View style={styles.row} accessible>
       <View style={styles.rowText}>
-        <AppText>{t(`credits.reasons.${entry.reason}`)}</AppText>
+        <AppText>
+          {entry.item === 'scenario' && entry.reason !== 'trial'
+            ? t(`credits.reasonsScenario.${entry.reason}`)
+            : t(`credits.reasons.${entry.reason}`)}
+        </AppText>
         <AppText variant="meta">{formatDateTime(Date.parse(entry.createdAt))}</AppText>
       </View>
       <AppText variant="heading" tone={spent ? 'ink' : 'success'} style={styles.amount}>
