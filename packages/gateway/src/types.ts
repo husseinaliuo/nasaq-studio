@@ -172,6 +172,11 @@ export interface TextRequest {
   maxTokens: number;
   /** Groups its cost in the spend ledger. Text is recorded there, never capped. */
   experiment?: string;
+  /**
+   * Streams the answer: called with each new piece of its text as it arrives. Thinking is not
+   * passed on. The full text still comes back in the result.
+   */
+  onText?: (delta: string) => void;
 }
 
 export interface TokenUsage {

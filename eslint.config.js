@@ -50,8 +50,8 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
-    // Tests may quote Arabic text to check what the user sees.
-    files: ['**/*.test.{ts,tsx}', '**/e2e/**'],
+    // Tests and their fake data may quote Arabic text to check what the user sees.
+    files: ['**/*.test.{ts,tsx}', '**/e2e/**', '**/src/test/**'],
     rules: {
       'nasaq/no-hardcoded-ui-text': 'off',
       'nasaq/no-arabic-literal': 'off',

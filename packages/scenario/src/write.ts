@@ -20,6 +20,11 @@ export interface WriteOptions {
   maxTokens?: number;
   /** Groups the cost in the spend ledger (text is recorded, never capped). */
   experiment?: string;
+  /**
+   * Streams each answer as it is written: answer 1 first, then the repair if one is asked for
+   * (its text starts over).
+   */
+  onText?: (answer: number, delta: string) => void;
 }
 
 interface Spend {
@@ -69,7 +74,13 @@ export async function writeScenario(
 
   let prompt = ideaPrompt(clean);
   for (;;) {
-    const result = await text({ ...base, prompt });
+    const answer = spend.answers + 1;
+    const onText = options.onText;
+    const result = await text({
+      ...base,
+      prompt,
+      ...(onText ? { onText: (delta: string) => onText(answer, delta) } : {}),
+    });
     spend.answers += 1;
     spend.costUsd = round6(spend.costUsd + result.costUsd);
     spend.usage = {

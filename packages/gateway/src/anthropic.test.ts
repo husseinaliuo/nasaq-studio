@@ -190,3 +190,93 @@ describe('tokenCost', () => {
     );
   });
 });
+
+/** An answer as server-sent events, cut into chunks at awkward places like a real stream. */
+function sse(events: Array<Record<string, unknown>>, chunk = 37): Response {
+  const text = events
+    .map((e) => `event: ${String(e.type)}\ndata: ${JSON.stringify(e)}\n\n`)
+    .join('');
+  const bytes = new TextEncoder().encode(text);
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += chunk) controller.enqueue(bytes.slice(i, i + chunk));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'text/event-stream', 'request-id': 'req_022' } },
+  );
+}
+
+const streamed = (pieces: string[], stopReason = 'end_turn') => [
+  {
+    type: 'message_start',
+    message: {
+      id: 'msg_2',
+      usage: {
+        input_tokens: 1000,
+        output_tokens: 1,
+        cache_creation_input_tokens: 3000,
+        cache_read_input_tokens: 4000,
+      },
+    },
+  },
+  { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'hmm' } },
+  { type: 'content_block_stop', index: 0 },
+  { type: 'ping' },
+  { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+  ...pieces.map((text) => ({
+    type: 'content_block_delta',
+    index: 1,
+    delta: { type: 'text_delta', text },
+  })),
+  { type: 'content_block_stop', index: 1 },
+  { type: 'message_delta', delta: { stop_reason: stopReason }, usage: { output_tokens: 2000 } },
+  { type: 'message_stop' },
+];
+
+describe('streamed Anthropic answers', () => {
+  it('passes on the text as it comes, leaves out the thinking, and prices the whole answer', async () => {
+    const { gateway, seen } = setup([sse(streamed(['{"ti', 'tle":"صبا', 'ح الخير"}']))]);
+    const pieces: string[] = [];
+    const result = await gateway.text('anthropic-sonnet-5.5', {
+      ...request,
+      onText: (delta) => pieces.push(delta),
+    });
+    expect(seen[0]!.body.stream).toBe(true);
+    expect(pieces).toEqual(['{"ti', 'tle":"صبا', 'ح الخير"}']);
+    expect(result).toMatchObject({
+      text: '{"title":"صباح الخير"}',
+      stopReason: 'end_turn',
+      usage: { input: 1000, output: 2000, cacheWrite: 3000, cacheRead: 4000 },
+      requestId: 'req_022',
+      costUsd: 0.0299,
+    });
+  });
+
+  it('tries again when Anthropic is overloaded before the answer starts', async () => {
+    const { gateway, sleeps } = setup([
+      reply({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }, 529),
+      sse(streamed(['{"title":"x"}'])),
+    ]);
+    const result = await gateway.text('anthropic-sonnet-5.5', { ...request, onText: () => {} });
+    expect(result.attempts).toBe(2);
+    expect(sleeps).toHaveLength(1);
+  });
+
+  it('does not start over once part of the answer was shown', async () => {
+    const broken = streamed(['{"title":']).slice(0, 7);
+    const { gateway, seen } = setup([
+      sse([
+        ...broken,
+        { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
+      ]),
+      sse(streamed(['{"title":"x"}'])),
+    ]);
+    await expect(
+      gateway.text('anthropic-sonnet-5.5', { ...request, onText: () => {} }),
+    ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(seen).toHaveLength(1);
+  });
+});

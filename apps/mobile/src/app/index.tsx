@@ -40,6 +40,9 @@ export default function StartScreen() {
       <View style={styles.card}>
         <AppText>{t('start.body')}</AppText>
       </View>
+      <Link href="/new" asChild>
+        <Button label={t('start.newProject')} />
+      </Link>
       <Link href="/credits" asChild>
         <Button label={t('start.creditsLink')} variant="secondary" />
       </Link>

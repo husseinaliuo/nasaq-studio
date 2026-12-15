@@ -15,7 +15,7 @@ const STAGING_API = 'https://nasaq-studio-staging.husseinalih2233.workers.dev';
 
 /*
  * The store identity. It can't change once the app is published, so it is set in one place
- * and agreed with the owner before the first store upload.
+ * is the id the owner registered on Apple and Google Play.
  */
 const BUNDLE_ID = 'com.nasaq.studio';
 

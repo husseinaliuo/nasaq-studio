@@ -1,0 +1,352 @@
+import {
+  PRICING,
+  type InvalidLinesError,
+  type ProjectResponse,
+  type ProjectStreamEvent,
+} from '@nasaq/api';
+import type { SqlDatabase, TextRequest } from '@nasaq/gateway';
+import { appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
+import { SCENARIO_MODEL_ID, TEMPLATES, readScenario, type TextClient } from '@nasaq/scenario';
+import { SCENARIO_ANSWERS } from '@nasaq/scenario/testing';
+import { Hono } from 'hono';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryOtpSender } from './auth/otp-sender';
+import { AuthService } from './auth/service';
+import { estimateCredits, tierCostUsd } from './projects/estimate';
+import { WRITING_TIMEOUT_MS } from './projects/service';
+import { createAuthRoutes } from './routes/auth';
+import { createProjectRoutes } from './routes/projects';
+
+// Mocks only: no call here reaches a paid model.
+
+const SECRET = 'test-auth-secret-0123456789abcdef';
+const PHONE = '9647701234567';
+const GOOD = JSON.stringify(SCENARIO_ANSWERS.wataniya);
+const IDEA = 'واحد ينتظر الوطنية بعز الصيف';
+let db: SqlDatabase;
+let now: number;
+
+beforeEach(async () => {
+  db = await sqliteDatabase(await appMigrations());
+  now = Date.parse('2026-12-15T10:00:00Z');
+});
+
+/** A writer that streams each of its answers in small pieces, as Claude does. */
+function fakeWriter(answers: Array<{ text: string; stopReason?: string }>) {
+  const requests: TextRequest[] = [];
+  const write: TextClient = async (request) => {
+    requests.push(request);
+    const next = answers.shift();
+    if (!next) throw new Error('asked for more answers than the test gave');
+    for (let i = 0; i < next.text.length; i += 40) request.onText?.(next.text.slice(i, i + 40));
+    return {
+      text: next.text,
+      stopReason: next.stopReason ?? 'end_turn',
+      usage: { input: 100, output: 1000, cacheWrite: 0, cacheRead: 3000 },
+      modelId: SCENARIO_MODEL_ID,
+      costUsd: 0.0105,
+      attempts: 1,
+    };
+  };
+  return { write, requests };
+}
+
+const sender = new MemoryOtpSender();
+const env = (extra: Record<string, unknown> = {}) =>
+  ({ DB: db, APP_ENV: 'staging', AUTH_SECRET: SECRET, ...extra }) as unknown as Env;
+
+function app(writer: TextClient | null) {
+  return new Hono()
+    .route(
+      '/api/auth',
+      createAuthRoutes(() => sender),
+    )
+    .route(
+      '/api/projects',
+      createProjectRoutes(() => writer, { now: () => now }),
+    );
+}
+
+async function signIn(a: Hono) {
+  const json = { 'content-type': 'application/json', 'x-nasaq-client': 'native' };
+  await a.request(
+    'https://x/api/auth/code',
+    { method: 'POST', headers: json, body: JSON.stringify({ phone: '07701234567' }) },
+    env(),
+  );
+  const res = await a.request(
+    'https://x/api/auth/verify',
+    {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ phone: '07701234567', code: sender.sent.get(PHONE) }),
+    },
+    env(),
+  );
+  return ((await res.json()) as { token: string }).token;
+}
+
+const call = (a: Hono, token: string, path: string, method = 'GET', body?: unknown) =>
+  a.request(
+    `https://x/api/projects${path}`,
+    {
+      method,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    env(),
+  );
+
+async function events(res: Response): Promise<ProjectStreamEvent[]> {
+  const text = await res.text();
+  return text
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as ProjectStreamEvent);
+}
+
+describe('writing a scenario', () => {
+  it('streams the lines as they are written, then the saved draft with its cost', async () => {
+    const writer = fakeWriter([{ text: GOOD }]);
+    const a = app(writer.write);
+    const token = await signIn(a);
+    const res = await call(a, token, '', 'POST', { idea: `  ${IDEA}  ` });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/x-ndjson');
+    const all = await events(res);
+
+    expect(all[0]).toMatchObject({ type: 'started' });
+    const previews = all.filter((e) => e.type === 'preview');
+    expect(previews.length).toBeGreaterThan(0);
+    const done = all.at(-1)!;
+    expect(done.type).toBe('done');
+    if (done.type !== 'done') return;
+    const p = done.project;
+    expect(p).toMatchObject({ status: 'draft', idea: IDEA, title: 'انتظار الوطنية' });
+    expect(p.shots.map((s) => s.kind)).toEqual(['talk', 'talk', 'silent', 'talk']);
+    expect(p.shots[0]).toMatchObject({ speaker: 'a', maxWords: expect.any(Number) });
+    // The English prompts stay on the server.
+    expect(JSON.stringify(p)).not.toContain('visual');
+    expect(p.estimate).toEqual({
+      tiers: [
+        { id: 'fast', credits: expect.any(Number) },
+        { id: 'best', credits: expect.any(Number) },
+      ],
+      balance: PRICING.trialCredits,
+    });
+    expect(writer.requests[0]!.experiment).toBe('scenario');
+
+    const row = await db
+      .prepare('SELECT status, writer_cost_usd, writer_ms FROM projects')
+      .first<{ status: string; writer_cost_usd: number; writer_ms: number }>();
+    expect(row).toMatchObject({ status: 'draft', writer_cost_usd: 0.0105 });
+    expect(row!.writer_ms).toBeGreaterThanOrEqual(0);
+
+    const again = await call(a, token, `/${p.id}`);
+    expect(((await again.json()) as ProjectResponse).project).toEqual(p);
+  });
+
+  it('starts the preview over when a broken answer is repaired', async () => {
+    const broken = JSON.stringify({ ...SCENARIO_ANSWERS.wataniya, title: 'Waiting' });
+    const writer = fakeWriter([{ text: broken }, { text: GOOD }]);
+    const a = app(writer.write);
+    const all = await events(await call(a, await signIn(a), '', 'POST', { idea: IDEA }));
+    const answers = all.flatMap((e) => (e.type === 'preview' ? [e.answer] : []));
+    expect(answers).toContain(1);
+    expect(answers.at(-1)).toBe(2);
+    expect(all.at(-1)).toMatchObject({ type: 'done' });
+  });
+
+  it('says why when the writer refuses, and keeps it as refused', async () => {
+    const refusal = JSON.stringify({
+      ...SCENARIO_ANSWERS.wataniya,
+      decision: 'refuse',
+      refusal_reason: 'real_person',
+    });
+    const a = app(fakeWriter([{ text: refusal }]).write);
+    const all = await events(await call(a, await signIn(a), '', 'POST', { idea: IDEA }));
+    expect(all.at(-1)).toMatchObject({
+      type: 'error',
+      code: 'SCENARIO_REFUSED',
+      project: { status: 'refused', refusalReason: 'real_person', shots: [] },
+    });
+  });
+
+  it('fails cleanly when the writer breaks', async () => {
+    const write: TextClient = async () => {
+      throw new Error('network');
+    };
+    const a = app(write);
+    const all = await events(await call(a, await signIn(a), '', 'POST', { idea: IDEA }));
+    expect(all.at(-1)).toEqual({ type: 'error', code: 'SCENARIO_FAILED' });
+    const row = await db.prepare('SELECT status FROM projects').first<{ status: string }>();
+    expect(row!.status).toBe('failed');
+  });
+
+  it('refuses an empty or long idea, and works only with the writer set up', async () => {
+    const a = app(fakeWriter([]).write);
+    const token = await signIn(a);
+    for (const idea of ['   ', 'ب'.repeat(301), 5]) {
+      const res = await call(a, token, '', 'POST', { idea });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: { code: 'INVALID_IDEA' } });
+    }
+    const off = app(null);
+    const res = await call(off, await signIn(off), '', 'POST', { idea: IDEA });
+    expect(res.status).toBe(503);
+  });
+
+  it('asks for a sign-in', async () => {
+    const res = await app(fakeWriter([]).write).request(
+      'https://x/api/projects',
+      { method: 'POST', body: JSON.stringify({ idea: IDEA }) },
+      env(),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it('allows a set number of scenarios a day', async () => {
+    const answers = Array.from({ length: PRICING.scenarioDailyLimit }, () => ({ text: GOOD }));
+    const a = app(fakeWriter(answers).write);
+    const token = await signIn(a);
+    for (let i = 0; i < PRICING.scenarioDailyLimit; i += 1) {
+      await events(await call(a, token, '', 'POST', { idea: IDEA }));
+    }
+    const res = await call(a, token, '', 'POST', { idea: IDEA });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: { code: 'TOO_MANY_SCENARIOS' } });
+    now += 24 * 60 * 60 * 1000 + 1;
+    const next = app(fakeWriter([{ text: GOOD }]).write);
+    expect((await call(next, token, '', 'POST', { idea: IDEA })).status).toBe(200);
+  });
+});
+
+describe('a saved project', () => {
+  async function draft() {
+    const a = app(fakeWriter([{ text: GOOD }]).write);
+    const token = await signIn(a);
+    const all = await events(await call(a, token, '', 'POST', { idea: IDEA }));
+    const done = all.at(-1)!;
+    if (done.type !== 'done') throw new Error('no draft');
+    return { a, token, project: done.project };
+  }
+
+  it('is only its owner’s', async () => {
+    const { a, project } = await draft();
+    // A second number signs in.
+    await a.request(
+      'https://x/api/auth/code',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-nasaq-client': 'native' },
+        body: JSON.stringify({ phone: '07801234567' }),
+      },
+      env(),
+    );
+    const res = await a.request(
+      'https://x/api/auth/verify',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-nasaq-client': 'native' },
+        body: JSON.stringify({ phone: '07801234567', code: sender.sent.get('9647801234567') }),
+      },
+      env(),
+    );
+    const token = ((await res.json()) as { token: string }).token;
+    expect((await call(a, token, `/${project.id}`)).status).toBe(404);
+    expect(
+      (await call(a, token, `/${project.id}/lines`, 'PATCH', { lines: [{ n: 1, line: 'هلا' }] }))
+        .status,
+    ).toBe(404);
+  });
+
+  it('takes edited lines and keeps them', async () => {
+    const { a, token, project } = await draft();
+    const res = await call(a, token, `/${project.id}/lines`, 'PATCH', {
+      lines: [{ n: 2, line: 'شغّلت المبردة كلها!' }],
+    });
+    expect(res.status).toBe(200);
+    const edited = ((await res.json()) as ProjectResponse).project;
+    expect(edited.shots[1]!.line).toBe('شغّلت المبردة كلها!');
+    expect(edited.estimate).toEqual(project.estimate);
+    const again = ((await (await call(a, token, `/${project.id}`)).json()) as ProjectResponse)
+      .project;
+    expect(again.shots[1]!.line).toBe('شغّلت المبردة كلها!');
+  });
+
+  it('says which line breaks which rule, and saves none of them', async () => {
+    const { a, token, project } = await draft();
+    const res = await call(a, token, `/${project.id}/lines`, 'PATCH', {
+      lines: [
+        { n: 1, line: 'هلا بيك' },
+        { n: 2, line: 'حمودي الوطنية راح تجي هسه وكلشي لازم يشتغل سوة بسرعة يابه گوم' },
+      ],
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as InvalidLinesError;
+    expect(body.error.code).toBe('INVALID_LINES');
+    expect(body.error.problems).toEqual([
+      expect.objectContaining({ n: 2, code: 'TOO_LONG', seconds: 4 }),
+    ]);
+    const again = ((await (await call(a, token, `/${project.id}`)).json()) as ProjectResponse)
+      .project;
+    expect(again.shots[0]!.line).toBe(project.shots[0]!.line);
+  });
+
+  it('refuses a malformed edit', async () => {
+    const { a, token, project } = await draft();
+    for (const body of [{}, { lines: [] }, { lines: [{ n: '1', line: 'هلا' }] }]) {
+      expect((await call(a, token, `/${project.id}/lines`, 'PATCH', body)).status).toBe(400);
+    }
+  });
+
+  it('shows a scenario stuck in writing as failed, and never as editable', async () => {
+    const a = app(fakeWriter([]).write);
+    const token = await signIn(a);
+    const user = await db.prepare('SELECT id FROM users').first<{ id: string }>();
+    await db
+      .prepare(
+        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, created_at, updated_at)
+         VALUES ('p1', ?1, ?2, 'tahshish', 'ar-IQ-baghdad', 'writing', ?3, ?3)`,
+      )
+      .bind(user!.id, IDEA, new Date(now - WRITING_TIMEOUT_MS - 1).toISOString())
+      .run();
+    const res = await call(a, token, '/p1');
+    expect(((await res.json()) as ProjectResponse).project.status).toBe('failed');
+    const edit = await call(a, token, '/p1/lines', 'PATCH', { lines: [{ n: 1, line: 'هلا' }] });
+    expect(edit.status).toBe(409);
+  });
+
+  it('goes with the account', async () => {
+    const { project } = await draft();
+    const auth = new AuthService({ db, sender, secret: SECRET });
+    const user = await db.prepare('SELECT * FROM users').first<{ id: string; phone: string }>();
+    await auth.deleteAccount({ ...user!, name: null, role: 'user', status: 'active' });
+    const left = await db.prepare('SELECT COUNT(*) AS n FROM projects').first<{ n: number }>();
+    expect(left!.n).toBe(0);
+    expect(project.id).toBeTruthy();
+  });
+});
+
+describe('the cost estimate', () => {
+  const reading = readScenario(SCENARIO_ANSWERS.wataniya, TEMPLATES.tahshish);
+  if (reading.kind !== 'scenario') throw new Error('the fixture must be valid');
+  const scenario = reading.scenario;
+
+  it('prices a frame per shot and video for the talk shots only, from the model list', () => {
+    // 4 frames at 0.004, and 13 talk seconds at the tier's rate.
+    const fast = PRICING.tiers.find((t) => t.id === 'fast')!;
+    const best = PRICING.tiers.find((t) => t.id === 'best')!;
+    expect(tierCostUsd(scenario, fast)).toBeCloseTo(4 * 0.004 + 13 * 0.049, 6);
+    expect(tierCostUsd(scenario, best)).toBeCloseTo(4 * 0.004 + 13 * 0.075, 6);
+  });
+
+  it('turns dollars into credits with the markup, rounding up', () => {
+    expect(estimateCredits(scenario)).toEqual([
+      { id: 'fast', credits: 14 },
+      { id: 'best', credits: 20 },
+    ]);
+    const exact = { ...PRICING, markup: 1, creditUsd: tierCostUsd(scenario, PRICING.tiers[0]!) };
+    expect(estimateCredits(scenario, exact)[0]!.credits).toBe(1);
+  });
+});

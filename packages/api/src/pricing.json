@@ -1,10 +1,34 @@
 {
-  "$comment": "Provisional numbers (owner, 15 December 2026). They change here, not in code. Final prices come after the real cost is measured in phase 1 (plan section 8).",
+  "$comment": "Provisional numbers (owner, 15 December 2026). They change here, not in code. Final prices come after the real cost is measured in phase 1 (plan section 8). markup and the tiers are proposals until the owner confirms them.",
   "creditUsd": 0.1,
   "trialCredits": 16,
   "packs": [
-    { "id": "pack_30", "credits": 30 },
-    { "id": "pack_110", "credits": 110 },
-    { "id": "pack_240", "credits": 240 }
-  ]
+    {
+      "id": "pack_30",
+      "credits": 30
+    },
+    {
+      "id": "pack_110",
+      "credits": 110
+    },
+    {
+      "id": "pack_240",
+      "credits": 240
+    }
+  ],
+  "markup": 2,
+  "tiers": [
+    {
+      "id": "fast",
+      "videoModel": "hf-kling-4.5-preview-i2v",
+      "resolution": "480p"
+    },
+    {
+      "id": "best",
+      "videoModel": "hf-wan-3.0-i2v",
+      "resolution": "720p"
+    }
+  ],
+  "imageModel": "hf-soul-2",
+  "scenarioDailyLimit": 20
 }
