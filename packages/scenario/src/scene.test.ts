@@ -106,3 +106,25 @@ describe('one person talking to the camera', () => {
     expect(withMusic).toContain('No subtitles, no text on screen.');
   });
 });
+
+describe('a person drawn from a photo the user gave', () => {
+  const scenario = SCENARIO_ANSWERS_SCENARIO;
+  const [a, b] = scenario.characters;
+
+  it('draws them from their reference image, and the others as invented people', () => {
+    const prompt = sceneImagePrompt(scenario, { [a!.id]: 1 });
+    expect(prompt).toContain('reference image 1');
+    expect(prompt).not.toContain(a!.look);
+    expect(prompt).toContain(b!.look);
+    expect(prompt).toContain('Anyone without a reference image is an invented person.');
+  });
+
+  it('names them in the video by where they stand in the first frame', () => {
+    const prompt = scenePrompt(scenario, DIALECTS['ar-IQ-baghdad'], { fromPhoto: [a!.id] });
+    expect(prompt).toContain(
+      'the person on the left in the first frame, exactly as they look there',
+    );
+    expect(prompt).not.toContain(a!.look);
+    expect(prompt).toContain(b!.look);
+  });
+});

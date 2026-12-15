@@ -27,11 +27,23 @@ function byId(scenario: Scenario, id: string): Character {
 const label = (scenario: Scenario, id: string) =>
   `Person ${String.fromCharCode(65 + scenario.characters.findIndex((c) => c.id === id))}`;
 
+/**
+ * Which reference image each person is drawn from, by character id, counted from 1 in the order
+ * the images are sent. A person with no photo is drawn from the written look.
+ */
+export type SceneReferences = Partial<Record<string, number>>;
+
+/** How a person is described in the first frame: from their photo when they have one. */
+const lookOf = (p: Character, refs: SceneReferences) => {
+  const n = refs[p.id];
+  return n ? `the person from reference image ${n} (same face, hair and build)` : p.look;
+};
+
 /** Where each person stands in the first frame, left to right. */
-function placements(people: readonly Character[]): string {
+function placements(people: readonly Character[], refs: SceneReferences): string {
   if (people.length === 2) {
     const [a, b] = people as [Character, Character];
-    return `${capital(a.look)} sits on the left, and ${b.look} sits on the right.`;
+    return `${capital(lookOf(a, refs))} sits on the left, and ${lookOf(b, refs)} sits on the right.`;
   }
   const spots = people.map((p, i) => {
     const where =
@@ -40,7 +52,7 @@ function placements(people: readonly Character[]): string {
         : i === people.length - 1
           ? 'on the far right'
           : `in place ${i + 1} from the left`;
-    return `${p.look} ${where}`;
+    return `${lookOf(p, refs)} ${where}`;
   });
   return `From left to right: ${capital(spots.join('; '))}.`;
 }
@@ -48,17 +60,19 @@ function placements(people: readonly Character[]): string {
 /**
  * The first frame. Two or more characters: all in the same place and light, turned towards each
  * other. One character: that person alone, looking into the lens, as in a phone selfie video.
+ * A person the user gave a photo for is drawn from it (refs), keeping their face.
  */
-export function sceneImagePrompt(scenario: Scenario): string {
+export function sceneImagePrompt(scenario: Scenario, refs: SceneReferences = {}): string {
   const people = scenario.characters;
   const [a] = people;
   if (!a) throw new RangeError('A scene needs a character');
+  const fromPhotos = people.some((p) => refs[p.id]);
   if (people.length === 1) {
     return [
       `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
-      `${capital(a.look)}, framed from the chest up in the middle of the frame, as in a phone selfie video.`,
+      `${capital(lookOf(a, refs))}, framed from the chest up in the middle of the frame, as in a phone selfie video.`,
       'Looking straight into the camera, mouth closed, in warm natural light.',
-      'An invented person. No text or logos.',
+      fromPhotos ? 'No text or logos.' : 'An invented person. No text or logos.',
     ].join(' ');
   }
   const facing =
@@ -67,9 +81,11 @@ export function sceneImagePrompt(scenario: Scenario): string {
       : `All ${people.length} are fully visible and turned towards each other in three-quarter view, in the same warm light, mouths closed, eyes on each other, not on the camera.`;
   return [
     `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
-    placements(people),
+    placements(people, refs),
     facing,
-    'Invented people. No text or logos.',
+    fromPhotos
+      ? 'Anyone without a reference image is an invented person. No text or logos.'
+      : 'Invented people. No text or logos.',
   ].join(' ');
 }
 
@@ -97,6 +113,23 @@ const accent = (scenario: Scenario, dialect: DialectProfile) =>
 export interface SceneOptions {
   /** Quiet music under the talk, only when the user asks for it. Off by default. */
   music?: boolean;
+  /** The people drawn from a photo the user gave: shown as in the first frame, not as written. */
+  fromPhoto?: readonly string[];
+}
+
+/** A person as the video prompt names them: from the first frame when they came from a photo. */
+function seen(scenario: Scenario, p: Character, options: SceneOptions): string {
+  if (!options.fromPhoto?.includes(p.id)) return p.look;
+  const people = scenario.characters;
+  if (people.length === 1) return 'exactly as they look in the first frame';
+  const i = people.findIndex((c) => c.id === p.id);
+  const where =
+    i === 0
+      ? 'on the left'
+      : i === people.length - 1
+        ? 'on the right'
+        : `in place ${i + 1} from the left`;
+  return `the person ${where} in the first frame, exactly as they look there`;
 }
 
 /** The closing line: who speaks, whether music plays, and never subtitles or text on screen. */
@@ -117,7 +150,11 @@ export function scenePrompt(
   const who = people.length === 2 ? 'two people' : `${people.length} people`;
   const lines = [
     `One continuous comedy scene, ${who} talking to each other in the same place. ${sentence(scenario.setting)}`,
-    people.map((p) => `${label(scenario, p.id)}: ${p.look}, always with ${p.voice}.`).join(' '),
+    people
+      .map(
+        (p) => `${label(scenario, p.id)}: ${seen(scenario, p, options)}, always with ${p.voice}.`,
+      )
+      .join(' '),
     people.length === 2
       ? `They face each other; whoever speaks looks at the other, never at the camera, and the listener reacts. Both speak ${dialect.videoCue}, in the same light-hearted tone, each line answering the one before.`
       : `They are together in one group; whoever speaks looks at the person they answer, never at the camera, and the others react. All speak ${dialect.videoCue}, in the same light-hearted tone, each line answering the one before.`,
@@ -156,7 +193,7 @@ function soloPrompt(
 ): string {
   const lines = [
     `One continuous comedy video of one person talking straight to the camera, like a phone selfie video, in one place. ${sentence(scenario.setting)}`,
-    `The person: ${person.look}, always with ${person.voice}.`,
+    `The person: ${seen(scenario, person, options)}, always with ${person.voice}.`,
     `They look into the lens as if talking to a friend, and speak ${dialect.videoCue}, in a light-hearted tone, each line building on the one before.`,
     accent(scenario, dialect),
   ];

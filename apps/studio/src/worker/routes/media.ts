@@ -9,11 +9,15 @@ import type { AuthSecrets } from './auth';
  * - tests/: the owner's test files, staging only, keyed with STAGING_RUN_TOKEN, for a few days;
  * - videos/: users' videos (task 1.4), every server, keyed with AUTH_SECRET, for a day. The app
  *   asks for a fresh link each time it shows a video, and only the video's owner gets one.
+ * - photos/: character photos, keyed with AUTH_SECRET. Only the image model gets a link, for a few
+ *   hours, when a video is made from the photo.
  * Range requests are served, which phones need to play video.
  */
 
 export const LINK_HOURS = 72;
 export const VIDEO_LINK_HOURS = 24;
+/** Long enough for the first frame to be drawn, even after a wait in the model's queue. */
+export const PHOTO_LINK_HOURS = 6;
 
 const encoder = new TextEncoder();
 
@@ -70,7 +74,7 @@ export const media = new Hono<{ Bindings: Env }>();
 
 /** The key that signs links to this file, or none when it is not served here. */
 function secretFor(env: Env & Secrets & AuthSecrets, key: string): string | undefined {
-  if (key.startsWith('videos/')) return env.AUTH_SECRET;
+  if (key.startsWith('videos/') || key.startsWith('photos/')) return env.AUTH_SECRET;
   if (key.startsWith('tests/') && env.APP_ENV !== 'production') return env.STAGING_RUN_TOKEN;
   return undefined;
 }

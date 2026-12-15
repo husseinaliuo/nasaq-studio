@@ -329,8 +329,8 @@ describe('when not to fall back', () => {
     const { gateway, calls } = setup(() => json({}));
     await expect(
       gateway.submit({
-        modelId: 'hf-seedream-5.0-pro',
-        input: { prompt: 'x' },
+        modelId: 'fal-topaz-upscale',
+        input: { videoUrl: 'https://x/v.mp4', durationS: 5, targetResolution: '720p' },
         idempotencyKey: 'k',
       }),
     ).rejects.toMatchObject({ code: 'UNVERIFIED_MODEL' });

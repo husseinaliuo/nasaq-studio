@@ -13,6 +13,8 @@ export const PROJECT_ERROR_CODES = [
   'PROJECT_NOT_FOUND',
   /** The scenario is still being written, or is no longer a draft. */
   'NOT_EDITABLE',
+  /** A photo given for a person is gone (kept 30 days at most) or is not this user's. */
+  'PHOTO_NOT_FOUND',
   /** The user has not agreed to send their words to the AI providers (the consent screen). */
   'CONSENT_REQUIRED',
   'INVALID_TEMPLATE',
@@ -61,11 +63,38 @@ export const TEMPLATE_OWN_LINES: Record<TemplateId, { min: number; max: number }
   talking: { min: 2, max: 3 },
 };
 
+/**
+ * Character photos (/api/photos): the user may give a photo for any person, and the video draws
+ * that person from it. Kept 30 days at most, and deleted with the account.
+ */
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type PhotoType = (typeof PHOTO_TYPES)[number];
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const PHOTO_KEEP_DAYS = 30;
+/** The header that says the user confirmed they may use the photo, and its people agreed. */
+export const PHOTO_RIGHTS_HEADER = 'x-photo-rights';
+export const PHOTO_ERROR_CODES = [
+  'PHOTO_TYPE',
+  'PHOTO_TOO_BIG',
+  'PHOTO_RIGHTS_REQUIRED',
+  'TOO_MANY_PHOTOS',
+  'PHOTO_NOT_FOUND',
+] as const;
+export type PhotoErrorCode = (typeof PHOTO_ERROR_CODES)[number];
+export const isPhotoErrorCode = (code: unknown): code is PhotoErrorCode =>
+  typeof code === 'string' && (PHOTO_ERROR_CODES as readonly string[]).includes(code);
+export interface PhotoView {
+  id: string;
+  expiresAt: string;
+}
+
 export type ProjectStatus = 'writing' | 'draft' | 'refused' | 'failed';
 
 export interface ProjectCharacter {
   id: string;
   name: string;
+  /** The user gave a photo for this person: the video draws them from it. */
+  hasPhoto?: boolean;
 }
 
 /** What the user sees of a shot. The English prompts stay on the server. */
@@ -178,9 +207,13 @@ export const OWN_PLACE_MAX = 150;
 export const OWN_NAME_MAX = 30;
 export const OWN_DESCRIPTION_MAX = 200;
 
-/** A saved character by its id, or a new one by name and an optional description. */
-export type OwnCharacter =
-  { castId: string } | { name: string; description?: string; voiceId?: VoiceId };
+/**
+ * A saved character by its id, or a new one by name and an optional description. Either may carry
+ * a photo the user uploaded first (POST /api/photos): the video draws that person from it.
+ */
+export type OwnCharacter = (
+  { castId: string } | { name: string; description?: string; voiceId?: VoiceId }
+) & { photoId?: string };
 
 export interface OwnLineInput {
   /** "a" is the first character, "b" the second, and so on. */

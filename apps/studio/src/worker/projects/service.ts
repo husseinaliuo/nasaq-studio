@@ -27,8 +27,12 @@ interface Row {
   refusal_reason: string | null;
   source: ProjectSource;
   writer_cost_usd: number;
+  photos_json: string | null;
   created_at: string;
 }
+
+/** Which person of a project has a photo: their id ("a" to "e") to the photo's id. */
+export type ProjectPhotos = Partial<Record<string, string>>;
 
 export interface Project {
   id: string;
@@ -43,6 +47,8 @@ export interface Project {
   source: ProjectSource;
   /** What writing the scenario cost us, in USD. */
   writerCostUsd: number;
+  /** The people the user gave a photo for, the first frame is drawn from it. */
+  photos?: ProjectPhotos;
   createdAt: string;
 }
 
@@ -78,15 +84,17 @@ export class ProjectService {
     templateId: string;
     dialectId: string;
     source?: ProjectSource;
+    photos?: ProjectPhotos;
   }) {
     const id = crypto.randomUUID();
     const at = this.iso();
+    const photos = p.photos && Object.keys(p.photos).length > 0 ? JSON.stringify(p.photos) : null;
     await this.d.db
       .prepare(
-        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, source, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 'writing', ?6, ?7, ?7)`,
+        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, source, photos_json, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'writing', ?6, ?7, ?8, ?8)`,
       )
-      .bind(id, p.userId, p.idea, p.templateId, p.dialectId, p.source ?? 'ready', at)
+      .bind(id, p.userId, p.idea, p.templateId, p.dialectId, p.source ?? 'ready', photos, at)
       .run();
     return id;
   }
@@ -135,6 +143,7 @@ export class ProjectService {
       ...(row.refusal_reason ? { refusalReason: row.refusal_reason as ScenarioRefusalReason } : {}),
       source: row.source,
       writerCostUsd: row.writer_cost_usd,
+      ...(row.photos_json ? { photos: JSON.parse(row.photos_json) as ProjectPhotos } : {}),
       createdAt: row.created_at,
     };
   }
@@ -197,7 +206,13 @@ export function projectView(
     status: project.status,
     source: project.source,
     ...(s ? { title: s.title, logline: s.logline, totalSeconds: s.totalSeconds } : {}),
-    characters: s ? s.characters.map((c) => ({ id: c.id, name: c.name })) : [],
+    characters: s
+      ? s.characters.map((c) => ({
+          id: c.id,
+          name: c.name,
+          ...(project.photos?.[c.id] ? { hasPhoto: true } : {}),
+        }))
+      : [],
     shots: s
       ? s.shots.map((shot) =>
           shot.kind === 'talk'

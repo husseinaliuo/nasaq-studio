@@ -22,8 +22,10 @@ export function tierCostUsd(
   scenario: Scenario,
   tier: Pricing['tiers'][number],
   pricing: Pricing = PRICING,
+  withPhotos = false,
 ): number {
-  const image = registryRate(model(pricing.imageModel), { prompt: '', resolution: '720p' });
+  const imageModel = withPhotos ? pricing.photoImageModel : pricing.imageModel;
+  const image = registryRate(model(imageModel), { prompt: '', resolution: '720p' });
   const video = registryRate(model(tier.videoModel), {
     prompt: '',
     imageUrl: '',
@@ -45,21 +47,31 @@ export function estimateCredits(
   scenario: Scenario,
   pricing: Pricing = PRICING,
   extraUsd = 0,
+  withPhotos = false,
 ): TierEstimate[] {
   return pricing.tiers.map((tier) => ({
     id: tier.id,
-    credits: creditsForUsd(tierCostUsd(scenario, tier, pricing) + extraUsd, pricing),
+    credits: creditsForUsd(tierCostUsd(scenario, tier, pricing, withPhotos) + extraUsd, pricing),
   }));
 }
 
-/** A project's estimate: a scenario the user wrote carries the small model's cost into the video. */
+/**
+ * A project's estimate: a scenario the user wrote carries the small model's cost into the video,
+ * and photos of the characters change the model that draws the first frame.
+ */
 export function projectEstimate(
-  project: { scenario: Scenario; source: 'ready' | 'own'; writerCostUsd: number },
+  project: {
+    scenario: Scenario;
+    source: 'ready' | 'own';
+    writerCostUsd: number;
+    photos?: Partial<Record<string, string>>;
+  },
   pricing: Pricing = PRICING,
 ): TierEstimate[] {
   return estimateCredits(
     project.scenario,
     pricing,
     project.source === 'own' ? project.writerCostUsd : 0,
+    Object.keys(project.photos ?? {}).length > 0,
   );
 }

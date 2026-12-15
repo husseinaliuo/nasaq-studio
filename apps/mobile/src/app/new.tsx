@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Notice, Screen, TextField } from '@/components';
 import { useCharacters } from '@/characters';
+import { CharacterPhotos, type PhotosByName } from '@/photos';
 import { ownProblemMessage } from '@/projects';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, space } from '@/theme';
@@ -62,7 +63,8 @@ function serverMessage(p: OwnProblem, script: ParsedScript): string {
  * row per line, and nothing else. One person talks to the camera; two or more talk to each other,
  * as many as the customer writes (up to the five lines a video holds). The
  * model draws the people and gives them voices from the scenario, and a name that matches a
- * saved character keeps that character's look.
+ * saved character keeps that character's look. Under the box, the user may add a photo for any
+ * person, and the video draws them from it.
  */
 export default function NewIdeaScreen() {
   const router = useRouter();
@@ -70,6 +72,7 @@ export default function NewIdeaScreen() {
   const [text, setText] = useState('');
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
   const [problems, setProblems] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PhotosByName>({});
   const saved = useCharacters();
   const characters = saved.status === 'loading' ? [] : (saved.characters ?? []);
   // Sent to the consent screen by the first scenario: write it when they come back having agreed.
@@ -136,7 +139,8 @@ export default function NewIdeaScreen() {
       place: script.place,
       characters: script.names.map((name) => {
         const match = characters.find((c) => squash(c.name) === name);
-        return match ? { castId: match.id } : { name };
+        const photo = photos[name] ? { photoId: photos[name].id } : {};
+        return match ? { castId: match.id, ...photo } : { name, ...photo };
       }),
       lines: script.lines.map((l) => ({ speaker: SPEAKER_IDS[l.speaker]!, line: l.line })),
     };
@@ -191,6 +195,13 @@ export default function NewIdeaScreen() {
         </AppText>
       ))}
       <AppText variant="small">{t('script.free')}</AppText>
+
+      <CharacterPhotos
+        names={script.problems.length ? [] : script.names}
+        photos={photos}
+        onChange={setPhotos}
+        disabled={busy}
+      />
 
       {writing.status === 'error' && <Notice tone="danger">{writing.message}</Notice>}
       {problems.map((p) => (
