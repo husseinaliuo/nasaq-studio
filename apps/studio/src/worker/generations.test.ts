@@ -24,7 +24,14 @@ import { MemoryOtpSender } from './auth/otp-sender';
 import { BUDGET } from './budget';
 import { CreditService } from './credits/service';
 import { planGeneration } from './generations/plan';
-import { GenerationRunner, experimentOf, videoKeyOf, type PushSender } from './generations/service';
+import { describe as describeMp4 } from './generations/join';
+import {
+  GenerationRunner,
+  experimentOf,
+  partKeyOf,
+  videoKeyOf,
+  type PushSender,
+} from './generations/service';
 import type { PushMessage } from './push/service';
 import { runGeneration, type RunOptions, type Steps } from './generations/workflow';
 import { createAdminRoutes } from './routes/admin';
@@ -57,14 +64,24 @@ function fakeBucket() {
       stored.set(key, value);
       return {};
     },
-    get: async (key: string) => {
+    head: async (key: string) => {
+      const value = stored.get(key);
+      return value ? { size: value.byteLength } : null;
+    },
+    get: async (
+      key: string,
+      options?: { range?: { offset: number; length: number } | Headers },
+    ) => {
       const value = stored.get(key);
       if (!value) return null;
+      const range = options?.range && !(options.range instanceof Headers) ? options.range : null;
+      const part = range ? value.slice(range.offset, range.offset + range.length) : value;
       return {
-        body: new Blob([value]).stream(),
+        body: new Blob([part]).stream(),
         size: value.byteLength,
         httpEtag: '"e"',
         writeHttpMetadata: (h: Headers) => h.set('content-type', 'video/mp4'),
+        arrayBuffer: async () => part,
       };
     },
     delete: async (keys: string | string[]) => {
@@ -414,6 +431,183 @@ async function started() {
   return { a, token, project, generation };
 }
 
+/** A tiny MP4 from the joiner's test files. */
+async function fixture(name: string): Promise<ArrayBuffer> {
+  // Loaded by name, as in @nasaq/gateway/testing: the worker's types have no Node modules.
+  const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
+    readFileSync(path: URL): Uint8Array;
+  };
+  const here = (import.meta as unknown as { url: string }).url;
+  const bytes = fs.readFileSync(new URL(`./generations/fixtures/${name}`, here));
+  return bytes.slice().buffer as ArrayBuffer;
+}
+
+/** Splits the draft's scenario into parts, as a long scenario is, then starts a video. */
+async function startedInParts(
+  parts: Array<{ n: number; setting: string }>,
+  partOf: (shot: number, count: number) => number,
+  copies = 1,
+) {
+  const a = app([]);
+  const { token, project } = await draft(a);
+  const row = await db
+    .prepare('SELECT scenario_json FROM projects WHERE id = ?1')
+    .bind(project.id)
+    .first<{ scenario_json: string }>();
+  const scenario = JSON.parse(row!.scenario_json) as {
+    shots: Array<{ n: number; part?: number; seconds: number }>;
+    totalSeconds: number;
+  };
+  const shots = Array.from({ length: copies }, (_, copy) =>
+    scenario.shots.map((shot, i) => ({
+      ...shot,
+      n: copy * scenario.shots.length + i + 1,
+      part: partOf(copy * scenario.shots.length + i, scenario.shots.length * copies),
+    })),
+  ).flat();
+  const long = {
+    ...scenario,
+    shots,
+    totalSeconds: shots.reduce((sum, s) => sum + s.seconds, 0),
+    parts,
+  };
+  await db
+    .prepare('UPDATE projects SET scenario_json = ?2 WHERE id = ?1')
+    .bind(project.id, JSON.stringify(long))
+    .run();
+  await new CreditService({ db, secret: SECRET, now: () => now }).grant(
+    (await db.prepare('SELECT id FROM users LIMIT 1').first<{ id: string }>())!.id,
+    500,
+  );
+  const res = await ask(
+    a,
+    token,
+    `/projects/${project.id}/generate`,
+    'POST',
+    { tier: 'fast' },
+    live(),
+  );
+  return { a, token, project, res };
+}
+
+/** A runner whose model files are the given MP4s, by part. */
+function runnerWithFiles(provider: Provider, files: Record<number, string>) {
+  return new GenerationRunner({
+    db,
+    secret: SECRET,
+    now: () => now,
+    gateway: gatewayWith(provider),
+    store: fakeBucket(),
+    fetch: (async (url: string) => {
+      const n = Number(/:video:(\d+)\.video$/.exec(String(url))?.[1] ?? 1);
+      return new Response(await fixture(files[n]!));
+    }) as unknown as typeof fetch,
+  });
+}
+
+describe('a long scenario', () => {
+  const sameRoom = [
+    { n: 1, setting: 'A living room at night.' },
+    { n: 2, setting: 'A living room at night.' },
+  ];
+  const half = (i: number, count: number) => (i < count / 2 ? 1 : 2);
+
+  it('is made part by part and joined into one video', async () => {
+    const { a, token, res } = await startedInParts(sameRoom, half);
+    expect(res.status).toBe(202);
+    const { generation } = (await res.json()) as GenerationResponse;
+    const before = await balanceOf(token, a);
+    const fake = fakeProvider();
+    const runner = runnerWithFiles(fake.provider, { 1: 'part1.mp4', 2: 'part2.mp4' });
+    const { steps, names } = fakeSteps();
+
+    expect(await runGeneration(generation.id, runner, steps, FAST)).toBe('done');
+    expect(names).toEqual(expect.arrayContaining(['save part 1', 'save part 2', 'save']));
+    // One first frame for both parts (same room, same people), then one video per part.
+    const keys = fake.submitted.map((r) => r.key);
+    expect(keys).toEqual([
+      `${generation.id}:image:1`,
+      `${generation.id}:video:1`,
+      `${generation.id}:video:2`,
+    ]);
+
+    // One file, both parts in it; the part files are gone.
+    const joined = new Uint8Array(stored.get(videoKeyOf(generation.id))!);
+    const [p1, p2] = await Promise.all([fixture('part1.mp4'), fixture('part2.mp4')]);
+    const read = (b: ArrayBuffer | Uint8Array) => {
+      const bytes = new Uint8Array(b);
+      return describeMp4({
+        size: bytes.length,
+        read: async (o, l) => bytes.subarray(o, o + l),
+      });
+    };
+    const [whole, one, two] = await Promise.all([read(joined), read(p1), read(p2)]);
+    expect(whole[0]!.samples).toBe(one[0]!.samples + two[0]!.samples);
+    expect(stored.has(partKeyOf(generation.id, 1))).toBe(false);
+    expect(await balanceOf(token, a)).toBe(before);
+
+    const shown = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(shown.generation.status).toBe('done');
+    expect(shown.generation.videoUrl).toBeDefined();
+    expect(shown.generation.partUrls).toBeUndefined();
+  });
+
+  it('keeps the parts apart, to play in order, when they cannot be joined', async () => {
+    const { a, token, res } = await startedInParts(sameRoom, half);
+    const { generation } = (await res.json()) as GenerationResponse;
+    const runner = runnerWithFiles(fakeProvider().provider, { 1: 'part1.mp4', 2: 'other.mp4' });
+    expect(await runGeneration(generation.id, runner, fakeSteps().steps, FAST)).toBe('done');
+    expect(stored.has(videoKeyOf(generation.id))).toBe(false);
+    const shown = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(shown.generation.partUrls).toHaveLength(2);
+    expect(shown.generation.videoUrl).toBe(shown.generation.partUrls![0]);
+    const second = new URL(shown.generation.partUrls![1]!);
+    const played = await a.request(`${second.pathname}${second.search}`, {}, env());
+    expect(played.status).toBe(200);
+  });
+
+  it('draws a new first frame for a part in another place', async () => {
+    const { res } = await startedInParts(
+      [
+        { n: 1, setting: 'A living room at night.' },
+        { n: 2, setting: 'A busy street at noon.' },
+      ],
+      half,
+    );
+    const { generation } = (await res.json()) as GenerationResponse;
+    const fake = fakeProvider();
+    const runner = runnerWithFiles(fake.provider, { 1: 'part1.mp4', 2: 'part2.mp4' });
+    expect(await runGeneration(generation.id, runner, fakeSteps().steps, FAST)).toBe('done');
+    const images = fake.submitted.filter((r) => r.key.includes(':image:'));
+    expect(images.map((r) => r.key)).toEqual([
+      `${generation.id}:image:1`,
+      `${generation.id}:image:2`,
+    ]);
+    expect(JSON.stringify(images[1]!.body)).toContain('A busy street at noon.');
+  });
+
+  it('refuses a video over the most one video may spend, before holding anything', async () => {
+    const four = [1, 2, 3, 4].map((n) => ({ n, setting: `Room ${n}.` }));
+    const { a, token, project, res } = await startedInParts(
+      four,
+      (i, count) => Math.floor((i * 4) / count) + 1,
+      4,
+    );
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: { code: 'OVER_LIMIT' } });
+    const shown = (await (
+      await ask(a, token, `/projects/${project.id}`)
+    ).json()) as ProjectResponse;
+    expect(shown.project.estimate!.tiers.every((t) => t.overLimit)).toBe(true);
+    expect(shown.project.generation).toBeUndefined();
+    expect(await balanceOf(token, a)).toBe(shown.project.estimate!.balance);
+  });
+});
+
 describe('making the video', () => {
   it('draws the first frame, makes the scene from it, saves it and charges the hold', async () => {
     const { a, token, project, generation } = await started();
@@ -431,11 +625,11 @@ describe('making the video', () => {
 
     const [image, video] = fake.submitted;
     expect(image!.path).toBe('higgsfield-ai/soul/v2/standard');
-    expect(image!.key).toBe(`${generation.id}:image`);
+    expect(image!.key).toBe(`${generation.id}:image:1`);
     expect(video!.path).toBe('kling-video/v4.5-preview/image-to-video');
     expect(video!.body).toMatchObject({ resolution: '480p' });
     expect(JSON.stringify(video!.body)).toContain(
-      `https://cdn.example/${generation.id}:image.image`,
+      `https://cdn.example/${generation.id}:image:1.image`,
     );
 
     // Saved in our storage, and the hold is charged: the balance does not move again.
@@ -564,6 +758,28 @@ describe('making the video', () => {
     expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe('done');
     expect(fake.submitted[1]!.path).toBe('alibaba/wan-3.0/image-to-video');
     expect(fake.submitted[1]!.body).toMatchObject({ resolution: '720p', aspect_ratio: '9:16' });
+  });
+});
+
+describe('a video started before parts', () => {
+  it('is finished as one video, with the request keys it began with', async () => {
+    const { generation, a, token } = await started();
+    await db
+      .prepare('DELETE FROM generation_parts WHERE generation_id = ?1')
+      .bind(generation.id)
+      .run();
+    const fake = fakeProvider();
+    const runner = runnerWith(fake.provider);
+    expect(await runGeneration(generation.id, runner, fakeSteps().steps, FAST)).toBe('done');
+    expect(fake.submitted.map((r) => r.key)).toEqual([
+      `${generation.id}:image`,
+      `${generation.id}:video`,
+    ]);
+    expect(stored.has(videoKeyOf(generation.id))).toBe(true);
+    const shown = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(shown.generation.status).toBe('done');
   });
 });
 

@@ -42,6 +42,7 @@ export {
   type CharacterId,
   type RefusalReason,
   type Scenario,
+  type ScenarioPart,
   type ScenarioReading,
   type Shot,
   type SilentShot,
@@ -88,3 +89,4 @@ export {
   type OwnProblemCode,
   type PlannedShot,
 } from './own';
+export { PART_PEOPLE_MAX, frameSources, scenarioParts } from './parts';

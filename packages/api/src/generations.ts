@@ -6,6 +6,8 @@ export const GENERATION_ERROR_CODES = [
   'GENERATION_PAUSED',
   'INSUFFICIENT_CREDITS',
   'INVALID_TIER',
+  /** The scenario is too long for this tier on this server for now (TierEstimate.overLimit). */
+  'OVER_LIMIT',
   /** The project is not a finished draft (still being written, refused or failed). */
   'NOT_READY',
   /** A video of this project is already being made. */
@@ -46,6 +48,11 @@ export interface GenerationView {
   failure?: GenerationFailure;
   /** Done only: a link to the video, good for a day. Ask again for a fresh one. */
   videoUrl?: string;
+  /**
+   * Done only, and only when the parts of a long video could not be joined into one file: a
+   * link to each part, to be played one after another. videoUrl is the first of them.
+   */
+  partUrls?: string[];
   /** Hidden by a moderator after a report: it has no link any more. */
   removed?: true;
   createdAt: string;

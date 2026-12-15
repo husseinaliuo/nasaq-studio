@@ -33,7 +33,24 @@ jest.mock('expo-video', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
-    useVideoPlayer: jest.fn((source) => ({ source, play: jest.fn(), pause: jest.fn() })),
+    useVideoPlayer: jest.fn((source) => {
+      const listeners = {};
+      const player = {
+        source,
+        play: jest.fn(),
+        pause: jest.fn(),
+        replace: jest.fn((next) => {
+          player.source = next;
+        }),
+        addListener: jest.fn((name, listener) => {
+          listeners[name] = listener;
+          return { remove: jest.fn() };
+        }),
+        // Tests call this to act as the player reaching the end.
+        emit: (name) => listeners[name]?.(),
+      };
+      return player;
+    }),
     VideoView: ({ player, ...rest }) =>
       React.createElement(View, { testID: 'video', accessibilityHint: player.source, ...rest }),
   };

@@ -19,6 +19,11 @@ export interface Runner {
   startVideo(id: string): Promise<void>;
   check(id: string, part: 'image' | 'video'): Promise<CheckResult>;
   timeOut(id: string, part: 'image' | 'video'): Promise<void>;
+  /** How many parts the video is made of. */
+  partCount(id: string): Promise<number>;
+  /** Copies one part's video into our storage. */
+  savePart(id: string, n: number): Promise<void>;
+  /** Joins the parts into one file and charges the credits. */
   save(id: string): Promise<void>;
   fail(id: string, failure: GenerationFailure): Promise<void>;
   /** Tells the user's phones how it ended. Best effort: it never fails the generation. */
@@ -80,6 +85,11 @@ async function make(
     if (!(await waitFor('image', options.imageChecks))) return 'failed';
     await step.do('start video', () => runner.startVideo(id));
     if (!(await waitFor('video', options.videoChecks))) return 'failed';
+    // Each part is copied in its own step, so a retry never copies again what is already kept.
+    const parts = await step.do('parts', () => runner.partCount(id));
+    for (let n = 1; n <= parts; n++) {
+      await step.do(`save part ${n}`, () => runner.savePart(id, n));
+    }
     await step.do('save', () => runner.save(id));
     return 'done';
   } catch (err) {

@@ -25,6 +25,7 @@ export class GenerationWorkflow extends WorkflowEntrypoint<Env, GenerationParams
       gateway: stagingGateway(env),
       store: env.MEDIA,
       push: new PushService({ db }),
+      fixedStream: (length) => new FixedLengthStream(length),
     });
     const steps: Steps = {
       do: (name, callback) => step.do(name, RETRIES, callback as never) as never,

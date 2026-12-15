@@ -1,5 +1,6 @@
 import { t } from '@nasaq/i18n';
 import * as SecureStore from 'expo-secure-store';
+import { useVideoPlayer } from 'expo-video';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import {
   DRAFT,
@@ -91,6 +92,22 @@ describe('making the video of a draft', () => {
     expect(server.calls.some((c) => c.path.endsWith('/generate'))).toBe(false);
   });
 
+  it('says when a scenario is too long for a quality, and does not start it', async () => {
+    server.project = {
+      ...DRAFT,
+      estimate: {
+        ...DRAFT.estimate!,
+        tiers: DRAFT.estimate!.tiers.map((x) => ({ ...x, overLimit: true as const })),
+      },
+    };
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    expect((await screen.findAllByText(t('project.overLimit'))).length).toBe(2);
+    const button = await generateButton(14);
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(button);
+    expect(server.calls.some((c) => c.path.endsWith('/generate'))).toBe(false);
+  });
+
   it('explains when making videos is switched off', async () => {
     server.paused = true;
     await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
@@ -129,6 +146,28 @@ describe('the video screen', () => {
       'https://api.test/api/media/videos/g1.mp4?e=1&s=x',
     );
     expect(screen.getByText(t('generation.charged', { count: 14 }))).toBeTruthy();
+  });
+
+  it('plays the parts of a long video one after another when they come apart', async () => {
+    const parts = ['p1', 'p2', 'p3'].map((n) => `https://api.test/api/media/videos/g1/${n}.mp4`);
+    server.generations = [{ ...GENERATION, status: 'done', videoUrl: parts[0]!, partUrls: parts }];
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    expect(await screen.findByText(t('generation.done'))).toBeTruthy();
+    expect(screen.getByTestId('video').props.accessibilityHint).toBe(parts[0]);
+    const results = (useVideoPlayer as jest.Mock).mock.results;
+    const player = results[results.length - 1]!.value as {
+      source: string;
+      play: jest.Mock;
+      emit: (name: string) => void;
+    };
+    await act(async () => player.emit('playToEnd'));
+    expect(player.source).toBe(parts[1]);
+    await act(async () => player.emit('playToEnd'));
+    expect(player.source).toBe(parts[2]);
+    expect(player.play).toHaveBeenCalledTimes(2);
+    await act(async () => player.emit('playToEnd'));
+    expect(player.source).toBe(parts[0]);
+    expect(player.play).toHaveBeenCalledTimes(2);
   });
 
   it('says plainly when a video was removed after a report, with nothing to play', async () => {

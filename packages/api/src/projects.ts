@@ -114,6 +114,11 @@ export type TierId = 'fast' | 'best';
 export interface TierEstimate {
   id: TierId;
   credits: number;
+  /**
+   * The video would cost more than one video may cost on this server for now: it cannot be
+   * made at this tier. A shorter scenario fits.
+   */
+  overLimit?: true;
 }
 
 export interface CostEstimate {
