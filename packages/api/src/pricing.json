@@ -1,0 +1,10 @@
+{
+  "$comment": "Provisional numbers (owner, 15 December 2026). They change here, not in code. Final prices come after the real cost is measured in phase 1 (plan section 8).",
+  "creditUsd": 0.1,
+  "trialCredits": 16,
+  "packs": [
+    { "id": "pack_30", "credits": 30 },
+    { "id": "pack_110", "credits": 110 },
+    { "id": "pack_240", "credits": 240 }
+  ]
+}

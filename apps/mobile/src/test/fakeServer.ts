@@ -2,11 +2,25 @@
  * A stand-in for the sign-in API, so the screens can be tested end to end without a network.
  * It answers like apps/studio/src/worker/routes/auth.ts does for a native client.
  */
-import type { AuthUser } from '@nasaq/api';
+import type { AuthUser, CreditsResponse } from '@nasaq/api';
 
 export const USER: AuthUser = { id: 'u1', phone: '0770 123 4567', name: null };
 export const TOKEN = 'a'.repeat(43);
 export const GOOD_CODE = '123456';
+
+/** What a new account has after its first sign-in: the trial credits. */
+export const NEW_ACCOUNT_CREDITS: CreditsResponse = {
+  balance: 16,
+  history: [
+    {
+      id: 'l1',
+      delta: 16,
+      reason: 'trial',
+      balanceAfter: 16,
+      createdAt: '2026-12-15T09:00:00.000Z',
+    },
+  ],
+};
 
 type Override = (path: string, init: RequestInit) => Response | undefined;
 
@@ -15,6 +29,8 @@ export interface FakeServer {
   /** Answer one path differently, e.g. to fail with an error code. */
   override(fn: Override): void;
   offline: boolean;
+  /** What /api/credits answers for a signed-in user. */
+  credits: CreditsResponse;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -22,7 +38,12 @@ const json = (body: unknown, status = 200) =>
 const fail = (code: string, status: number) => json({ error: { code } }, status);
 
 export function installFakeServer(): FakeServer {
-  const server: FakeServer = { calls: [], offline: false, override: () => undefined };
+  const server: FakeServer = {
+    calls: [],
+    offline: false,
+    override: () => undefined,
+    credits: NEW_ACCOUNT_CREDITS,
+  };
   let override: Override | undefined;
   server.override = (fn) => {
     override = fn;
@@ -51,6 +72,8 @@ export function installFakeServer(): FakeServer {
           : fail('WRONG_CODE', 400);
       case '/api/auth/me':
         return signedIn ? json({ user: USER }) : fail('SIGNED_OUT', 401);
+      case '/api/credits':
+        return signedIn ? json(server.credits) : fail('SIGNED_OUT', 401);
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':
       case '/api/auth/account':

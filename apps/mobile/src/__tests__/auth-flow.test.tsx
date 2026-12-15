@@ -73,7 +73,7 @@ describe('signing in', () => {
     expect(await screen.findByText(t('start.title'))).toBeTruthy();
     expect(router.getPathname()).toBe('/');
     expect(store.get('nasaq.session.token')).toBe(TOKEN);
-    expect(server.calls.at(-1)?.path).toBe('/api/auth/verify');
+    expect(server.calls.map((c) => c.path)).toContain('/api/auth/verify');
   });
 
   it('shows the server error for a wrong code and clears the boxes', async () => {
@@ -110,7 +110,9 @@ describe('a saved session', () => {
     server.offline = true;
     await renderRouter(app);
     expect(await screen.findByText(t('start.title'))).toBeTruthy();
-    await waitFor(() => expect(server.calls).toHaveLength(1));
+    await waitFor(() => expect(server.calls.map((c) => c.path)).toContain('/api/auth/me'));
+    // The balance can't load offline either, and says so without ending the session.
+    expect(await screen.findByText(t('auth.errors.network'))).toBeTruthy();
     expect(store.get('nasaq.session.token')).toBe(TOKEN);
   });
 
