@@ -1,0 +1,97 @@
+name: Mobile build
+
+# Builds an installable app on EAS (the owner's Expo account, free plan).
+# Run it by hand from the Actions tab. Needs the EXPO_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'android (an APK to install) — iOS needs an Apple developer account first'
+        type: choice
+        options: [android]
+        default: android
+      profile:
+        description: 'preview: talks to staging'
+        type: choice
+        options: [preview]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build
+  cancel-in-progress: false
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  EAS_CLI: eas-cli@28.3.1
+
+jobs:
+  build:
+    name: Build ${{ inputs.platform }} (${{ inputs.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the token is there
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is missing. Add it under Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+          npx --yes "$EAS_CLI" whoami
+
+      # app.config.ts is dynamic, so `eas init` can't write the project id into it. Link with a
+      # throwaway static config instead, then hand the id to app.config.ts through a file.
+      - name: Link the EAS project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          mv app.config.ts app.config.ts.keep
+          echo '{ "expo": { "name": "nasaq-studio", "slug": "nasaq-studio" } }' > app.json
+          npx --yes "$EAS_CLI" init --non-interactive --force --json > init.json
+          mv app.config.ts.keep app.config.ts
+          rm app.json
+          id=$(node -p "require('./init.json').projectId")
+          echo "$id" > .eas-project-id
+          rm init.json
+          echo "EAS project: $id" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build on EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes "$EAS_CLI" build \
+            --platform "${{ inputs.platform }}" \
+            --profile "${{ inputs.profile }}" \
+            --non-interactive --wait --json > build.json
+          node -e "
+            const [b] = require('./build.json');
+            const lines = [
+              'Build: ' + b.id,
+              'Status: ' + b.status,
+              'Page: https://expo.dev/accounts/' + (b.project?.ownerAccount?.name ?? '?') + '/projects/nasaq-studio/builds/' + b.id,
+              'File: ' + (b.artifacts && b.artifacts.buildUrl || 'none'),
+            ];
+            console.log(lines.join('\n'));
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
+          "
