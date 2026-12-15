@@ -1,6 +1,7 @@
 import { t } from '@nasaq/i18n';
 import { AdminPage } from './pages/AdminPage';
 import { DesignPage } from './pages/DesignPage';
+import { HelpPage } from './pages/HelpPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SignInPage } from './pages/SignInPage';
@@ -14,6 +15,8 @@ function Page({ pathname }: { pathname: string }) {
       return <AdminPage />;
     case '/design':
       return <DesignPage />;
+    case '/help':
+      return <HelpPage />;
     case '/sign-in':
       return <SignInPage />;
     default:
@@ -30,9 +33,14 @@ export function App() {
           <a href="/" onClick={onLinkClick} className="app-header__name">
             {t('app.name')}
           </a>
-          <a href="/sign-in" onClick={onLinkClick} className="app-header__link">
-            {t('account.title')}
-          </a>
+          <nav className="app-header__nav">
+            <a href="/help" onClick={onLinkClick} className="app-header__link">
+              {t('help.title')}
+            </a>
+            <a href="/sign-in" onClick={onLinkClick} className="app-header__link">
+              {t('account.title')}
+            </a>
+          </nav>
         </div>
       </header>
       <main className="page">

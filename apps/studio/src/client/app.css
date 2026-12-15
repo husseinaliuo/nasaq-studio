@@ -172,9 +172,26 @@
   align-items: center;
 }
 
-.app-header__link {
+.app-header__nav {
+  display: flex;
+  gap: var(--space-4);
   margin-inline-start: auto;
-  padding-inline-start: var(--space-4);
+}
+
+.app-header__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+/* Help page (task 1.11) */
+.help-list dt {
+  font-weight: 600;
+}
+
+.help-list dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-ink-muted);
 }
 
 /* Admin panel (task 1.8) */

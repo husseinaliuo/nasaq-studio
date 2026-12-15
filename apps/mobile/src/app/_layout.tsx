@@ -75,6 +75,7 @@ function Navigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="verify" />
       </Stack.Protected>
+      <Stack.Screen name="help" />
     </Stack>
   );
 }
