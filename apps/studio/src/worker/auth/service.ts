@@ -1,5 +1,5 @@
 import type { SqlDatabase } from '@nasaq/gateway';
-import type { OtpSender } from './otp-sender';
+import { OtpSendError, cleanProviderMessage, type OtpSender } from './otp-sender';
 
 /*
  * Phone sign-in rules (plan, section 6): a 6-digit code, valid 5 minutes, stored as a hash,
@@ -145,8 +145,32 @@ export class AuthService {
       .run();
     try {
       await this.d.sender.send(phone, code);
-    } catch {
+    } catch (err) {
+      await this.recordSendFailure(err);
       throw new AuthError('SEND_FAILED', 502);
+    }
+  }
+
+  /** Keeps the provider's reason (never the number or the code) for the owner to read. */
+  private async recordSendFailure(err: unknown) {
+    const status = err instanceof OtpSendError ? err.status : 0;
+    const message =
+      err instanceof OtpSendError
+        ? err.providerMessage
+        : cleanProviderMessage(err instanceof Error ? err.message : String(err));
+    console.error('Sign-in code not sent', status, message);
+    const at = this.now();
+    try {
+      await this.d.db
+        .prepare('INSERT INTO otp_send_failures (status, message, created_at) VALUES (?1, ?2, ?3)')
+        .bind(status, message, iso(at))
+        .run();
+      await this.d.db
+        .prepare('DELETE FROM otp_send_failures WHERE created_at < ?1')
+        .bind(iso(at - 7 * 24 * 60 * 60 * 1000))
+        .run();
+    } catch (dbErr) {
+      console.error('Could not record the send failure', dbErr);
     }
   }
 
