@@ -83,3 +83,97 @@ describe('the API client', () => {
     expect(init.headers).not.toHaveProperty('x-nasaq-client');
   });
 });
+
+describe('writing a scenario', () => {
+  const project = {
+    id: 'p1',
+    idea: 'فكرة',
+    status: 'draft',
+    characters: [],
+    shots: [],
+    createdAt: '2026-12-15T10:00:00.000Z',
+  };
+  const ndjson = (events: unknown[], split = 7) => {
+    const text = events.map((e) => `${JSON.stringify(e)}\n`).join('');
+    const bytes = new TextEncoder().encode(text);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // Cut anywhere, even inside a line or a letter, as a network does.
+        for (let i = 0; i < bytes.length; i += split) controller.enqueue(bytes.slice(i, i + split));
+        controller.close();
+      },
+    });
+    return new Response(body, { headers: { 'content-type': 'application/x-ndjson' } });
+  };
+
+  it('passes each preview on as it comes, then returns the draft', async () => {
+    const preview = { type: 'preview', answer: 1, title: 'انتظار', characters: [], lines: [] };
+    const fetchMock = vi.fn(async () =>
+      ndjson([{ type: 'started', id: 'p1' }, preview, { type: 'done', project }]),
+    );
+    const api = createApiClient({
+      baseUrl: 'https://api.test',
+      fetch: fetchMock,
+      getToken: () => 't',
+    });
+    const previews: unknown[] = [];
+    const started: string[] = [];
+    const result = await api.projects.write('فكرة', {
+      onPreview: (p) => previews.push(p),
+      onStarted: (id) => started.push(id),
+    });
+    expect(result).toEqual({ ok: true, data: project });
+    expect(previews).toEqual([preview]);
+    expect(started).toEqual(['p1']);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.test/api/projects');
+    expect(JSON.parse(String(init.body))).toEqual({ idea: 'فكرة' });
+  });
+
+  it('returns the code of an error in the stream, with the saved project', async () => {
+    const refused = { ...project, status: 'refused', refusalReason: 'real_person' };
+    const api = createApiClient({
+      baseUrl: '',
+      fetch: async () => ndjson([{ type: 'error', code: 'SCENARIO_REFUSED', project: refused }]),
+    });
+    expect(await api.projects.write('فكرة')).toEqual({
+      ok: false,
+      code: 'SCENARIO_REFUSED',
+      project: refused,
+    });
+  });
+
+  it('returns a plain error, and calls a stream that stops early a network failure', async () => {
+    const limited = createApiClient({
+      baseUrl: '',
+      fetch: async () => Response.json({ error: { code: 'TOO_MANY_SCENARIOS' } }, { status: 429 }),
+    });
+    expect(await limited.projects.write('فكرة')).toEqual({
+      ok: false,
+      code: 'TOO_MANY_SCENARIOS',
+      status: 429,
+    });
+    const cut = createApiClient({
+      baseUrl: '',
+      fetch: async () => ndjson([{ type: 'started', id: 'p1' }]),
+    });
+    expect(await cut.projects.write('فكرة')).toEqual({ ok: false, code: 'network' });
+  });
+
+  it('keeps the problems of each line when an edit is refused', async () => {
+    const problems = [{ n: 2, code: 'TOO_LONG', seconds: 4, needsSeconds: 6.1, maxWords: 5 }];
+    const fetchMock = vi.fn(async () =>
+      Response.json({ error: { code: 'INVALID_LINES', problems } }, { status: 400 }),
+    );
+    const api = createApiClient({ baseUrl: '', fetch: fetchMock });
+    expect(await api.projects.editLines('p1', [{ n: 2, line: 'طويلة' }])).toEqual({
+      ok: false,
+      code: 'INVALID_LINES',
+      status: 400,
+      problems,
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/projects/p1/lines');
+    expect(init.method).toBe('PATCH');
+  });
+});

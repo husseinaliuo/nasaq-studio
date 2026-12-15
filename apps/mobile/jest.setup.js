@@ -24,3 +24,6 @@ jest.mock('expo-font', () => ({
   ...jest.requireActual('expo-font'),
   useFonts: () => [true, null],
 }));
+
+// The streaming fetch goes through the same fake server as every other call.
+jest.mock('expo/fetch', () => ({ fetch: (...args) => global.fetch(...args) }));

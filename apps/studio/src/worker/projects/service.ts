@@ -1,0 +1,164 @@
+import type { ProjectStatus, ProjectView, ScenarioRefusalReason, TierEstimate } from '@nasaq/api';
+import type { SqlDatabase } from '@nasaq/gateway';
+import { maxWords, type Scenario, type Template } from '@nasaq/scenario';
+
+/** A scenario still "writing" after this long was cut off (the Worker stopped): shown as failed. */
+export const WRITING_TIMEOUT_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface Row {
+  id: string;
+  user_id: string;
+  idea: string;
+  template_id: string;
+  dialect_id: string;
+  status: ProjectStatus;
+  scenario_json: string | null;
+  refusal_reason: string | null;
+  created_at: string;
+}
+
+export interface Project {
+  id: string;
+  userId: string;
+  idea: string;
+  templateId: string;
+  dialectId: string;
+  status: ProjectStatus;
+  scenario?: Scenario;
+  refusalReason?: ScenarioRefusalReason;
+  createdAt: string;
+}
+
+export interface ProjectDeps {
+  db: SqlDatabase;
+  now?: () => number;
+}
+
+/** Projects in D1. Every read and write is scoped to its owner. */
+export class ProjectService {
+  private readonly now: () => number;
+  constructor(private readonly d: ProjectDeps) {
+    this.now = d.now ?? Date.now;
+  }
+
+  private iso() {
+    return new Date(this.now()).toISOString();
+  }
+
+  /** Scenarios started by the user in the last 24 hours. */
+  async writtenToday(userId: string): Promise<number> {
+    const since = new Date(this.now() - DAY_MS).toISOString();
+    const row = await this.d.db
+      .prepare('SELECT COUNT(*) AS n FROM projects WHERE user_id = ?1 AND created_at > ?2')
+      .bind(userId, since)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
+  async start(p: { userId: string; idea: string; templateId: string; dialectId: string }) {
+    const id = crypto.randomUUID();
+    const at = this.iso();
+    await this.d.db
+      .prepare(
+        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'writing', ?6, ?6)`,
+      )
+      .bind(id, p.userId, p.idea, p.templateId, p.dialectId, at)
+      .run();
+    return id;
+  }
+
+  /** Ends the writing, with what it cost and how long it took. */
+  async finish(
+    id: string,
+    end:
+      | { status: 'draft'; scenario: Scenario }
+      | { status: 'refused'; reason: ScenarioRefusalReason }
+      | { status: 'failed' },
+    spend: { costUsd: number; ms: number },
+  ) {
+    await this.d.db
+      .prepare(
+        `UPDATE projects SET status = ?2, scenario_json = ?3, refusal_reason = ?4,
+           writer_cost_usd = ?5, writer_ms = ?6, updated_at = ?7
+         WHERE id = ?1 AND status = 'writing'`,
+      )
+      .bind(
+        id,
+        end.status,
+        end.status === 'draft' ? JSON.stringify(end.scenario) : null,
+        end.status === 'refused' ? end.reason : null,
+        spend.costUsd,
+        Math.round(spend.ms),
+        this.iso(),
+      )
+      .run();
+  }
+
+  async get(userId: string, id: string): Promise<Project | null> {
+    const row = await this.d.db
+      .prepare('SELECT * FROM projects WHERE id = ?1 AND user_id = ?2')
+      .bind(id, userId)
+      .first<Row>();
+    if (!row) return null;
+    const stale =
+      row.status === 'writing' && this.now() - Date.parse(row.created_at) > WRITING_TIMEOUT_MS;
+    return {
+      id: row.id,
+      userId: row.user_id,
+      idea: row.idea,
+      templateId: row.template_id,
+      dialectId: row.dialect_id,
+      status: stale ? 'failed' : row.status,
+      ...(row.scenario_json ? { scenario: JSON.parse(row.scenario_json) as Scenario } : {}),
+      ...(row.refusal_reason ? { refusalReason: row.refusal_reason as ScenarioRefusalReason } : {}),
+      createdAt: row.created_at,
+    };
+  }
+
+  /** Saves edited lines. Only a draft changes; false when it is gone or no longer a draft. */
+  async saveScenario(userId: string, id: string, scenario: Scenario): Promise<boolean> {
+    const result = await this.d.db
+      .prepare(
+        `UPDATE projects SET scenario_json = ?3, updated_at = ?4
+         WHERE id = ?1 AND user_id = ?2 AND status = 'draft'`,
+      )
+      .bind(id, userId, JSON.stringify(scenario), this.iso())
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  }
+}
+
+/** What the app sees of a project: the Arabic text and lengths, never the English prompts. */
+export function projectView(
+  project: Project,
+  template: Template,
+  estimate?: { tiers: TierEstimate[]; balance: number },
+): ProjectView {
+  const s = project.scenario;
+  return {
+    id: project.id,
+    idea: project.idea,
+    status: project.status,
+    ...(s ? { title: s.title, logline: s.logline, totalSeconds: s.totalSeconds } : {}),
+    characters: s ? s.characters.map((c) => ({ id: c.id, name: c.name })) : [],
+    shots: s
+      ? s.shots.map((shot) =>
+          shot.kind === 'talk'
+            ? {
+                n: shot.n,
+                kind: 'talk' as const,
+                seconds: shot.seconds,
+                speaker: shot.speaker,
+                line: shot.line,
+                maxWords: maxWords(template, shot.seconds),
+              }
+            : { n: shot.n, kind: 'silent' as const, seconds: shot.seconds },
+        )
+      : [],
+    ...(project.refusalReason ? { refusalReason: project.refusalReason } : {}),
+    ...(estimate && project.status === 'draft' ? { estimate } : {}),
+    createdAt: project.createdAt,
+  };
+}

@@ -8,6 +8,14 @@ export interface Pricing {
   trialCredits: number;
   /** Credit packs, sold in the stores later (in-app purchase). */
   packs: { id: string; credits: number }[];
+  /** Credits = ceil(model cost × markup / creditUsd). Provisional until the owner confirms. */
+  markup: number;
+  /** The two quality choices shown before generating: which video model and resolution. */
+  tiers: { id: 'fast' | 'best'; videoModel: string; resolution: '480p' | '720p' | '1080p' }[];
+  /** The model that makes each shot's first frame. */
+  imageModel: string;
+  /** Scenarios one user may have written in 24 hours (each costs a few cents of Claude). */
+  scenarioDailyLimit: number;
 }
 
 /** The provisional prices from pricing.json. Changing them is a change to that file only. */
@@ -15,6 +23,10 @@ export const PRICING: Pricing = {
   creditUsd: pricingFile.creditUsd,
   trialCredits: pricingFile.trialCredits,
   packs: pricingFile.packs,
+  markup: pricingFile.markup,
+  tiers: pricingFile.tiers as Pricing['tiers'],
+  imageModel: pricingFile.imageModel,
+  scenarioDailyLimit: pricingFile.scenarioDailyLimit,
 };
 
 /** Why a line is in the ledger. */

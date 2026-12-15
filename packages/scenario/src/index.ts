@@ -27,6 +27,7 @@ export {
   REFUSAL_REASONS,
   countWords,
   maxWords,
+  speechSeconds,
   outputJsonSchema,
   readScenario,
   type Beat,
@@ -49,3 +50,15 @@ export {
   type WriteOutcome,
 } from './write';
 export { SCENE_TEST, sceneImagePrompt, scenePrompt, sceneSeconds } from './scene';
+export {
+  LINE_MAX_CHARS,
+  LINE_PROBLEMS,
+  applyLineEdits,
+  cleanLine,
+  lineProblems,
+  type LineEdit,
+  type LineEditResult,
+  type LineProblem,
+  type LineProblemCode,
+} from './edit';
+export { parsePartialJson, previewScenario, type ScenarioPreview } from './partial';

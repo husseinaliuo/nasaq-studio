@@ -2,7 +2,7 @@
  * A stand-in for the sign-in API, so the screens can be tested end to end without a network.
  * It answers like apps/studio/src/worker/routes/auth.ts does for a native client.
  */
-import type { AuthUser, CreditsResponse } from '@nasaq/api';
+import type { AuthUser, CreditsResponse, ProjectStreamEvent, ProjectView } from '@nasaq/api';
 
 export const USER: AuthUser = { id: 'u1', phone: '0770 123 4567', name: null };
 export const TOKEN = 'a'.repeat(43);
@@ -22,6 +22,67 @@ export const NEW_ACCOUNT_CREDITS: CreditsResponse = {
   ],
 };
 
+/** A draft as the server returns it after writing (the test fixture's scenario). */
+export const DRAFT: ProjectView = {
+  id: 'p1',
+  idea: 'واحد ينتظر الوطنية بعز الصيف',
+  status: 'draft',
+  title: 'انتظار الوطنية',
+  logline: 'عائلة تشغّل كل شي لحظة ما تجي الوطنية، فتطفي.',
+  totalSeconds: 15,
+  characters: [
+    { id: 'a', name: 'أبو حمودي' },
+    { id: 'b', name: 'حمودي' },
+  ],
+  shots: [
+    {
+      n: 1,
+      kind: 'talk',
+      seconds: 5,
+      speaker: 'a',
+      line: 'حمودي، الوطنية راح تجي هسه!',
+      maxWords: 6,
+    },
+    {
+      n: 2,
+      kind: 'talk',
+      seconds: 4,
+      speaker: 'b',
+      line: 'شغّلت المبردة والسبلت والغسالة!',
+      maxWords: 5,
+    },
+    { n: 3, kind: 'silent', seconds: 2 },
+    { n: 4, kind: 'talk', seconds: 4, speaker: 'a', line: 'إجت وشافتنا، ورجعت.', maxWords: 5 },
+  ],
+  estimate: {
+    tiers: [
+      { id: 'fast', credits: 14 },
+      { id: 'best', credits: 20 },
+    ],
+    balance: 16,
+  },
+  createdAt: '2026-12-15T10:00:00.000Z',
+};
+
+/** The stream POST /api/projects sends for DRAFT: two previews, then the draft. */
+export const WRITE_EVENTS: ProjectStreamEvent[] = [
+  { type: 'started', id: 'p1' },
+  { type: 'preview', answer: 1, characters: [], lines: [] },
+  {
+    type: 'preview',
+    answer: 1,
+    title: 'انتظار الوطنية',
+    characters: DRAFT.characters,
+    lines: [{ n: 1, speaker: 'a', line: 'حمودي، الوطنية راح تجي هسه!' }],
+  },
+  { type: 'done', project: DRAFT },
+];
+
+export const ndjson = (events: unknown[]) =>
+  new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(''), {
+    headers: { 'content-type': 'application/x-ndjson' },
+  });
+
 type Override = (path: string, init: RequestInit) => Response | undefined;
 
 export interface FakeServer {
@@ -31,6 +92,9 @@ export interface FakeServer {
   offline: boolean;
   /** What /api/credits answers for a signed-in user. */
   credits: CreditsResponse;
+  /** What POST /api/projects streams, and the saved project GET returns. */
+  writeEvents: ProjectStreamEvent[];
+  project: ProjectView;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -43,6 +107,8 @@ export function installFakeServer(): FakeServer {
     offline: false,
     override: () => undefined,
     credits: NEW_ACCOUNT_CREDITS,
+    writeEvents: WRITE_EVENTS,
+    project: DRAFT,
   };
   let override: Override | undefined;
   server.override = (fn) => {
@@ -74,6 +140,22 @@ export function installFakeServer(): FakeServer {
         return signedIn ? json({ user: USER }) : fail('SIGNED_OUT', 401);
       case '/api/credits':
         return signedIn ? json(server.credits) : fail('SIGNED_OUT', 401);
+      case '/api/projects':
+        return signedIn ? ndjson(server.writeEvents) : fail('SIGNED_OUT', 401);
+      case `/api/projects/${server.project.id}`:
+        return signedIn ? json({ project: server.project }) : fail('SIGNED_OUT', 401);
+      case `/api/projects/${server.project.id}/lines`: {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        const edits = (body as { lines: { n: number; line: string }[] }).lines;
+        server.project = {
+          ...server.project,
+          shots: server.project.shots.map((shot) => {
+            const edit = edits.find((e) => e.n === shot.n);
+            return edit ? { ...shot, line: edit.line } : shot;
+          }),
+        };
+        return json({ project: server.project });
+      }
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':
       case '/api/auth/account':

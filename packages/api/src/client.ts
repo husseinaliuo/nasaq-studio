@@ -1,8 +1,68 @@
 import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } from './auth';
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
+import {
+  isProjectErrorCode,
+  type LineEdit,
+  type LineProblem,
+  type ProjectErrorCode,
+  type ProjectResponse,
+  type ProjectStreamEvent,
+  type ProjectView,
+  type ScenarioPreviewEvent,
+} from './projects';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: FailureCode; status?: number };
+
+export type ProjectFailureCode = FailureCode | ProjectErrorCode;
+export type ProjectResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      code: ProjectFailureCode;
+      status?: number;
+      /** INVALID_LINES: what is wrong with each line. */
+      problems?: LineProblem[];
+      /** SCENARIO_REFUSED or SCENARIO_FAILED: the project as saved (with the refusal reason). */
+      project?: ProjectView;
+    };
+
+const failureCode = (code: unknown): ProjectFailureCode =>
+  isAuthErrorCode(code) || isProjectErrorCode(code) ? code : 'server';
+
+/** Splits a stream of bytes into lines, as they come. */
+async function* lines(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let end = buffer.indexOf('\n');
+      while (end >= 0) {
+        yield buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        end = buffer.indexOf('\n');
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer) yield buffer;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export interface WriteScenarioOptions {
+  /** Each preview while the scenario is written. */
+  onPreview?: (preview: ScenarioPreviewEvent) => void;
+  /** The project's id as soon as it exists, so the app can come back to it. */
+  onStarted?: (id: string) => void;
+  /** Give up when nothing arrives for this long (the writer thinks before it writes). */
+  idleMs?: number;
+  signal?: AbortSignal;
+}
 
 export interface ApiClientOptions {
   /** Where the API lives, without a trailing slash. Empty for the same origin (the web app). */
@@ -12,6 +72,11 @@ export interface ApiClientOptions {
   /** Native apps identify themselves so the server returns the token instead of a cookie. */
   native?: boolean;
   fetch?: typeof fetch;
+  /**
+   * For the scenario stream only: a fetch whose answer body can be read as it arrives (React
+   * Native's own fetch can't; expo/fetch can). Defaults to `fetch`.
+   */
+  streamFetch?: typeof fetch;
   /** Give up after this long, so a dead connection does not leave a spinner forever. */
   timeoutMs?: number;
 }
@@ -21,15 +86,20 @@ export function createApiClient(options: ApiClientOptions) {
   const doFetch = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const timeoutMs = options.timeoutMs ?? 20_000;
 
+  async function headersFor(hasBody: boolean, accept = 'application/json') {
+    const headers: Record<string, string> = { accept };
+    if (hasBody) headers['content-type'] = 'application/json';
+    if (options.native) headers[CLIENT_HEADER] = NATIVE_CLIENT;
+    const token = options.getToken ? await options.getToken() : null;
+    if (token) headers.authorization = `Bearer ${token}`;
+    return headers;
+  }
+
   async function call<T>(
     path: string,
     init: { method: string; body?: unknown },
   ): Promise<Result<T>> {
-    const headers: Record<string, string> = { accept: 'application/json' };
-    if (init.body !== undefined) headers['content-type'] = 'application/json';
-    if (options.native) headers[CLIENT_HEADER] = NATIVE_CLIENT;
-    const token = options.getToken ? await options.getToken() : null;
-    if (token) headers.authorization = `Bearer ${token}`;
+    const headers = await headersFor(init.body !== undefined);
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -58,6 +128,114 @@ export function createApiClient(options: ApiClientOptions) {
     return { ok: true, data: body as T };
   }
 
+  /** Like call(), keeping the project error codes and the line problems. */
+  async function projectCall<T>(
+    path: string,
+    init: { method: string; body?: unknown },
+  ): Promise<ProjectResult<T>> {
+    const headers = await headersFor(init.body !== undefined);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res: Response;
+    try {
+      const request = {
+        method: init.method,
+        headers,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        credentials: options.native ? 'omit' : 'same-origin',
+        signal: controller.signal,
+      } as RequestInit;
+      res = await doFetch(`${options.baseUrl}/api${path}`, request);
+    } catch {
+      return { ok: false, code: 'network' };
+    } finally {
+      clearTimeout(timer);
+    }
+    const body = (await res.json().catch(() => null)) as {
+      error?: { code?: unknown; problems?: LineProblem[] };
+    } | null;
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: failureCode(body?.error?.code),
+        status: res.status,
+        ...(body?.error?.problems ? { problems: body.error.problems } : {}),
+      };
+    }
+    if (body === null) return { ok: false, code: 'server', status: res.status };
+    return { ok: true, data: body as T };
+  }
+
+  /**
+   * Writes a scenario for an idea, calling onPreview as it is written, and returns the draft.
+   * Needs a fetch that streams the body (expo/fetch in the app); without one, the previews all
+   * come at the end.
+   */
+  async function writeScenario(
+    idea: string,
+    o: WriteScenarioOptions = {},
+  ): Promise<ProjectResult<ProjectView>> {
+    const headers = await headersFor(true, 'application/x-ndjson, application/json');
+    const controller = new AbortController();
+    const idleMs = o.idleMs ?? 120_000;
+    let timer = setTimeout(() => controller.abort(), idleMs);
+    const awake = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), idleMs);
+    };
+    const stop = () => controller.abort();
+    o.signal?.addEventListener('abort', stop);
+    try {
+      const request = {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ idea }),
+        credentials: options.native ? 'omit' : 'same-origin',
+        signal: controller.signal,
+      } as RequestInit;
+      const res = await (options.streamFetch ?? doFetch)(
+        `${options.baseUrl}/api/projects`,
+        request,
+      );
+      const type = res.headers.get('content-type') ?? '';
+      if (!res.ok || !type.includes('ndjson')) {
+        const body = (await res.json().catch(() => null)) as { error?: { code?: unknown } } | null;
+        return {
+          ok: false,
+          code: res.ok ? 'server' : failureCode(body?.error?.code),
+          status: res.status,
+        };
+      }
+      const source = res.body ? lines(res.body) : (await res.text()).split('\n');
+      for await (const line of source) {
+        awake();
+        if (!line.trim()) continue;
+        let event: ProjectStreamEvent;
+        try {
+          event = JSON.parse(line) as ProjectStreamEvent;
+        } catch {
+          continue;
+        }
+        if (event.type === 'started') o.onStarted?.(event.id);
+        else if (event.type === 'preview') o.onPreview?.(event);
+        else if (event.type === 'done') return { ok: true, data: event.project };
+        else if (event.type === 'error') {
+          return {
+            ok: false,
+            code: failureCode(event.code),
+            ...(event.project ? { project: event.project } : {}),
+          };
+        }
+      }
+      return { ok: false, code: 'network' };
+    } catch {
+      return { ok: false, code: 'network' };
+    } finally {
+      clearTimeout(timer);
+      o.signal?.removeEventListener('abort', stop);
+    }
+  }
+
   return {
     auth: {
       requestCode: (phone: string) =>
@@ -73,6 +251,17 @@ export function createApiClient(options: ApiClientOptions) {
     credits: {
       /** The balance and the newest history lines. */
       get: () => call<CreditsResponse>('/credits', { method: 'GET' }),
+    },
+    projects: {
+      write: writeScenario,
+      get: (id: string) =>
+        projectCall<ProjectResponse>(`/projects/${encodeURIComponent(id)}`, { method: 'GET' }),
+      /** Saves changed lines; INVALID_LINES lists what is wrong with each. */
+      editLines: (id: string, edits: LineEdit[]) =>
+        projectCall<ProjectResponse>(`/projects/${encodeURIComponent(id)}/lines`, {
+          method: 'PATCH',
+          body: { lines: edits },
+        }),
     },
   };
 }

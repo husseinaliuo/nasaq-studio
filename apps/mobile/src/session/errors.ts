@@ -1,8 +1,21 @@
-import type { FailureCode } from '@nasaq/api';
+import {
+  IDEA_MAX_CHARS,
+  isProjectErrorCode,
+  type FailureCode,
+  type ProjectFailureCode,
+} from '@nasaq/api';
 import { t, type MessageKey } from '@nasaq/i18n';
 
 /** What to tell the user for a failed call: what happened and what to do next. */
 export function errorMessage(code: FailureCode): string {
   if (code === 'SIGNED_OUT') return t('auth.sessionExpired');
   return t(`auth.errors.${code}` as MessageKey);
+}
+
+/** The same for the project calls, which add their own codes. */
+export function projectErrorMessage(code: ProjectFailureCode): string {
+  if (isProjectErrorCode(code)) {
+    return t(`project.errors.${code}` as MessageKey, { max: IDEA_MAX_CHARS });
+  }
+  return errorMessage(code);
 }

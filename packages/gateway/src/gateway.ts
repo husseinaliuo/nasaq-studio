@@ -158,9 +158,20 @@ export class Gateway {
     if (!provider)
       throw new GatewayError('PROVIDER_NOT_CONFIGURED', `No key for ${model.provider}`);
 
+    // A streamed answer that has started is not sent again: the reader has seen part of it.
+    let streamed = false;
+    const sent: TextRequest = request.onText
+      ? {
+          ...request,
+          onText: (delta) => {
+            streamed = true;
+            request.onText!(delta);
+          },
+        }
+      : request;
     for (let attempt = 1; ; attempt += 1) {
       try {
-        const answer = await provider.complete(model.model, request);
+        const answer = await provider.complete(model.model, sent);
         const result: TextResult = {
           ...answer,
           modelId: model.id,
@@ -171,7 +182,10 @@ export class Gateway {
         return result;
       } catch (err) {
         const again =
-          err instanceof GatewayError && err.retryable && attempt < this.maxSubmitAttempts;
+          !streamed &&
+          err instanceof GatewayError &&
+          err.retryable &&
+          attempt < this.maxSubmitAttempts;
         if (!again) throw err;
         await this.sleep(err.retryAfterMs ?? 1000 * 2 ** (attempt - 1));
       }
