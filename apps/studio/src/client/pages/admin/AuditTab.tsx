@@ -4,7 +4,13 @@ import { admin } from '../../admin';
 import { Failed, when } from './Failed';
 import { useCall } from './useCall';
 
-const KNOWN = new Set(['report_hide', 'report_dismiss', 'generation_hide']);
+const KNOWN = new Set([
+  'report_hide',
+  'report_dismiss',
+  'generation_hide',
+  'user_suspend',
+  'user_reinstate',
+]);
 const actionText = (action: string) => {
   const key = action.replace('.', '_');
   return t(`admin.audit.actions.${KNOWN.has(key) ? key : 'other'}` as MessageKey);

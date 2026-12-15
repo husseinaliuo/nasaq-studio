@@ -3,10 +3,11 @@ import { t } from '@nasaq/i18n';
 import { Alert, Button, Card, Spinner } from '@nasaq/ui';
 import { useState } from 'react';
 import { admin } from '../../admin';
+import { AccountControl } from './AccountControl';
 import { Failed, when } from './Failed';
 import { useCall } from './useCall';
 
-export function ReportsTab() {
+export function ReportsTab({ canSuspend }: { canSuspend: boolean }) {
   const [status, setStatus] = useState<'open' | 'reviewed'>('open');
   const { state, reload } = useCall(() => admin.reports(status), status);
   const [notice, setNotice] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export function ReportsTab() {
             <ReportCard
               key={r.id}
               report={r}
+              canSuspend={canSuspend}
               onDecided={() => {
                 setNotice(t('admin.reports.decided'));
                 reload();
@@ -52,7 +54,15 @@ export function ReportsTab() {
   );
 }
 
-function ReportCard({ report: r, onDecided }: { report: AdminReport; onDecided: () => void }) {
+function ReportCard({
+  report: r,
+  canSuspend,
+  onDecided,
+}: {
+  report: AdminReport;
+  canSuspend: boolean;
+  onDecided: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<ReportDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +88,9 @@ function ReportCard({ report: r, onDecided }: { report: AdminReport; onDecided: 
         ) : (
           <>
             <p dir="auto">{t('admin.reports.owner', { phone: g.ownerPhone })}</p>
+            {g.ownerStatus === 'suspended' && (
+              <p className="muted">{t('admin.account.ownerSuspended')}</p>
+            )}
             {g.videoUrl ? (
               <video className="admin-video" src={g.videoUrl} controls preload="metadata" />
             ) : (
@@ -91,6 +104,9 @@ function ReportCard({ report: r, onDecided }: { report: AdminReport; onDecided: 
                 {g.prompt}
               </p>
             </details>
+            {canSuspend && (
+              <AccountControl userId={g.ownerId} status={g.ownerStatus} onChanged={onDecided} />
+            )}
           </>
         )}
         {error && <Alert tone="danger">{error}</Alert>}

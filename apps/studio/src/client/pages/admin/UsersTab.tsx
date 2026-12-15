@@ -2,10 +2,11 @@ import { t } from '@nasaq/i18n';
 import { Button, Card, Spinner, TextField } from '@nasaq/ui';
 import { useState, type FormEvent } from 'react';
 import { admin } from '../../admin';
+import { AccountControl } from './AccountControl';
 import { Failed, when } from './Failed';
 import { useCall } from './useCall';
 
-export function UsersTab() {
+export function UsersTab({ canSuspend }: { canSuspend: boolean }) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -56,7 +57,9 @@ export function UsersTab() {
                       {open === u.id ? t('admin.users.close') : t('admin.users.open')}
                     </Button>
                   </div>
-                  {open === u.id && <UserDetail id={u.id} />}
+                  {open === u.id && (
+                    <UserDetail id={u.id} canSuspend={canSuspend} onChanged={reload} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -66,14 +69,33 @@ export function UsersTab() {
   );
 }
 
-function UserDetail({ id }: { id: string }) {
-  const { state, reload } = useCall(() => admin.user(id), id);
+function UserDetail({
+  id,
+  canSuspend,
+  onChanged,
+}: {
+  id: string;
+  canSuspend: boolean;
+  onChanged: () => void;
+}) {
+  const [version, setVersion] = useState(0);
+  const { state, reload } = useCall(() => admin.user(id), `${id}:${version}`);
   if (state.kind === 'loading') return <Spinner />;
   if (state.kind === 'error') return <Failed network={state.network} retry={reload} />;
   const u = state.data.user;
   return (
     <div className="stack admin-detail">
       <p>{t('admin.users.projects', { count: u.projects })}</p>
+      {canSuspend && u.role === 'user' && (
+        <AccountControl
+          userId={u.id}
+          status={u.status === 'suspended' ? 'suspended' : 'active'}
+          onChanged={() => {
+            setVersion((v) => v + 1);
+            onChanged();
+          }}
+        />
+      )}
       <h4>{t('admin.users.history')}</h4>
       {u.history.length === 0 ? (
         <p className="muted">{t('admin.users.noHistory')}</p>

@@ -5,16 +5,18 @@ import { useEffect, useState } from 'react';
 import { admin } from '../admin';
 import { onLinkClick } from '../router';
 import { AuditTab } from './admin/AuditTab';
+import { JobsTab } from './admin/JobsTab';
 import { OverviewTab } from './admin/OverviewTab';
 import { ReportsTab } from './admin/ReportsTab';
 import { UsersTab } from './admin/UsersTab';
 
-type Tab = 'overview' | 'reports' | 'users' | 'audit';
+type Tab = 'overview' | 'reports' | 'users' | 'jobs' | 'audit';
 
 const allowed = (role: StaffRole): Tab[] => [
   'overview',
   ...((STAFF_CAN.reports as readonly StaffRole[]).includes(role) ? (['reports'] as const) : []),
   ...((STAFF_CAN.accounts as readonly StaffRole[]).includes(role) ? (['users'] as const) : []),
+  ...((STAFF_CAN.jobs as readonly StaffRole[]).includes(role) ? (['jobs'] as const) : []),
   ...((STAFF_CAN.audit as readonly StaffRole[]).includes(role) ? (['audit'] as const) : []),
 ];
 
@@ -81,6 +83,7 @@ export function AdminPage() {
   }
 
   const tabs = allowed(load.role);
+  const canSuspend = (STAFF_CAN.suspend as readonly StaffRole[]).includes(load.role);
   return (
     <div className="admin">
       <div className="page-intro">
@@ -101,8 +104,9 @@ export function AdminPage() {
         ))}
       </nav>
       {tab === 'overview' && <OverviewTab />}
-      {tab === 'reports' && <ReportsTab />}
-      {tab === 'users' && <UsersTab />}
+      {tab === 'reports' && <ReportsTab canSuspend={canSuspend} />}
+      {tab === 'users' && <UsersTab canSuspend={canSuspend} />}
+      {tab === 'jobs' && <JobsTab />}
       {tab === 'audit' && <AuditTab />}
     </div>
   );
