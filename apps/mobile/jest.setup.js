@@ -53,3 +53,11 @@ jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(async () => true),
   shareAsync: jest.fn(async () => undefined),
 }));
+
+// The phone's notifications: off unless a test turns them on.
+jest.mock('@/push/device', () => ({
+  VIDEO_CHANNEL: 'videos',
+  phonePush: jest.fn(async () => null),
+  showWhileOpen: jest.fn(),
+  onTap: jest.fn(() => () => undefined),
+}));

@@ -1,6 +1,8 @@
 import type { GenerationFailure, GenerationStatus, GenerationView, TierId } from '@nasaq/api';
 import { isTerminal, type JobRecord, type SqlDatabase, type SubmitRequest } from '@nasaq/gateway';
 import { CreditError, CreditService } from '../credits/service';
+import { t } from '@nasaq/i18n';
+import type { PushMessage } from '../push/service';
 import type { GenerationPlan } from './plan';
 
 /*
@@ -303,10 +305,16 @@ export interface VideoStore {
 
 export type CheckResult = 'pending' | 'done' | GenerationFailure;
 
+/** Sends a notification to every phone of a user (PushService). */
+export interface PushSender {
+  send(userId: string, message: PushMessage): Promise<number>;
+}
+
 export interface RunnerDeps extends GenerationDeps {
   gateway: MediaGateway;
   store: VideoStore;
   fetch?: typeof fetch;
+  push?: PushSender;
 }
 
 /** The spend ledger groups each generation's model costs under this name. */
@@ -411,5 +419,21 @@ export class GenerationRunner extends GenerationService {
       httpMetadata: { contentType: 'video/mp4' },
     });
     await this.finish(id, key, image.costUsd + video.costUsd);
+  }
+
+  /**
+   * Tells the user's phones that the video is ready, or that it failed and the credits are back.
+   * The message holds no words of the user's scenario, only where to go when it is tapped.
+   */
+  async notify(id: string): Promise<void> {
+    if (!this.r.push) return;
+    const g = await this.must(id);
+    if (g.status !== 'done' && g.status !== 'failed') return;
+    const which = g.status === 'done' ? 'push.videoReady' : 'push.videoFailed';
+    await this.r.push.send(g.userId, {
+      title: t(`${which}.title`),
+      body: t(`${which}.body`),
+      data: { kind: 'generation', projectId: g.projectId, generationId: id },
+    });
   }
 }

@@ -22,6 +22,7 @@ import {
   Screen,
   TextField,
 } from '@/components';
+import { enablePush } from '@/push';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, radius, space, touchTarget } from '@/theme';
 
@@ -112,8 +113,11 @@ export default function ProjectScreen() {
     setStartError(null);
     const r = await api.projects.generate(project.id, chosen.id, { music });
     setStarting(false);
-    if (r.ok) router.push(`/generation/${r.data.generation.id}`);
-    else if (r.code === 'SIGNED_OUT') await expire();
+    if (r.ok) {
+      // The phone asks once whether it may say when the video is ready.
+      void enablePush(true);
+      router.push(`/generation/${r.data.generation.id}`);
+    } else if (r.code === 'SIGNED_OUT') await expire();
     else setStartError(projectErrorMessage(r.code));
   }
 

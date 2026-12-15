@@ -28,6 +28,17 @@ const EAS_PROJECT_ID =
   process.env.EAS_PROJECT_ID ??
   (existsSync(projectIdFile) ? readFileSync(projectIdFile, 'utf8').trim() : undefined);
 
+/*
+ * Android notifications go through Firebase (FCM): the owner's google-services.json for this
+ * app, kept on expo.dev as a file variable named GOOGLE_SERVICES_JSON (EAS hands the build its
+ * path). A local copy next to this file also works and is never committed. Without either, the
+ * app builds and runs, only without notifications on Android.
+ */
+const localGoogleServices = join(__dirname, 'google-services.json');
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ??
+  (existsSync(localGoogleServices) ? './google-services.json' : undefined);
+
 // The page colour of the dark theme (packages/ui tokens): the icon, splash and window behind the app.
 const BRAND = { surface: '#0f0f10' } as const;
 
@@ -88,12 +99,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   plugins: [
     'expo-router',
     'expo-secure-store',
     // The phone's own video player, for finished videos.
     'expo-video',
+    // "Your video is ready": the app asks the phone's permission when a video starts.
+    ['expo-notifications', { defaultChannel: 'videos' }],
     // Photos of characters, picked from the library only: no camera, no microphone.
     [
       'expo-image-picker',
