@@ -13,7 +13,9 @@ const REPORT: AdminReport = {
   reporterPhone: '0770 123 4567',
   generation: {
     id: 'g1',
+    ownerId: 'u2',
     ownerPhone: '0780 123 4567',
+    ownerStatus: 'active',
     status: 'done',
     hidden: false,
     prompt: 'a man waits for the power',
@@ -165,5 +167,61 @@ describe('the admin panel', () => {
     expect(await screen.findByText(t('admin.users.projects', { count: 1 }))).toBeTruthy();
     expect(screen.getByText('trial')).toBeTruthy();
     expect(screen.getByText(t('admin.users.noVideos'))).toBeTruthy();
+  });
+
+  it('stops the owner of a reported video only with a reason and a second press', async () => {
+    const calls = serve({
+      '/api/admin/me': { body: { role: 'moderator' } },
+      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/reports': { body: { reports: [REPORT] } },
+      '/api/admin/users/u2/status': { body: { ok: true } },
+    });
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByText(t('admin.tabs.reports')));
+    fireEvent.click(await screen.findByRole('button', { name: t('admin.account.suspend') }));
+    fireEvent.click(screen.getByRole('button', { name: t('admin.account.confirmSuspend') }));
+    expect(await screen.findByText(t('admin.account.needReason'))).toBeTruthy();
+    expect(calls.some((c) => c.path.endsWith('/status'))).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(t('admin.account.reasonLabel')), {
+      target: { value: 'عنف متكرر' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: t('admin.account.confirmSuspend') }));
+    expect(await screen.findByText(t('admin.reports.decided'))).toBeTruthy();
+    expect(calls.find((c) => c.path.endsWith('/status'))).toMatchObject({
+      method: 'POST',
+      body: { status: 'suspended', reason: 'عنف متكرر' },
+    });
+  });
+
+  it('shows support the videos that failed, with what went wrong', async () => {
+    serve({
+      '/api/admin/me': { body: { role: 'support' } },
+      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/jobs': {
+        body: {
+          jobs: [
+            {
+              id: 'g9',
+              ownerPhone: '0770 123 4567',
+              status: 'failed',
+              stuck: false,
+              failure: 'timed_out',
+              videoModel: 'hf-wan-3.0-i2v',
+              credits: 23,
+              costUsd: 0,
+              createdAt: '2026-12-15T09:00:00.000Z',
+            },
+          ],
+        },
+      },
+    });
+    render(<AdminPage />);
+    expect(screen.queryByText(t('admin.tabs.reports'))).toBeNull();
+    fireEvent.click(await screen.findByText(t('admin.tabs.jobs')));
+    expect(
+      await screen.findByText(`${t('admin.jobs.failed')}: ${t('generation.failed.timed_out')}`),
+    ).toBeTruthy();
+    expect(screen.getByText(t('admin.jobs.model', { model: 'hf-wan-3.0-i2v' }))).toBeTruthy();
   });
 });

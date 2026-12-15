@@ -1,5 +1,5 @@
 /** The admin API (/api/admin, task 1.8): what the team sees and does. Not used by the app. */
-import type { GenerationStatus, ReportReason } from './generations';
+import type { GenerationFailure, GenerationStatus, ReportReason } from './generations';
 
 export type StaffRole = 'support' | 'moderator' | 'admin';
 
@@ -8,6 +8,10 @@ export const STAFF_CAN = {
   accounts: ['support', 'admin'],
   reports: ['moderator', 'admin'],
   audit: ['admin'],
+  /** Stopping an account that breaks the rules (section 10), and letting it back in. */
+  suspend: ['moderator', 'admin'],
+  /** Videos that failed or seem stuck, to see what the provider said. */
+  jobs: ['support', 'admin'],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export const isStaffRole = (role: unknown): role is StaffRole =>
@@ -53,7 +57,9 @@ export interface AdminReport {
   reporterPhone: string;
   generation: {
     id: string;
+    ownerId: string;
     ownerPhone: string;
+    ownerStatus: AccountStatus;
     status: GenerationStatus;
     hidden: boolean;
     /** The scene as the model was asked to make it. */
@@ -73,4 +79,23 @@ export interface AdminAuditEntry {
   targetType: string;
   targetId: string;
   createdAt: string;
+}
+
+export type AccountStatus = 'active' | 'suspended';
+
+/** How long a video may run before the panel lists it as stuck. */
+export const STUCK_AFTER_MINUTES = 30;
+
+export interface AdminJob {
+  id: string;
+  ownerPhone: string;
+  status: GenerationStatus;
+  stuck: boolean;
+  failure?: GenerationFailure;
+  /** The model's name as the provider knows it, for asking them about it. */
+  videoModel: string;
+  credits: number;
+  costUsd: number;
+  createdAt: string;
+  finishedAt?: string;
 }

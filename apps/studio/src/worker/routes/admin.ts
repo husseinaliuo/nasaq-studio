@@ -2,6 +2,7 @@ import {
   isStaffRole,
   STAFF_CAN,
   type AdminAuditEntry,
+  type AdminJob,
   type AdminOverview,
   type AdminReport,
   type AdminUserDetail,
@@ -75,12 +76,14 @@ export function createAdminRoutes(options: { now?: () => number } = {}) {
     const at = now();
     const rows = await s.service.reports(status);
     const reports: AdminReport[] = await Promise.all(
-      rows.map(async ({ report, generation: g, ownerPhone }) => ({
+      rows.map(async ({ report, generation: g, ownerPhone, ownerStatus }) => ({
         ...report,
         generation: g
           ? {
               id: g.id,
+              ownerId: g.userId,
               ownerPhone: ownerPhone ?? '',
+              ownerStatus,
               status: g.status,
               hidden: Boolean(g.hiddenAt),
               prompt: g.videoPrompt,
@@ -111,6 +114,41 @@ export function createAdminRoutes(options: { now?: () => number } = {}) {
       throw err;
     }
     return c.json({ ok: true });
+  });
+
+  admin.post('/users/:id/status', async (c) => {
+    const s = await staff(c, STAFF_CAN.suspend);
+    if ('error' in s) return s.error;
+    const body = (await c.req.json().catch(() => null)) as {
+      status?: unknown;
+      reason?: unknown;
+    } | null;
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (
+      (body?.status !== 'active' && body?.status !== 'suspended') ||
+      !reason ||
+      reason.length > 300
+    ) {
+      return c.json({ error: { code: 'INVALID_STATUS' } }, 400);
+    }
+    if (c.req.param('id') === s.user.id) {
+      return c.json({ error: { code: 'CANNOT_SUSPEND_STAFF' } }, 409);
+    }
+    try {
+      await s.service.setStatus(s.user.id, c.req.param('id'), body.status, reason);
+    } catch (err) {
+      if (err instanceof AdminError) {
+        return c.json({ error: { code: err.code } }, err.code === 'USER_NOT_FOUND' ? 404 : 409);
+      }
+      throw err;
+    }
+    return c.json({ ok: true });
+  });
+
+  admin.get('/jobs', async (c) => {
+    const s = await staff(c, STAFF_CAN.jobs);
+    if ('error' in s) return s.error;
+    return c.json<{ jobs: AdminJob[] }>({ jobs: await s.service.jobs() });
   });
 
   admin.get('/audit', async (c) => {

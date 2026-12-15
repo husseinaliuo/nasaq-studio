@@ -790,4 +790,94 @@ describe('the admin panel', () => {
     };
     expect(reviewed.reports).toEqual([expect.objectContaining({ status: 'reviewed' })]);
   });
+
+  it('stops an account that breaks the rules, signs it out, and lets it back in', async () => {
+    const { a, token } = await reported();
+    const moderator = await staff(a, 'moderator', '07802222222');
+    const support = await staff(a, 'support', '07801111111');
+    const { reports } = (await (await ask(a, moderator, '/admin/reports')).json()) as {
+      reports: { generation: { ownerId: string; ownerStatus: string } }[];
+    };
+    const ownerId = reports[0]!.generation.ownerId;
+    expect(reports[0]!.generation.ownerStatus).toBe('active');
+    const path = `/admin/users/${ownerId}/status`;
+
+    expect((await ask(a, support, path, 'POST', { status: 'suspended', reason: 'x' })).status).toBe(
+      403,
+    );
+    expect((await ask(a, moderator, path, 'POST', { status: 'suspended' })).status).toBe(400);
+    expect((await ask(a, moderator, path, 'POST', { status: 'gone', reason: 'x' })).status).toBe(
+      400,
+    );
+
+    const res = await ask(a, moderator, path, 'POST', { status: 'suspended', reason: 'عنف متكرر' });
+    expect(res.status).toBe(200);
+    // Signed out at once, and the code can't sign them back in.
+    expect((await ask(a, token, '/credits')).status).toBe(401);
+
+    // A team account is never stopped from the panel, nor your own.
+    const staffRow = await db
+      .prepare("SELECT id FROM users WHERE role = 'support'")
+      .first<{ id: string }>();
+    const own = await db
+      .prepare("SELECT id FROM users WHERE role = 'moderator'")
+      .first<{ id: string }>();
+    for (const id of [staffRow!.id, own!.id]) {
+      const refused = await ask(a, moderator, `/admin/users/${id}/status`, 'POST', {
+        status: 'suspended',
+        reason: 'x',
+      });
+      expect(refused.status).toBe(409);
+    }
+    expect(
+      (
+        await ask(a, moderator, '/admin/users/nope/status', 'POST', {
+          status: 'active',
+          reason: 'x',
+        })
+      ).status,
+    ).toBe(404);
+
+    expect(
+      (await ask(a, moderator, path, 'POST', { status: 'active', reason: 'خطأ' })).status,
+    ).toBe(200);
+    const admin = await staff(a, 'admin', '07803333333');
+    const { entries } = (await (await ask(a, admin, '/admin/audit')).json()) as {
+      entries: { action: string }[];
+    };
+    expect(entries.map((e) => e.action).sort()).toEqual(['user.reinstate', 'user.suspend']);
+    const row = await db
+      .prepare("SELECT after FROM audit_log WHERE action = 'user.suspend'")
+      .first<{ after: string }>();
+    expect(JSON.parse(row!.after)).toEqual({ status: 'suspended', reason: 'عنف متكرر' });
+  });
+
+  it('lists failed videos and those running too long', async () => {
+    const { a, generation } = await started();
+    const support = await staff(a, 'support', '07801111111');
+    const moderator = await staff(a, 'moderator', '07802222222');
+    expect((await ask(a, moderator, '/admin/jobs')).status).toBe(403);
+    const list = async () =>
+      (
+        (await (await ask(a, support, '/admin/jobs')).json()) as {
+          jobs: { id: string; stuck: boolean; failure?: string; videoModel: string }[];
+        }
+      ).jobs;
+    expect(await list()).toEqual([]);
+    now += 31 * 60_000;
+    expect(await list()).toEqual([
+      expect.objectContaining({
+        id: generation.id,
+        stuck: true,
+        videoModel: 'hf-kling-4.5-preview-i2v',
+      }),
+    ]);
+    await db
+      .prepare("UPDATE generations SET status = 'failed', failure = 'blocked' WHERE id = ?1")
+      .bind(generation.id)
+      .run();
+    expect(await list()).toEqual([
+      expect.objectContaining({ id: generation.id, stuck: false, failure: 'blocked' }),
+    ]);
+  });
 });

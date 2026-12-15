@@ -380,7 +380,8 @@
       "overview": "الأرقام",
       "reports": "البلاغات",
       "users": "الحسابات",
-      "audit": "السجل"
+      "audit": "السجل",
+      "jobs": "المهام"
     },
     "overview": {
       "users": "الحسابات",
@@ -445,8 +446,31 @@
         "report_hide": "أخفى فيديو بعد بلاغ",
         "report_dismiss": "خلّى فيديو بعد بلاغ",
         "generation_hide": "أخفى فيديو",
-        "other": "تغيير ثاني"
+        "other": "تغيير ثاني",
+        "user_suspend": "أوقف حساب",
+        "user_reinstate": "رجّع حساب"
       }
+    },
+    "account": {
+      "suspend": "اوقف الحساب",
+      "reinstate": "رجّع الحساب",
+      "reasonLabel": "السبب (ينكتب بالسجل)",
+      "reasonHint": "مثلاً: فيديوات عنف متكررة",
+      "confirmSuspend": "أكّد الإيقاف",
+      "confirmReinstate": "أكّد الرجوع",
+      "suspendHint": "الإيقاف يطلّعه من التطبيق فوراً، وما يگدر يدخل لحد ما ترجّعه.",
+      "needReason": "اكتب السبب قبل ما تأكد.",
+      "done": "انحفظ.",
+      "staff": "حسابات الفريق تتغير من قاعدة البيانات بس.",
+      "ownerSuspended": "حساب صاحبه موقوف."
+    },
+    "jobs": {
+      "empty": "ماكو فيديو فشل أو عالق.",
+      "stuck": "عالق من {when}",
+      "failed": "فشل",
+      "model": "النموذج: {model}",
+      "owner": "صاحبه: {phone}",
+      "cost": "الكلفة: {amount} دولار، ورصيده: {count}"
     }
   }
 }

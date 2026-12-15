@@ -1,11 +1,14 @@
-import type {
-  AdminAuditEntry,
-  AdminOverview,
-  AdminReport,
-  AdminUserDetail,
-  AdminUserRow,
-  ReportDecision,
-  ReportReason,
+import {
+  STUCK_AFTER_MINUTES,
+  type AccountStatus,
+  type AdminAuditEntry,
+  type AdminJob,
+  type AdminOverview,
+  type AdminReport,
+  type AdminUserDetail,
+  type AdminUserRow,
+  type ReportDecision,
+  type ReportReason,
 } from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 import { displayPhone as formatPhone } from '../auth/phone';
@@ -23,7 +26,7 @@ const AUDIT_PAGE = 100;
 const round = (usd: number) => Math.round(usd * 1e4) / 1e4;
 
 export class AdminError extends Error {
-  constructor(readonly code: 'REPORT_NOT_FOUND' | 'USER_NOT_FOUND') {
+  constructor(readonly code: 'REPORT_NOT_FOUND' | 'USER_NOT_FOUND' | 'CANNOT_SUSPEND_STAFF') {
     super(code);
   }
 }
@@ -221,13 +224,14 @@ export class AdminService {
       report: Omit<AdminReport, 'generation'>;
       generation: Generation | null;
       ownerPhone: string | null;
+      ownerStatus: AccountStatus;
     }[]
   > {
     const rows = await this.d.db
       .prepare(
         `SELECT r.id AS report_id, r.reason, r.note, r.status AS report_status,
            r.created_at AS report_created_at, r.target_id,
-           reporter.phone AS reporter_phone, owner.phone AS owner_phone, g.*
+           reporter.phone AS reporter_phone, owner.phone AS owner_phone, owner.status AS owner_status, g.*
          FROM reports r
          JOIN users reporter ON reporter.id = r.reporter_id
          LEFT JOIN generations g ON g.id = r.target_id AND r.target_type = 'generation'
@@ -246,6 +250,7 @@ export class AdminService {
           target_id: string;
           reporter_phone: string;
           owner_phone: string | null;
+          owner_status: AccountStatus | null;
         }
       >();
     return rows.results.map((r) => ({
@@ -260,6 +265,7 @@ export class AdminService {
       // A video deleted with its owner's account leaves the report without it.
       generation: r.project_id ? fromRow(r) : null,
       ownerPhone: r.owner_phone ? formatPhone(r.owner_phone) : null,
+      ownerStatus: r.owner_status ?? 'active',
     }));
   }
 
@@ -328,6 +334,90 @@ export class AdminService {
       { status: report.status },
       { status: 'reviewed' },
     ).run();
+  }
+
+  private auditStep(
+    actorId: string,
+    action: string,
+    target: { type: string; id: string },
+    before: unknown,
+    after: unknown,
+  ) {
+    return this.d.db
+      .prepare(
+        'INSERT INTO audit_log (id, actor_id, action, target_type, target_id, before, after, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)',
+      )
+      .bind(
+        crypto.randomUUID(),
+        actorId,
+        action,
+        target.type,
+        target.id,
+        JSON.stringify(before),
+        JSON.stringify(after),
+        this.iso(),
+      )
+      .run();
+  }
+
+  /**
+   * Stops an account or lets it back in. A stopped account is signed out at once (sessions are
+   * only honoured for active accounts) and can't sign in again. Team accounts are changed by
+   * hand in the database, never from the panel.
+   */
+  async setStatus(actorId: string, userId: string, status: AccountStatus, reason: string) {
+    const user = await this.d.db
+      .prepare('SELECT id, role, status FROM users WHERE id = ?1')
+      .bind(userId)
+      .first<{ id: string; role: string; status: AccountStatus }>();
+    if (!user) throw new AdminError('USER_NOT_FOUND');
+    if (user.role !== 'user') throw new AdminError('CANNOT_SUSPEND_STAFF');
+    if (user.status === status) return;
+    await this.d.db
+      .prepare('UPDATE users SET status = ?2 WHERE id = ?1')
+      .bind(userId, status)
+      .run();
+    if (status === 'suspended') {
+      await this.d.db
+        .prepare('UPDATE sessions SET revoked_at = ?2 WHERE user_id = ?1 AND revoked_at IS NULL')
+        .bind(userId, this.iso())
+        .run();
+    }
+    await this.auditStep(
+      actorId,
+      status === 'suspended' ? 'user.suspend' : 'user.reinstate',
+      { type: 'user', id: userId },
+      { status: user.status },
+      { status, reason },
+    );
+  }
+
+  /** Failed videos and those running longer than they should, newest first. */
+  async jobs(): Promise<AdminJob[]> {
+    const stuckBefore = new Date(this.now() - STUCK_AFTER_MINUTES * 60_000).toISOString();
+    const rows = await this.d.db
+      .prepare(
+        `SELECT g.*, u.phone AS owner_phone FROM generations g JOIN users u ON u.id = g.user_id
+         WHERE g.status = 'failed' OR (g.status NOT IN ('done', 'failed') AND g.created_at < ?1)
+         ORDER BY g.created_at DESC LIMIT ?2`,
+      )
+      .bind(stuckBefore, REPORT_PAGE)
+      .all<Row & { owner_phone: string }>();
+    return rows.results.map((r) => {
+      const g = fromRow(r);
+      return {
+        id: g.id,
+        ownerPhone: formatPhone(r.owner_phone),
+        status: g.status,
+        stuck: g.status !== 'failed',
+        ...(g.failure ? { failure: g.failure } : {}),
+        videoModel: g.videoModel,
+        credits: g.credits,
+        costUsd: round(g.costUsd),
+        createdAt: g.createdAt,
+        ...(g.finishedAt ? { finishedAt: g.finishedAt } : {}),
+      };
+    });
   }
 
   async audit(): Promise<AdminAuditEntry[]> {

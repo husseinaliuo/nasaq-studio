@@ -1,6 +1,8 @@
 import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } from './auth';
 import type {
+  AccountStatus,
   AdminAuditEntry,
+  AdminJob,
   AdminOverview,
   AdminReport,
   AdminUserDetail,
@@ -312,6 +314,13 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'POST',
           body: { decision },
         }),
+      /** Stops an account or lets it back in; the reason goes to the audit log. */
+      setStatus: (id: string, status: AccountStatus, reason: string) =>
+        call<{ ok: true }>(`/admin/users/${encodeURIComponent(id)}/status`, {
+          method: 'POST',
+          body: { status, reason },
+        }),
+      jobs: () => call<{ jobs: AdminJob[] }>('/admin/jobs', { method: 'GET' }),
       audit: () => call<{ entries: AdminAuditEntry[] }>('/admin/audit', { method: 'GET' }),
     },
     consents: {
