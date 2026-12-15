@@ -325,11 +325,14 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'PATCH',
           body: { lines: edits },
         }),
-      /** Holds the tier's credits and starts making the video of a draft. */
-      generate: (id: string, tier: TierId) =>
+      /**
+       * Holds the tier's credits and starts making the video of a draft. The video has no music
+       * unless the user asks for it.
+       */
+      generate: (id: string, tier: TierId, options: { music?: boolean } = {}) =>
         projectCall<GenerationResponse>(`/projects/${encodeURIComponent(id)}/generate`, {
           method: 'POST',
-          body: { tier },
+          body: options.music ? { tier, music: true } : { tier },
         }),
     },
     /** Characters the user saved, to cast in their videos. */
