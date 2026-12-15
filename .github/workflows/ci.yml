@@ -15,6 +15,7 @@ concurrency:
 env:
   WRANGLER_SEND_METRICS: 'false'
   WRANGLER_HIDE_BANNER: 'true'
+  EXPO_NO_TELEMETRY: '1'
 
 jobs:
   checks:
@@ -64,6 +65,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Mobile app bundles (Android and iOS)
+        run: pnpm --filter @nasaq/mobile bundle:check
 
       - name: Install the browser for phone tests
         run: pnpm --filter @nasaq/studio exec playwright install --with-deps chromium

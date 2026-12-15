@@ -184,4 +184,70 @@ describe('the sign-in routes', () => {
       (await post('/code', { phone: '07701234567' }, env({ AUTH_SECRET: undefined }))).status,
     ).toBe(503);
   });
+
+  const nativeVerify = async () => {
+    await post('/code', { phone: '07701234567' });
+    return app().request(
+      'https://x/api/auth/verify',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-nasaq-client': 'native' },
+        body: JSON.stringify({ phone: '07701234567', code: sender.sent.get('9647701234567') }),
+      },
+      env(),
+    );
+  };
+  const withBearer = (path: string, token: string, method = 'GET') =>
+    app().request(
+      `https://x/api/auth${path}`,
+      { method, headers: { authorization: `Bearer ${token}` } },
+      env(),
+    );
+
+  it('gives native apps the token in the body, not a cookie', async () => {
+    const res = await nativeVerify();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = (await res.json()) as { token: string; isNew: boolean };
+    expect(body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(body.isNew).toBe(true);
+    const me = await withBearer('/me', body.token);
+    expect(await me.json()).toMatchObject({ user: { phone: '0770 123 4567' } });
+  });
+
+  it('signs a native app out with its token, and refuses a malformed one', async () => {
+    const { token } = (await (await nativeVerify()).json()) as { token: string };
+    expect((await withBearer('/me', 'short')).status).toBe(401);
+    expect((await withBearer('/me', `${token}!`)).status).toBe(401);
+    expect((await withBearer('/sign-out', token, 'POST')).status).toBe(200);
+    expect((await withBearer('/me', token)).status).toBe(401);
+  });
+
+  it('signs every device out, and deletes the account, from a native app', async () => {
+    const first = ((await (await nativeVerify()).json()) as { token: string }).token;
+    now += 60_000;
+    const second = ((await (await nativeVerify()).json()) as { token: string }).token;
+    expect((await withBearer('/sign-out-everywhere', second, 'POST')).status).toBe(200);
+    expect((await withBearer('/me', first)).status).toBe(401);
+
+    now += 60_000;
+    const third = ((await (await nativeVerify()).json()) as { token: string }).token;
+    expect((await withBearer('/account', third, 'DELETE')).status).toBe(200);
+    expect(await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>()).toEqual({
+      n: 0,
+    });
+  });
+
+  it('accepts the code in Arabic digits and with spaces, and refuses 7 digits', async () => {
+    await post('/code', { phone: '07701234567' });
+    const code = sender.sent.get('9647701234567')!;
+    const arabic = code.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+    expect((await post('/verify', { phone: '07701234567', code: `${code}1` })).status).toBe(400);
+    const res = await post('/verify', {
+      phone: '07701234567',
+      code: `${arabic.slice(0, 3)} ${arabic.slice(3)}`,
+    });
+    expect(res.status).toBe(200);
+  });
 });
