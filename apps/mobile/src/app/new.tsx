@@ -1,80 +1,35 @@
 import {
+  FREE_TEXT_MAX,
   fushaIn,
   parseScript,
-  type OwnProblem,
-  type OwnScenarioInput,
-  type ParsedScript,
   type ProjectFailureCode,
   type ProjectView,
-  type ScriptProblem,
-  SPEAKER_IDS,
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Notice, Screen, TextField } from '@/components';
-import { useCharacters } from '@/characters';
 import { CharacterPhotos, type PhotosByName } from '@/photos';
-import { ownProblemMessage } from '@/projects';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, space } from '@/theme';
 
 type Writing = { status: 'idle' } | { status: 'writing' } | { status: 'error'; message: string };
 
-/** The most a scenario can be, in characters, so the box stays a scenario and not a book. */
-const SCRIPT_MAX_CHARS = 1500;
-
-const squash = (text: string) => text.replace(/\s+/gu, ' ').trim();
-
-/** The script's own problems, each with the row it is on. */
-function scriptMessage(p: ScriptProblem): string {
-  const message = t(`script.problems.${p.code}`, { max: p.max ?? 0 });
-  return p.row ? t('script.row', { row: p.row, message }) : message;
-}
-
-const LINE_CODES = new Set<OwnProblem['code']>([
-  'UNKNOWN_SPEAKER',
-  'LINE_EMPTY',
-  'LINE_TOO_MANY_CHARS',
-  'LINE_NOT_ARABIC',
-  'LINE_DIGITS',
-  'LINE_QUOTES',
-  'LINE_TOO_LONG',
-]);
-const NAME_CODES = new Set<OwnProblem['code']>(['NAME_EMPTY', 'NAME_TOO_LONG', 'NAME_NOT_ARABIC']);
-
-/** What the server found, pointed at the row or the name it is about. */
-function serverMessage(p: OwnProblem, script: ParsedScript): string {
-  const message = ownProblemMessage(p);
-  if (p.index !== undefined && LINE_CODES.has(p.code)) {
-    const line = script.lines[p.index];
-    if (line) return t('script.row', { row: line.row, message });
-  }
-  if (p.index !== undefined && NAME_CODES.has(p.code)) {
-    const name = script.names[p.index];
-    if (name) return t('script.named', { name, message });
-  }
-  return message;
-}
-
 /**
- * A new video (the owner's decision, 15 Dec 2026): the user writes the scenario in one box, a
- * row per line, and nothing else. One person talks to the camera; two or more talk to each other,
- * as many as the customer writes (up to the five lines a video holds). The
- * model draws the people and gives them voices from the scenario, and a name that matches a
- * saved character keeps that character's look. Under the box, the user may add a photo for any
- * person, and the video draws them from it.
+ * A new video (the owner's decision, 16 Dec 2026: "يستقبل كلشي بلا حدود"): the user writes the
+ * scenario in one box, in any shape and any length, and nothing else. A dialogue, a story, scene
+ * headings or notes all go; the lines written after a name and a colon reach the video word for
+ * word. The model reads it into scenes, draws the people and gives them voices, and a name that
+ * matches a saved character keeps that character's look. Under the box, the user may add a photo
+ * for any person named in it. The price grows with the length, charged to their credits.
  */
 export default function NewIdeaScreen() {
   const router = useRouter();
   const { expire } = useSession();
   const [text, setText] = useState('');
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
-  const [problems, setProblems] = useState<string[]>([]);
   const [photos, setPhotos] = useState<PhotosByName>({});
-  const saved = useCharacters();
-  const characters = saved.status === 'loading' ? [] : (saved.characters ?? []);
   // Sent to the consent screen by the first scenario: write it when they come back having agreed.
   const waitingForConsent = useRef(false);
   const writeRef = useRef<() => Promise<void>>(async () => undefined);
@@ -90,8 +45,11 @@ export default function NewIdeaScreen() {
   );
 
   const busy = writing.status === 'writing';
-  const script = parseScript(text, { placeWords: [t('script.placeWord')] });
-  // A tip, never a block: the video says the line as written, so fusha comes out as fusha.
+  // Only to offer a photo for each name and a tip on fusha words: nothing here blocks.
+  const script = parseScript(text, {
+    placeWords: [t('script.placeWord')],
+    maxPeople: Number.POSITIVE_INFINITY,
+  });
   const tips = script.lines.flatMap((l) => {
     const fusha = fushaIn(l.line)[0];
     return fusha
@@ -129,30 +87,21 @@ export default function NewIdeaScreen() {
 
   async function write() {
     if (busy) return;
-    if (script.problems.length) {
-      setProblems(script.problems.map(scriptMessage));
-      setWriting({ status: 'error', message: t('own.fixFirst') });
+    if (!text.trim()) {
+      setWriting({ status: 'error', message: t('script.problems.SCRIPT_EMPTY') });
       return;
     }
-    const input: OwnScenarioInput = {
-      templateId: script.names.length === 1 ? 'talking' : 'tahshish',
-      place: script.place,
-      characters: script.names.map((name) => {
-        const match = characters.find((c) => squash(c.name) === name);
-        const photo = photos[name] ? { photoId: photos[name].id } : {};
-        return match ? { castId: match.id, ...photo } : { name, ...photo };
-      }),
-      lines: script.lines.map((l) => ({ speaker: SPEAKER_IDS[l.speaker]!, line: l.line })),
-    };
-    setProblems([]);
+    const given = script.names.flatMap((name) =>
+      photos[name] ? [{ name, photoId: photos[name].id }] : [],
+    );
     setWriting({ status: 'writing' });
-    const result = await api.projects.writeOwn(input);
+    const result = await api.projects.writeText({
+      text,
+      ...(given.length ? { photos: given } : {}),
+    });
     if (result.ok) {
       setWriting({ status: 'idle' });
       router.replace({ pathname: '/project/[id]', params: { id: result.data.project.id } });
-    } else if (result.code === 'INVALID_OWN' && result.ownProblems?.length) {
-      setProblems(result.ownProblems.map((p) => serverMessage(p, script)));
-      setWriting({ status: 'error', message: t('own.fixFirst') });
     } else {
       await failed(result);
     }
@@ -181,10 +130,9 @@ export default function NewIdeaScreen() {
         onChangeText={(value) => {
           setText(value);
           if (writing.status === 'error') setWriting({ status: 'idle' });
-          setProblems([]);
         }}
         multiline
-        maxLength={SCRIPT_MAX_CHARS}
+        maxLength={FREE_TEXT_MAX}
         editable={!busy}
         style={styles.script}
         textAlignVertical="top"
@@ -196,19 +144,9 @@ export default function NewIdeaScreen() {
       ))}
       <AppText variant="small">{t('script.free')}</AppText>
 
-      <CharacterPhotos
-        names={script.problems.length ? [] : script.names}
-        photos={photos}
-        onChange={setPhotos}
-        disabled={busy}
-      />
+      <CharacterPhotos names={script.names} photos={photos} onChange={setPhotos} disabled={busy} />
 
       {writing.status === 'error' && <Notice tone="danger">{writing.message}</Notice>}
-      {problems.map((p) => (
-        <AppText key={p} variant="small" tone="danger">
-          {p}
-        </AppText>
-      ))}
 
       {busy && (
         <View accessibilityLiveRegion="polite" style={styles.thinking}>
@@ -223,7 +161,7 @@ export default function NewIdeaScreen() {
 }
 
 const styles = StyleSheet.create({
-  script: { minHeight: 220 },
+  script: { minHeight: 260 },
   flex: { flex: 1 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
 });

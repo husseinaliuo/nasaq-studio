@@ -10,11 +10,38 @@ import type { Template } from './profiles';
  */
 
 /**
- * Who can be in a video, in the order they first speak. The owner's decision (15 Dec 2026): the
- * customer decides how many people and how they look. The only limit is the video itself: each
- * person needs at least one line, and a video holds at most five lines (template shots.max).
+ * Who can be in a video, in the order they first appear. The owner's decision (15 Dec 2026): the
+ * customer decides how many people and how they look. A short sketch holds at most five (its
+ * template); a scenario written freely may have up to 26, at most five in any one part.
  */
-export const CHARACTER_IDS = ['a', 'b', 'c', 'd', 'e'] as const;
+export const CHARACTER_IDS = [
+  'a',
+  'b',
+  'c',
+  'd',
+  'e',
+  'f',
+  'g',
+  'h',
+  'i',
+  'j',
+  'k',
+  'l',
+  'm',
+  'n',
+  'o',
+  'p',
+  'q',
+  'r',
+  's',
+  't',
+  'u',
+  'v',
+  'w',
+  'x',
+  'y',
+  'z',
+] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 export const BEATS = ['setup', 'escalation', 'punchline', 'reaction'] as const;
 export type Beat = (typeof BEATS)[number];
@@ -279,6 +306,8 @@ function check(out: RawOutput, t: Template): string[] {
   if (talks.length < t.minTalkShots) {
     add('shots', `need at least ${t.minTalkShots} talk shots`);
   }
+  // A scenario written freely ends however its writer ended it.
+  if (!t.punchline) return issues;
   const punchlines = out.shots.filter((shot) => shot.beat === 'punchline');
   if (punchlines.length !== 1) add('shots', 'need exactly one punchline');
   else if (punchlines[0]!.kind !== 'talk') add('shots', 'the punchline must be spoken');

@@ -47,20 +47,48 @@ export const IDEA_MAX_CHARS = 300;
  * What kind of video a project makes: a sketch with up to two people ("tahshish"), or one
  * person talking to the camera ("talking"). The writer's rules for each are in packages/scenario.
  */
-export const TEMPLATE_IDS = ['tahshish', 'talking'] as const;
+export const TEMPLATE_IDS = ['tahshish', 'talking', 'free'] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const DEFAULT_TEMPLATE_ID: TemplateId = 'tahshish';
 export const isTemplateId = (id: unknown): id is TemplateId =>
   typeof id === 'string' && (TEMPLATE_IDS as readonly string[]).includes(id);
 /** How many saved characters each template takes. */
-export const TEMPLATE_CAST_MAX: Record<TemplateId, number> = { tahshish: 5, talking: 1 };
-/** Who speaks, in the order they first speak: "a" is the first person, "e" the fifth. */
-export const SPEAKER_IDS = ['a', 'b', 'c', 'd', 'e'] as const;
+export const TEMPLATE_CAST_MAX: Record<TemplateId, number> = { tahshish: 5, talking: 1, free: 26 };
+/** Who speaks, in the order they first appear: "a" is the first person, "z" the 26th. */
+export const SPEAKER_IDS = [
+  'a',
+  'b',
+  'c',
+  'd',
+  'e',
+  'f',
+  'g',
+  'h',
+  'i',
+  'j',
+  'k',
+  'l',
+  'm',
+  'n',
+  'o',
+  'p',
+  'q',
+  'r',
+  's',
+  't',
+  'u',
+  'v',
+  'w',
+  'x',
+  'y',
+  'z',
+] as const;
 export type SpeakerId = (typeof SPEAKER_IDS)[number];
 /** How many lines a scenario the user writes may have (minTalkShots to shots.max of the template). */
 export const TEMPLATE_OWN_LINES: Record<TemplateId, { min: number; max: number }> = {
   tahshish: { min: 2, max: 5 },
   talking: { min: 2, max: 3 },
+  free: { min: 0, max: 200 },
 };
 
 /**
@@ -270,6 +298,24 @@ export interface OwnProblem {
 /** POST /api/projects/own answers 400 with this when what the user wrote breaks a rule. */
 export interface InvalidOwnError {
   error: { code: 'INVALID_OWN'; problems: OwnProblem[] };
+}
+
+/*
+ * A scenario written freely (the owner's decision, 16 Dec 2026): POST /api/projects/text. Any
+ * text, any length: a small model reads it into people and scenes, the spoken lines kept word for
+ * word, and the video is made part by part. Its length is limited only by what it costs.
+ */
+export const FREE_TEXT_MAX = 8000;
+
+/** A photo for a person, by the name the text gives them. */
+export interface FreePhoto {
+  name: string;
+  photoId: string;
+}
+
+export interface FreeScenarioInput {
+  text: string;
+  photos?: FreePhoto[];
 }
 
 /** One line in the user's library: enough to find a project again, without its lines. */

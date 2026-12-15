@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import baghdad from '../data/dialects/ar-IQ-baghdad.json';
 import talking from '../data/templates/talking.json';
+import free from '../data/templates/free.json';
 import tahshish from '../data/templates/tahshish.json';
 import testIdeas from '../data/test-ideas.json';
 import { CHARACTER_IDS } from './schema';
@@ -55,14 +56,17 @@ export const TemplateSchema = z.strictObject({
   /** What the template makes, in English, for the prompt. */
   description: z.string().min(3),
   aspectRatio: z.enum(['9:16', '1:1', '16:9']),
-  totalSeconds: range(1, 60),
-  shots: range(1, 12),
+  // A scenario written freely is made part by part: its length is limited by what it costs.
+  totalSeconds: range(1, 600),
+  shots: range(1, 200),
   talkSeconds: range(1, 15),
   silentSeconds: range(1, 10),
   // Up to one person per id: the customer decides how many (each one needs a line).
   characters: range(1, CHARACTER_IDS.length),
-  /** The fewest talk shots a video needs. */
-  minTalkShots: z.number().int().min(1).max(12),
+  /** The fewest talk shots a video needs (none: a scenario may be only pictures). */
+  minTalkShots: z.number().int().min(0).max(12),
+  /** Whether the last spoken line must be the punchline. Off for a scenario written freely. */
+  punchline: z.boolean().default(true),
   /** How the video is built, in English, for the prompt: one sentence or two. */
   shape: z.string().min(10),
   /**
@@ -77,6 +81,8 @@ export const TemplateSchema = z.strictObject({
     tailSeconds: z.number().min(0).max(2),
   }),
   visualStyle: z.string().min(3),
+  /** Words a scenario written freely may need when the user's text gives none. */
+  words: z.strictObject({ narrator: arabicText, untitled: arabicText }).optional(),
   /** Lower case: structured outputs may change the case of enum values. */
   cameraMoves: z
     .array(z.string().regex(/^[a-z][a-z ]*$/))
@@ -90,6 +96,7 @@ export const DIALECTS = { 'ar-IQ-baghdad': DialectProfileSchema.parse(baghdad) }
 export const TEMPLATES = {
   tahshish: TemplateSchema.parse(tahshish),
   talking: TemplateSchema.parse(talking),
+  free: TemplateSchema.parse(free),
 } as const;
 export type TemplateId = keyof typeof TEMPLATES;
 

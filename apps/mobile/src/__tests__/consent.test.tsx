@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 const writes = () =>
-  server.calls.filter((c) => c.path === '/api/projects/own' && c.method === 'POST').length;
+  server.calls.filter((c) => c.path === '/api/projects/text' && c.method === 'POST').length;
 
 describe('consent to the AI providers', () => {
   it('asks before the first scenario, then writes it once they agree', async () => {

@@ -179,6 +179,15 @@ export class ProjectService {
     });
   }
 
+  /** The photos of a scenario read from free text, once its people have their ids. */
+  async setPhotos(id: string, photos: ProjectPhotos): Promise<void> {
+    const json = Object.keys(photos).length > 0 ? JSON.stringify(photos) : null;
+    await this.d.db
+      .prepare('UPDATE projects SET photos_json = ?2, updated_at = ?3 WHERE id = ?1')
+      .bind(id, json, this.iso())
+      .run();
+  }
+
   /** Saves edited lines. Only a draft changes; false when it is gone or no longer a draft. */
   async saveScenario(userId: string, id: string, scenario: Scenario): Promise<boolean> {
     const result = await this.d.db

@@ -61,8 +61,8 @@ describe('a new video', () => {
     expect(screen.getByText(t('credits.balanceValue', { count: 14 }))).toBeTruthy();
     // 20 credits is more than the 16 the user has.
     expect(screen.getByText(t('project.notEnough'))).toBeTruthy();
-    const call = server.calls.find((c) => c.path === '/api/projects/own');
-    expect(call).toMatchObject({ method: 'POST', body: { templateId: 'tahshish' } });
+    const call = server.calls.find((c) => c.path === '/api/projects/text');
+    expect(call).toMatchObject({ method: 'POST', body: { text: expect.any(String) } });
   });
 
   it('asks for a scenario before writing', async () => {
@@ -75,7 +75,7 @@ describe('a new video', () => {
 
   it('says why when the scenario is refused', async () => {
     server.override((path) =>
-      path === '/api/projects/own'
+      path === '/api/projects/text'
         ? json(
             {
               error: {
@@ -93,7 +93,7 @@ describe('a new video', () => {
 
   it('explains the daily limit', async () => {
     server.override((path) =>
-      path === '/api/projects/own'
+      path === '/api/projects/text'
         ? json({ error: { code: 'TOO_MANY_SCENARIOS' } }, 429)
         : undefined,
     );

@@ -46,6 +46,7 @@ beforeEach(async () => {
   // The media route reads the real clock, so the photo links are made with it too.
   now = Date.now();
   stored = new Map();
+  answer = ANSWER;
 });
 
 function fakeBucket() {
@@ -110,8 +111,11 @@ const ANSWER = {
   })),
 };
 
+/** What the next answer is; the tests of free text set their own. */
+let answer: unknown = ANSWER;
+
 const structurer: TextClient = async () => ({
-  text: JSON.stringify(ANSWER),
+  text: JSON.stringify(answer),
   stopReason: 'end_turn',
   usage: { input: 1, output: 1, cacheWrite: 0, cacheRead: 0 },
   modelId: 'anthropic-haiku-5.5',
@@ -425,5 +429,106 @@ describe('a scenario with a photo', () => {
     const balance = ((await (await ask(a, token, '/credits')).json()) as { balance: number })
       .balance;
     expect(balance).toBe(before);
+  });
+});
+
+/** Seven people in two places, typed any way at all. */
+const NAMES = ['علي', 'حسن', 'زينب', 'سارة', 'عمر', 'نور', 'أبو جاسم'];
+const LINES = [
+  'هلو شلونكم',
+  'زين الحمد لله',
+  'وين الوطنية اليوم؟',
+  'راحت من الصبح',
+  'شغّلوا المولدة',
+  'المولدة ما بيها بانزين',
+  'آني اروح اجيب بانزين',
+];
+const TYPED = [
+  'المشهد الأول',
+  ...NAMES.slice(0, 4).map((n, i) => `${n}: ${LINES[i]}`),
+  'المشهد الثاني: الشارع بالليل',
+  ...NAMES.slice(4).map((n, i) => `${n}: ${LINES[i + 4]}`),
+].join('\n');
+const said = (speaker: string, line: string) => ({
+  speaker,
+  line,
+  delivery: 'tired, joking',
+  visual: 'The speaker turns to the others and shrugs',
+  camera: 'static',
+});
+const FREE_ANSWER = {
+  decision: 'write',
+  refusal_reason: 'none',
+  title: 'يوم بلا وطنية',
+  logline: 'عائلة تنتظر الكهرباء بالصيف.',
+  characters: NAMES.map((name) => ({
+    name,
+    look: 'photorealistic, an Iraqi adult in summer clothes',
+    voice: 'a warm Baghdadi voice',
+  })),
+  scenes: [
+    {
+      setting: 'A small family living room in Baghdad on a hot afternoon',
+      people: NAMES.slice(0, 4),
+      shots: NAMES.slice(0, 4).map((n, i) => said(n, LINES[i]!)),
+    },
+    {
+      setting: 'A busy Baghdad street at night under generator wires',
+      people: NAMES.slice(4),
+      shots: NAMES.slice(4).map((n, i) => said(n, LINES[i + 4]!)),
+    },
+  ],
+};
+
+describe('a scenario written in one box', () => {
+  it('reads any text with any number of people, made part by part, with a photo by name', async () => {
+    const a = app();
+    const token = await signIn(a);
+    const photo = await photoOf(a, token);
+    answer = FREE_ANSWER;
+    const res = await ask(a, token, '/projects/text', 'POST', {
+      text: TYPED,
+      photos: [{ name: 'ابو جاسم', photoId: photo.id }],
+    });
+    expect(res.status).toBe(201);
+    const project = ((await res.json()) as ProjectResponse).project;
+    expect(project.templateId).toBe('free');
+    expect(project.characters).toHaveLength(7);
+    expect(project.characters.filter((ch) => ch.hasPhoto)).toEqual([
+      expect.objectContaining({ id: 'g', name: 'أبو جاسم' }),
+    ]);
+    expect(project.shots.filter((s) => s.line).map((s) => s.line)).toEqual(LINES);
+    const row = await db
+      .prepare('SELECT scenario_json FROM projects WHERE id = ?1')
+      .bind(project.id)
+      .first<{ scenario_json: string }>();
+    const scenario = JSON.parse(row!.scenario_json) as { parts: Array<{ cast: string[] }> };
+    expect(scenario.parts.length).toBeGreaterThanOrEqual(2);
+    for (const part of scenario.parts) expect(part.cast.length).toBeLessThanOrEqual(5);
+  });
+
+  it('refuses an empty or too long text, and a photo that is not theirs', async () => {
+    const a = app();
+    const token = await signIn(a);
+    const other = await signIn(a, '07701111111');
+    expect((await ask(a, token, '/projects/text', 'POST', { text: '  ' })).status).toBe(400);
+    expect((await ask(a, token, '/projects/text', 'POST', { text: 'ا'.repeat(8001) })).status).toBe(
+      400,
+    );
+    const theirs = await photoOf(a, other);
+    const res = await ask(a, token, '/projects/text', 'POST', {
+      text: TYPED,
+      photos: [{ name: 'علي', photoId: theirs.id }],
+    });
+    expect(res.status).toBe(404);
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM projects').first<{ n: number }>();
+    expect(count!.n).toBe(0);
+  });
+
+  it('is only reached this way, not by the old routes', async () => {
+    const a = app();
+    const token = await signIn(a);
+    const res = await ask(a, token, '/projects/own', 'POST', { ...OWN, templateId: 'free' });
+    expect(res.status).toBe(400);
   });
 });
