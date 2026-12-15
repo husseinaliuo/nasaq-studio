@@ -176,3 +176,87 @@
   margin-inline-start: auto;
   padding-inline-start: var(--space-4);
 }
+
+/* Admin panel (task 1.8) */
+.admin {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.admin-tabs {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.admin-tab {
+  min-block-size: 44px;
+  padding-inline: var(--space-3);
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.admin-tab[aria-current='page'] {
+  border-block-end-color: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.admin-tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.admin-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-mono {
+  font-family: ui-monospace, monospace;
+  font-size: var(--text-sm);
+}
+
+.admin-video {
+  inline-size: 100%;
+  max-block-size: 28rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.admin-prompt {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-search {
+  align-items: end;
+}
+
+.admin-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-list > li {
+  padding-block: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.admin-list__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-detail {
+  padding-block: var(--space-3);
+}
