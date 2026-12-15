@@ -1,4 +1,9 @@
-import type { GenerationResponse, ProjectResponse, ProjectStreamEvent } from '@nasaq/api';
+import {
+  AI_CONSENT_VERSION,
+  type GenerationResponse,
+  type ProjectResponse,
+  type ProjectStreamEvent,
+} from '@nasaq/api';
 import {
   Gateway,
   MODELS,
@@ -21,6 +26,7 @@ import { planGeneration } from './generations/plan';
 import { GenerationRunner, experimentOf, videoKeyOf } from './generations/service';
 import { runGeneration, type RunOptions, type Steps } from './generations/workflow';
 import { createAuthRoutes } from './routes/auth';
+import { createConsentRoutes } from './routes/consents';
 import { createCreditRoutes } from './routes/credits';
 import { createGenerationRoutes } from './routes/generations';
 import { media } from './routes/media';
@@ -188,6 +194,7 @@ function app(launched: string[], launch?: (id: string) => Promise<void>) {
       }),
     )
     .route('/api/credits', createCreditRoutes())
+    .route('/api/consents', createConsentRoutes())
     .route('/api/generations', createGenerationRoutes({ now: () => now }))
     .route('/api/media', media);
 }
@@ -210,7 +217,9 @@ async function signIn(a: Hono, phone = '07701234567', e = env()) {
     },
     e,
   );
-  return ((await res.json()) as { token: string }).token;
+  const token = ((await res.json()) as { token: string }).token;
+  await ask(a, token, '/consents/ai', 'POST', { version: AI_CONSENT_VERSION }, e);
+  return token;
 }
 
 const ask = (a: Hono, token: string, path: string, method = 'GET', body?: unknown, e = env()) =>
@@ -613,5 +622,25 @@ describe('reporting a video', () => {
     await ask(a, token, `/generations/${generation.id}/report`, 'POST', { reason: 'hate' });
     expect((await ask(a, token, '/auth/account', 'DELETE')).status).toBe(200);
     expect(await reports()).toHaveLength(0);
+  });
+});
+
+describe('consent to the AI providers', () => {
+  it('starts no video after the consent is taken back, and holds nothing', async () => {
+    const a = app([]);
+    const { token, project } = await draft(a);
+    await ask(a, token, '/consents/ai', 'DELETE');
+    const before = await balanceOf(token, a);
+    const res = await ask(
+      a,
+      token,
+      `/projects/${project.id}/generate`,
+      'POST',
+      { tier: 'fast' },
+      live(),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: { code: 'CONSENT_REQUIRED' } });
+    expect(await balanceOf(token, a)).toBe(before);
   });
 });

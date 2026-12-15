@@ -120,6 +120,8 @@ export interface FakeServer {
    */
   generations: GenerationView[];
   paused: boolean;
+  /** Whether the user agreed to send their words to the AI providers; writing needs it. */
+  consented: boolean;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -137,6 +139,7 @@ export function installFakeServer(): FakeServer {
     projects: [],
     generations: [GENERATION],
     paused: false,
+    consented: true,
   };
   let polls = 0;
   let override: Override | undefined;
@@ -171,9 +174,15 @@ export function installFakeServer(): FakeServer {
         return signedIn ? json(server.credits) : fail('SIGNED_OUT', 401);
       case '/api/projects':
         if (!signedIn) return fail('SIGNED_OUT', 401);
-        return (init.method ?? 'GET') === 'GET'
-          ? json({ projects: server.projects })
-          : ndjson(server.writeEvents);
+        if ((init.method ?? 'GET') === 'GET') return json({ projects: server.projects });
+        return server.consented ? ndjson(server.writeEvents) : fail('CONSENT_REQUIRED', 403);
+      case '/api/consents':
+      case '/api/consents/ai': {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        if (init.method === 'POST') server.consented = true;
+        if (init.method === 'DELETE') server.consented = false;
+        return json({ aiProcessing: { granted: server.consented, version: 1 } });
+      }
       case `/api/projects/${server.project.id}`:
         return signedIn ? json({ project: server.project }) : fail('SIGNED_OUT', 401);
       case `/api/projects/${server.project.id}/lines`: {

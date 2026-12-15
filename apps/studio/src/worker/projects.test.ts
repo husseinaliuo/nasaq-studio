@@ -1,4 +1,5 @@
 import {
+  AI_CONSENT_VERSION,
   PRICING,
   type InvalidLinesError,
   type ProjectListResponse,
@@ -16,6 +17,7 @@ import { AuthService } from './auth/service';
 import { estimateCredits, tierCostUsd } from './projects/estimate';
 import { WRITING_TIMEOUT_MS } from './projects/service';
 import { createAuthRoutes } from './routes/auth';
+import { createConsentRoutes } from './routes/consents';
 import { createProjectRoutes } from './routes/projects';
 
 // Mocks only: no call here reaches a paid model.
@@ -65,10 +67,12 @@ function app(writer: TextClient | null) {
     .route(
       '/api/projects',
       createProjectRoutes(() => writer, { now: () => now }),
-    );
+    )
+    .route('/api/consents', createConsentRoutes());
 }
 
-async function signIn(a: Hono) {
+/** Signs in and, unless told not to, agrees to send their words to the AI providers. */
+async function signIn(a: Hono, agree = true) {
   const json = { 'content-type': 'application/json', 'x-nasaq-client': 'native' };
   await a.request(
     'https://x/api/auth/code',
@@ -84,8 +88,21 @@ async function signIn(a: Hono) {
     },
     env(),
   );
-  return ((await res.json()) as { token: string }).token;
+  const token = ((await res.json()) as { token: string }).token;
+  if (agree) await consent(a, token, 'POST', { version: AI_CONSENT_VERSION });
+  return token;
 }
+
+const consent = (a: Hono, token: string, method: string, body?: unknown) =>
+  a.request(
+    `https://x/api/consents${method === 'GET' ? '' : '/ai'}`,
+    {
+      method,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    env(),
+  );
 
 const call = (a: Hono, token: string, path: string, method = 'GET', body?: unknown) =>
   a.request(
@@ -407,5 +424,51 @@ describe('the cost estimate', () => {
     ]);
     const exact = { ...PRICING, markup: 1, creditUsd: tierCostUsd(scenario, PRICING.tiers[0]!) };
     expect(estimateCredits(scenario, exact)[0]!.credits).toBe(1);
+  });
+});
+
+describe('consent to the AI providers', () => {
+  it('sends no idea to the writer before the user agrees, and again after they take it back', async () => {
+    const writer = fakeWriter([{ text: GOOD }]);
+    const a = app(writer.write);
+    const token = await signIn(a, false);
+    const read = async (res: Response) =>
+      ((await res.json()) as { aiProcessing: { granted: boolean; version: number } }).aiProcessing;
+
+    expect(await read(await consent(a, token, 'GET'))).toEqual({
+      granted: false,
+      version: AI_CONSENT_VERSION,
+    });
+    const refused = await call(a, token, '', 'POST', { idea: IDEA });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: { code: 'CONSENT_REQUIRED' } });
+    expect(writer.requests).toHaveLength(0);
+
+    // An app showing an older text is sent back to show the new one.
+    expect((await consent(a, token, 'POST', { version: AI_CONSENT_VERSION - 1 })).status).toBe(409);
+    expect(
+      (await read(await consent(a, token, 'POST', { version: AI_CONSENT_VERSION }))).granted,
+    ).toBe(true);
+    const written = await events(await call(a, token, '', 'POST', { idea: IDEA }));
+    expect(written.at(-1)!.type).toBe('done');
+
+    expect((await read(await consent(a, token, 'DELETE'))).granted).toBe(false);
+    expect((await call(a, token, '', 'POST', { idea: IDEA })).status).toBe(403);
+    expect(writer.requests).toHaveLength(1);
+  });
+
+  it('keeps the record of what was agreed and when it was taken back', async () => {
+    const a = app(fakeWriter([]).write);
+    const token = await signIn(a);
+    await consent(a, token, 'DELETE');
+    await consent(a, token, 'POST', { version: AI_CONSENT_VERSION });
+    const rows = (
+      await db
+        .prepare('SELECT version, revoked_at FROM consents ORDER BY created_at, rowid')
+        .all<{ version: number; revoked_at: string | null }>()
+    ).results;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.revoked_at).not.toBeNull();
+    expect(rows[1]).toEqual({ version: AI_CONSENT_VERSION, revoked_at: null });
   });
 });
