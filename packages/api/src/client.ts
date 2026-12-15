@@ -6,6 +6,7 @@ import {
   type LineEdit,
   type LineProblem,
   type ProjectErrorCode,
+  type ProjectListResponse,
   type ProjectResponse,
   type ProjectStreamEvent,
   type ProjectView,
@@ -254,6 +255,8 @@ export function createApiClient(options: ApiClientOptions) {
     },
     projects: {
       write: writeScenario,
+      /** The user's projects, newest first (at most PROJECT_LIST_LIMIT). */
+      list: () => projectCall<ProjectListResponse>('/projects', { method: 'GET' }),
       get: (id: string) =>
         projectCall<ProjectResponse>(`/projects/${encodeURIComponent(id)}`, { method: 'GET' }),
       /** Saves changed lines; INVALID_LINES lists what is wrong with each. */

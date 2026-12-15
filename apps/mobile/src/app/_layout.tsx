@@ -62,13 +62,11 @@ function Navigator({ ready }: { ready: boolean }) {
       }}
     >
       <Stack.Protected guard={signedIn} redirectTo="sign-in">
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="account" />
-        <Stack.Screen name="credits" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="new" />
         <Stack.Screen name="project/[id]" />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn} redirectTo="index">
+      <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="verify" />
       </Stack.Protected>

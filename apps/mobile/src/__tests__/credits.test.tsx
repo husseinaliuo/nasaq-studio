@@ -2,20 +2,24 @@ import { formatNumber, t } from '@nasaq/i18n';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { installFakeServer, TOKEN, USER, type FakeServer } from '@/test/fakeServer';
+import TabsLayout from '@/app/(tabs)/_layout';
+import LibraryScreen from '@/app/(tabs)/library';
 import RootLayout from '@/app/_layout';
-import AccountScreen from '@/app/account';
-import CreditsScreen from '@/app/credits';
-import StartScreen from '@/app/index';
+import AccountScreen from '@/app/(tabs)/account';
+import CreditsScreen from '@/app/(tabs)/credits';
+import StartScreen from '@/app/(tabs)/index';
 import SignInScreen from '@/app/sign-in';
 import VerifyScreen from '@/app/verify';
 
 const app = {
   _layout: RootLayout,
-  index: StartScreen,
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/index': StartScreen,
+  '(tabs)/library': LibraryScreen,
   'sign-in': SignInScreen,
   verify: VerifyScreen,
-  account: AccountScreen,
-  credits: CreditsScreen,
+  '(tabs)/account': AccountScreen,
+  '(tabs)/credits': CreditsScreen,
 };
 
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
@@ -66,7 +70,7 @@ describe('credits', () => {
       ],
     };
     const router = await renderRouter(app);
-    await fireEvent.press(await screen.findByText(t('start.creditsLink')));
+    await fireEvent.press(await screen.findByText(t('tabs.credits')));
     await waitFor(() => expect(router.getPathname()).toBe('/credits'));
 
     const reasons = await screen.findAllByText(

@@ -1,19 +1,25 @@
 import { t } from '@nasaq/i18n';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { installFakeServer, type FakeServer } from '@/test/fakeServer';
+import TabsLayout from '@/app/(tabs)/_layout';
+import CreditsScreen from '@/app/(tabs)/credits';
+import LibraryScreen from '@/app/(tabs)/library';
 import RootLayout from '@/app/_layout';
-import AccountScreen from '@/app/account';
-import StartScreen from '@/app/index';
+import AccountScreen from '@/app/(tabs)/account';
+import StartScreen from '@/app/(tabs)/index';
 import SignInScreen from '@/app/sign-in';
 import VerifyScreen from '@/app/verify';
 import { RESEND_AFTER } from '@/session';
 
 const app = {
   _layout: RootLayout,
-  index: StartScreen,
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/index': StartScreen,
+  '(tabs)/library': LibraryScreen,
   'sign-in': SignInScreen,
   verify: VerifyScreen,
-  account: AccountScreen,
+  '(tabs)/account': AccountScreen,
+  '(tabs)/credits': CreditsScreen,
 };
 
 let server: FakeServer;

@@ -1,6 +1,5 @@
 import type { LedgerEntry } from '@nasaq/api';
 import { formatDateTime, t } from '@nasaq/i18n';
-import { Stack } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Notice, Panel, Screen } from '@/components';
 import { useCredits } from '@/credits';
@@ -12,9 +11,7 @@ export default function CreditsScreen() {
   const data = credits.status === 'loading' ? undefined : credits.data;
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: t('credits.title') }} />
-
+    <Screen edges={[]}>
       <View style={styles.hero}>
         <AppText variant="label">{t('credits.balanceLabel')}</AppText>
         {data ? (

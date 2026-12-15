@@ -2,7 +2,13 @@
  * A stand-in for the sign-in API, so the screens can be tested end to end without a network.
  * It answers like apps/studio/src/worker/routes/auth.ts does for a native client.
  */
-import type { AuthUser, CreditsResponse, ProjectStreamEvent, ProjectView } from '@nasaq/api';
+import type {
+  AuthUser,
+  CreditsResponse,
+  ProjectStreamEvent,
+  ProjectSummary,
+  ProjectView,
+} from '@nasaq/api';
 
 export const USER: AuthUser = { id: 'u1', phone: '0770 123 4567', name: null };
 export const TOKEN = 'a'.repeat(43);
@@ -95,6 +101,8 @@ export interface FakeServer {
   /** What POST /api/projects streams, and the saved project GET returns. */
   writeEvents: ProjectStreamEvent[];
   project: ProjectView;
+  /** What GET /api/projects lists: the library, newest first. */
+  projects: ProjectSummary[];
 }
 
 const json = (body: unknown, status = 200) =>
@@ -109,6 +117,7 @@ export function installFakeServer(): FakeServer {
     credits: NEW_ACCOUNT_CREDITS,
     writeEvents: WRITE_EVENTS,
     project: DRAFT,
+    projects: [],
   };
   let override: Override | undefined;
   server.override = (fn) => {
@@ -141,7 +150,10 @@ export function installFakeServer(): FakeServer {
       case '/api/credits':
         return signedIn ? json(server.credits) : fail('SIGNED_OUT', 401);
       case '/api/projects':
-        return signedIn ? ndjson(server.writeEvents) : fail('SIGNED_OUT', 401);
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        return (init.method ?? 'GET') === 'GET'
+          ? json({ projects: server.projects })
+          : ndjson(server.writeEvents);
       case `/api/projects/${server.project.id}`:
         return signedIn ? json({ project: server.project }) : fail('SIGNED_OUT', 401);
       case `/api/projects/${server.project.id}/lines`: {

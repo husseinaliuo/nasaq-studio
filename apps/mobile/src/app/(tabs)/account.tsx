@@ -1,6 +1,5 @@
 import type { FailureCode } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { AppText, Button, Notice, Panel, Screen } from '@/components';
@@ -52,9 +51,7 @@ export default function AccountScreen() {
   }
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: t('account.title') }} />
-
+    <Screen edges={[]}>
       <Panel>
         <View style={styles.phone}>
           <AppText variant="label">{t('account.phoneLabel')}</AppText>

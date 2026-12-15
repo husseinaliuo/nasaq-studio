@@ -1,9 +1,11 @@
 import {
   IDEA_MAX_CHARS,
   PRICING,
+  PROJECT_LIST_LIMIT,
   type InvalidLinesError,
   type LineEdit,
   type ProjectErrorCode,
+  type ProjectListResponse,
   type ProjectResponse,
   type ProjectStreamEvent,
 } from '@nasaq/api';
@@ -200,6 +202,14 @@ export function createProjectRoutes(
         // Ask proxies not to hold the lines back.
         'x-accel-buffering': 'no',
       },
+    });
+  });
+
+  projects.get('/', async (c) => {
+    const s = await session(c);
+    if ('error' in s) return s.error;
+    return c.json<ProjectListResponse>({
+      projects: await s.projects.list(s.user.id, PROJECT_LIST_LIMIT),
     });
   });
 
