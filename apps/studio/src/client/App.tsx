@@ -31,7 +31,7 @@ export function App() {
             {t('app.name')}
           </a>
           <a href="/sign-in" onClick={onLinkClick} className="app-header__link">
-            {t('auth.title')}
+            {t('account.title')}
           </a>
         </div>
       </header>
