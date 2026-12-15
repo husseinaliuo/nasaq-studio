@@ -1,22 +1,25 @@
-import { OWN_NAME_MAX } from './projects';
+import { OWN_NAME_MAX, SPEAKER_IDS } from './projects';
 
 /*
  * The scenario as the user types it, in one box (the owner's decision, 15 Dec 2026): a row per
  * line, the speaker's name, a colon, then what they say. A row whose name is the place word sets
- * where it happens. This is read here, in code, for free: the lines reach the video word for word,
- * and the kind of video follows from how many people speak (one talks to the camera, two talk to
- * each other).
+ * where it happens. This is read here, in code, for free: the lines reach the video word for word.
+ * One person talks to the camera; two or more talk to each other. The customer decides who is in
+ * it and how many (the owner's decision, 15 Dec 2026).
  */
 
-/** The most people a video can have. */
-export const SCRIPT_PEOPLE_MAX = 2;
+/**
+ * The most people a video can have: each person needs a line, and a video holds at most five
+ * lines. Not a rule on the story, only the length of the video.
+ */
+export const SCRIPT_PEOPLE_MAX = SPEAKER_IDS.length;
 
 export type ScriptProblemCode =
   /** Nothing written yet. */
   | 'SCRIPT_EMPTY'
   /** A row that says something before anyone has a name. */
   | 'NO_SPEAKER'
-  /** A third name: the row that brings them in. */
+  /** One name more than the video can hold: the row that brings them in. */
   | 'TOO_MANY_PEOPLE'
   /** A name and a colon with nothing after it. */
   | 'EMPTY_LINE';

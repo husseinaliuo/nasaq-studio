@@ -21,7 +21,7 @@
   },
   "characters": {
     "min": 1,
-    "max": 2
+    "max": 5
   },
   "minTalkShots": 2,
   "shape": "Setup, then escalation, then the punchline. The punchline is the last spoken line: short, unexpected, never explained. A silent reaction shot may follow it.",

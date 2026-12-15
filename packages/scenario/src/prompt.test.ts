@@ -81,10 +81,12 @@ describe('systemPrompt for one person talking to the camera', () => {
     expect(talking).not.toContain('invent the other');
   });
 
-  it('keeps the sketch prompt for two people as it was', () => {
-    expect(sketch).toContain('1 to 2 invented people with ids "a" and "b"');
+  it('lets a sketch have as many people as the idea needs, each with a line', () => {
+    expect(sketch).toContain(
+      '1 to 5 invented people with ids "a", "b", "c", "d" and "e", as many as the idea needs (each one says at least one line)',
+    );
     expect(sketch).toContain('Shape: setup, then escalation, then the punchline.');
-    expect(sketch).toContain('When there is only one, invent the other.');
+    expect(sketch).toContain('Invent any other people the idea needs, with the next ids.');
   });
 });
 

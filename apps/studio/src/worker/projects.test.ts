@@ -740,6 +740,45 @@ describe('a scenario the user writes', () => {
     expect(JSON.stringify(model.requests[0])).toContain('an ordinary Iraqi place');
   });
 
+  it('takes as many people as the customer writes, each with their own look and voice', async () => {
+    const people = ['a', 'b', 'c'] as const;
+    const crowd = {
+      decision: 'write',
+      refusal_reason: 'none',
+      title: 'المولدة',
+      logline: 'العائلة تتعارك على المولدة.',
+      setting: 'A Baghdad living room on a summer evening',
+      characters: people.map((id, i) => ({
+        id,
+        look: `photorealistic, an Iraqi person number ${i + 1}, in house clothes`,
+        voice: `a voice number ${i + 1}`,
+      })),
+      shots: people.map((_, i) => ({
+        n: i + 1,
+        cast: [...people],
+        visual: 'The family argues in the living room',
+        camera: 'static',
+        delivery: 'loud',
+      })),
+    };
+    const model = fakeStructurer([{ text: JSON.stringify(crowd) }]);
+    const a = app(null, model.write);
+    const token = await signIn(a);
+    const res = await call(a, token, '/own', 'POST', {
+      templateId: 'tahshish',
+      place: '',
+      characters: [{ name: 'أبو علي' }, { name: 'أم علي' }, { name: 'زينب' }],
+      lines: [
+        { speaker: 'a', line: 'منو شغّل المبردة؟' },
+        { speaker: 'b', line: 'مو آني، اسأل بنتك.' },
+        { speaker: 'c', line: 'آني بس شحنت الموبايل!' },
+      ],
+    });
+    expect(res.status).toBe(201);
+    const project = ((await res.json()) as ProjectResponse).project;
+    expect(project.characters.map((c) => c.name)).toEqual(['أبو علي', 'أم علي', 'زينب']);
+  });
+
   it('lists what to fix, free, without asking the model or keeping a project', async () => {
     const model = fakeStructurer([]);
     const a = app(null, model.write);
