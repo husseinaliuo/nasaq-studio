@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { sql } from '../budget';
 import { safeEqual, type Secrets } from '../security';
 import type { AuthSecrets } from './auth';
 
@@ -92,6 +93,15 @@ media.get('/*', async (c) => {
   }
   if (!safeEqual(given, await signature(secret, key, expires))) {
     return c.json({ error: { code: 'UNAUTHORIZED' } }, 403);
+  }
+
+  // A video a moderator hid stops playing at once, even from a link given before.
+  if (key.startsWith('videos/')) {
+    const row = await sql(env)
+      .prepare('SELECT hidden_at FROM generations WHERE video_key = ?1')
+      .bind(key)
+      .first<{ hidden_at: string | null }>();
+    if (row?.hidden_at) return notFound();
   }
 
   const asksRange = c.req.header('range') !== undefined;

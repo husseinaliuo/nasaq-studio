@@ -178,3 +178,15 @@ pnpm install && pnpm mobile
 - قبل أول فكرة، التطبيق يبين شنو ينبعث (الفكرة والسيناريو)، ولمنو (Anthropic للسيناريو، وHiggsfield للصور والفيديو)، ويطلب موافقة صريحة (قاعدة Apple 5.1.2(i)). الموافقة تنحفظ بجدول `consents` (migration 0010) ويا رقم نسختها.
 - السيرفر يرفض كتابة السيناريو وصنع الفيديو بـ `403 CONSENT_REQUIRED` إذا ماكو موافقة على النسخة الحالية (`AI_CONSENT_VERSION` بـ `packages/api`). إذا تغيّر نص الشاشة، ارفع الرقم وكل المستخدمين يوافقون من جديد.
 - المستخدم يسحبها من «حسابك». السحب يبقي السطر ويا `revoked_at` كسجل، وحذف الحساب يحذفه.
+
+## لوحة الإدارة (الخطوة 1.8)
+
+- `GET/POST /api/admin/*`: الأرقام العامة (`/overview`)، والحسابات ورصيدها (`/users`, `/users/:id`)، والبلاغات وقرارها (`/reports`, `/reports/:id/decision`)، والسجل (`/audit`). السيرفر يفحص الدور بكل طلب.
+- الأدوار: `support` يشوف الحسابات، `moderator` يراجع البلاغات، `admin` الكل ويا السجل. الدور ما ينعطى من التطبيق؛ ينحط باليد بعد ما الشخص يسجّل دخول مرة:
+
+```bash
+pnpm --filter @nasaq/studio exec wrangler d1 execute nasaq-db-staging --remote --env staging \
+  --command "UPDATE users SET role = 'admin' WHERE phone = '9647XXXXXXXXX'"
+```
+
+- قرار «إخفاء» يخفي الفيديو عن صاحبه فوراً (حتى الروابط القديمة توگف)، ويسكّر كل البلاغات المفتوحة عليه. كل قرار ينكتب بجدول `audit_log` (migration 0011).

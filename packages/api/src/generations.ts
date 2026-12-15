@@ -46,6 +46,8 @@ export interface GenerationView {
   failure?: GenerationFailure;
   /** Done only: a link to the video, good for a day. Ask again for a fresh one. */
   videoUrl?: string;
+  /** Hidden by a moderator after a report: it has no link any more. */
+  removed?: true;
   createdAt: string;
   finishedAt?: string;
 }

@@ -15,7 +15,7 @@ export class GenerationError extends Error {
   }
 }
 
-interface Row {
+export interface Row {
   id: string;
   project_id: string;
   user_id: string;
@@ -35,6 +35,7 @@ interface Row {
   cost_usd: number;
   created_at: string;
   finished_at: string | null;
+  hidden_at: string | null;
 }
 
 export interface Generation {
@@ -57,9 +58,10 @@ export interface Generation {
   costUsd: number;
   createdAt: string;
   finishedAt?: string;
+  hiddenAt?: string;
 }
 
-const fromRow = (r: Row): Generation => ({
+export const fromRow = (r: Row): Generation => ({
   id: r.id,
   projectId: r.project_id,
   userId: r.user_id,
@@ -79,6 +81,7 @@ const fromRow = (r: Row): Generation => ({
   costUsd: r.cost_usd,
   createdAt: r.created_at,
   ...(r.finished_at ? { finishedAt: r.finished_at } : {}),
+  ...(r.hidden_at ? { hiddenAt: r.hidden_at } : {}),
 });
 
 /** What the app sees. The prompts and the models stay on the server. */
@@ -90,7 +93,8 @@ export function generationView(g: Generation, videoUrl?: string): GenerationView
     status: g.status,
     credits: g.credits,
     ...(g.failure ? { failure: g.failure } : {}),
-    ...(videoUrl && g.status === 'done' ? { videoUrl } : {}),
+    ...(g.hiddenAt ? { removed: true as const } : {}),
+    ...(videoUrl && g.status === 'done' && !g.hiddenAt ? { videoUrl } : {}),
     createdAt: g.createdAt,
     ...(g.finishedAt ? { finishedAt: g.finishedAt } : {}),
   };

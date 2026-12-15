@@ -85,9 +85,10 @@ export async function shownGeneration(
   g: Parameters<typeof generationView>[0],
   now: number,
 ) {
-  const link = g.videoKey
-    ? await mediaLink(new URL(c.req.url).origin, g.videoKey, secret, now, VIDEO_LINK_HOURS)
-    : undefined;
+  const link =
+    g.videoKey && !g.hiddenAt
+      ? await mediaLink(new URL(c.req.url).origin, g.videoKey, secret, now, VIDEO_LINK_HOURS)
+      : undefined;
   return generationView(g, link);
 }
 
