@@ -3,8 +3,11 @@
  * asked once before the first idea is sent, and asked again when the text it shows changes.
  */
 
-/** Raise this when the consent screen says something new; everyone is asked again. */
-export const AI_CONSENT_VERSION = 1;
+/**
+ * Raise this when the consent screen says something new; everyone is asked again.
+ * 2: the descriptions of saved characters are sent too (task 1.9).
+ */
+export const AI_CONSENT_VERSION = 2;
 
 export interface ConsentsResponse {
   aiProcessing: {

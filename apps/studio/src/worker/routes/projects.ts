@@ -24,6 +24,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { sql, stagingGateway } from '../budget';
 import { AuthService, type User } from '../auth/service';
+import { CharacterService } from '../characters/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { ConsentService } from '../consents/service';
 import { CreditService } from '../credits/service';
@@ -65,6 +66,7 @@ const fail = (
     | 'NOT_CONFIGURED'
     | 'SIGNED_OUT'
     | 'INVALID_INPUT'
+    | 'INVALID_CAST'
     | 'INTERNAL',
 ) => ({
   error: { code },
@@ -123,6 +125,7 @@ export function createProjectRoutes(
       credits: new CreditService({ db, secret: env.AUTH_SECRET, now }),
       generations: new GenerationService({ db, secret: env.AUTH_SECRET, now }),
       consents: new ConsentService({ db, now }),
+      characters: new CharacterService({ db, now }),
       now,
     } as const;
   }
@@ -148,6 +151,12 @@ export function createProjectRoutes(
     const body = await bodyOf(c);
     const idea = typeof body.idea === 'string' ? body.idea.replace(/\s+/gu, ' ').trim() : '';
     if (!idea || idea.length > IDEA_MAX_CHARS) return c.json(fail('INVALID_IDEA'), 400);
+    const castIds = body.castIds ?? [];
+    if (!Array.isArray(castIds) || !castIds.every((id) => typeof id === 'string')) {
+      return c.json(fail('INVALID_CAST'), 400);
+    }
+    const cast = await s.characters.cast(s.user.id, castIds as string[]);
+    if (!cast) return c.json(fail('INVALID_CAST'), 400);
     // Nothing of theirs goes to an AI provider before they agree (plan section 10).
     if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
     const write = writerFor(s.env);
@@ -199,6 +208,7 @@ export function createProjectRoutes(
           dialect: DIALECT,
           template: TEMPLATE,
           experiment: SCENARIO_EXPERIMENT,
+          cast: cast.map((member) => member.member),
           onText: (n, delta) => {
             if (n !== answer) {
               answer = n;
@@ -215,6 +225,11 @@ export function createProjectRoutes(
         const spend = { costUsd: outcome.costUsd, ms: Date.now() - started };
         if (outcome.kind === 'scenario') {
           await s.projects.finish(id, { status: 'draft', scenario: outcome.scenario }, spend);
+          // The first video of a saved character sets how it looks in every later one.
+          for (const [i, member] of cast.entries()) {
+            const drawn = outcome.scenario.characters.find((ch) => ch.id === (i ? 'b' : 'a'));
+            if (drawn) await s.characters.keepLook(s.user.id, member, drawn.look);
+          }
         } else if (outcome.kind === 'refused') {
           await s.projects.finish(id, { status: 'refused', reason: outcome.reason }, spend);
         } else {

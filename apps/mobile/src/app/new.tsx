@@ -1,9 +1,21 @@
-import { IDEA_MAX_CHARS, type ScenarioPreviewEvent } from '@nasaq/api';
+import { CAST_MAX, IDEA_MAX_CHARS, type ScenarioPreviewEvent } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Paper, paperText, Screen, TextField } from '@/components';
+import {
+  AppText,
+  Button,
+  LinkRow,
+  Notice,
+  Panel,
+  Paper,
+  paperText,
+  RadioRow,
+  Screen,
+  TextField,
+} from '@/components';
+import { useCharacters } from '@/characters';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, space } from '@/theme';
 
@@ -19,6 +31,16 @@ export default function NewIdeaScreen() {
   const [idea, setIdea] = useState('');
   const [touched, setTouched] = useState(false);
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
+  const saved = useCharacters();
+  const [castIds, setCastIds] = useState<string[]>([]);
+  const [castFull, setCastFull] = useState(false);
+  const characters = saved.status === 'loading' ? [] : (saved.characters ?? []);
+  const toggle = (id: string) => {
+    setCastFull(false);
+    if (castIds.includes(id)) setCastIds(castIds.filter((c) => c !== id));
+    else if (castIds.length < CAST_MAX) setCastIds([...castIds, id]);
+    else setCastFull(true);
+  };
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
   // Sent to the consent screen by the first idea: write it when they come back having agreed.
@@ -50,7 +72,10 @@ export default function NewIdeaScreen() {
     const controller = new AbortController();
     stop.current = controller;
     setWriting({ status: 'writing' });
+    // Only characters still saved: one deleted on the other screen is left out.
+    const cast = castIds.filter((id) => characters.some((c) => c.id === id));
     const result = await api.projects.write(clean, {
+      castIds: cast,
       signal: controller.signal,
       onPreview: (preview) => setWriting({ status: 'writing', preview }),
     });
@@ -111,6 +136,29 @@ export default function NewIdeaScreen() {
         onSubmitEditing={() => void write()}
       />
       <AppText variant="small">{t('idea.free')}</AppText>
+
+      <AppText variant="label">{t('characters.pickTitle')}</AppText>
+      <AppText variant="small">
+        {characters.length ? t('characters.pickHint') : t('characters.pickNone')}
+      </AppText>
+      <Panel padded={false}>
+        {characters.map((c) => (
+          <RadioRow
+            key={c.id}
+            multiple
+            label={c.name}
+            meta={t(`characters.styles.${c.style}`)}
+            selected={castIds.includes(c.id)}
+            onPress={() => !busy && toggle(c.id)}
+          />
+        ))}
+        <LinkRow
+          label={characters.length ? t('characters.manage') : t('characters.add')}
+          onPress={() => router.push('/characters')}
+          disabled={busy}
+        />
+      </Panel>
+      {castFull && <Notice tone="warning">{t('characters.pickMax')}</Notice>}
 
       {writing.status === 'error' && <Notice tone="danger">{writing.message}</Notice>}
 
