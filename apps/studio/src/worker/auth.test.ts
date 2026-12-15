@@ -129,6 +129,42 @@ describe('OTPIQ', () => {
   });
 });
 
+describe('a refused send', () => {
+  it("keeps OTPIQ's reason without the number or the code, and says SEND_FAILED", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ message: 'Insufficient credit for 9647701234567' }, { status: 402 }),
+    );
+    const s = new AuthService({
+      db,
+      sender: otpiqSender('sk_live_x', fetchMock as unknown as typeof fetch),
+      secret: SECRET,
+    });
+    await expect(s.requestCode('9647701234567', '1.2.3.4')).rejects.toMatchObject({
+      code: 'SEND_FAILED',
+    });
+    const row = await db
+      .prepare('SELECT status, message FROM otp_send_failures')
+      .first<{ status: number; message: string }>();
+    expect(row).toEqual({ status: 402, message: 'Insufficient credit for …' });
+  });
+
+  it('records a provider that does not answer', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    const s = new AuthService({
+      db,
+      sender: otpiqSender('sk_live_x', fetchMock as unknown as typeof fetch),
+      secret: SECRET,
+    });
+    await expect(s.requestCode('9647701234567', '1.2.3.4')).rejects.toMatchObject({
+      code: 'SEND_FAILED',
+    });
+    const row = await db.prepare('SELECT status, message FROM otp_send_failures').first();
+    expect(row).toEqual({ status: 0, message: 'fetch failed' });
+  });
+});
+
 describe('the sign-in routes', () => {
   const env = (o: Record<string, unknown> = {}) =>
     ({ DB: db, APP_ENV: 'staging', AUTH_SECRET: SECRET, ...o }) as unknown as Env;
