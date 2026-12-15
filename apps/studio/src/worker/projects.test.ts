@@ -1,6 +1,7 @@
 import {
   PRICING,
   type InvalidLinesError,
+  type ProjectListResponse,
   type ProjectResponse,
   type ProjectStreamEvent,
 } from '@nasaq/api';
@@ -325,6 +326,64 @@ describe('a saved project', () => {
     const left = await db.prepare('SELECT COUNT(*) AS n FROM projects').first<{ n: number }>();
     expect(left!.n).toBe(0);
     expect(project.id).toBeTruthy();
+  });
+});
+
+describe('the library', () => {
+  it('lists the owner’s projects newest first, with titles and no lines', async () => {
+    const a = app(fakeWriter([{ text: GOOD }]).write);
+    const token = await signIn(a);
+    const user = await db.prepare('SELECT id FROM users').first<{ id: string }>();
+    // An older scenario cut off while writing: it lists as failed.
+    await db
+      .prepare(
+        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, created_at, updated_at)
+         VALUES ('old', ?1, 'فكرة قديمة', 'tahshish', 'ar-IQ-baghdad', 'writing', ?2, ?2)`,
+      )
+      .bind(user!.id, new Date(now - WRITING_TIMEOUT_MS - 1).toISOString())
+      .run();
+    const done = (await events(await call(a, token, '', 'POST', { idea: IDEA }))).at(-1)!;
+    if (done.type !== 'done') throw new Error('no draft');
+
+    const res = await call(a, token, '');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const { projects } = (await res.json()) as ProjectListResponse;
+    expect(projects.map((p) => [p.id, p.status])).toEqual([
+      [done.project.id, 'draft'],
+      ['old', 'failed'],
+    ]);
+    expect(projects[0]).toEqual({
+      id: done.project.id,
+      idea: IDEA,
+      status: 'draft',
+      title: done.project.title,
+      totalSeconds: done.project.totalSeconds,
+      createdAt: done.project.createdAt,
+    });
+    expect(JSON.stringify(projects)).not.toContain('prompt');
+  });
+
+  it('shows nobody else’s projects, and asks for a sign-in', async () => {
+    const a = app(fakeWriter([]).write);
+    const token = await signIn(a);
+    const at = new Date(now).toISOString();
+    await db
+      .prepare(
+        `INSERT INTO users (id, phone, created_at, updated_at) VALUES ('u2', '9647801234567', ?1, ?1)`,
+      )
+      .bind(at)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, created_at, updated_at)
+         VALUES ('theirs', 'u2', 'فكرة غيرك', 'tahshish', 'ar-IQ-baghdad', 'failed', ?1, ?1)`,
+      )
+      .bind(at)
+      .run();
+    const { projects } = (await (await call(a, token, '')).json()) as ProjectListResponse;
+    expect(projects).toEqual([]);
+    expect((await call(a, 'nope', '')).status).toBe(401);
   });
 });
 

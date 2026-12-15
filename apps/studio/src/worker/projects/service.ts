@@ -1,4 +1,10 @@
-import type { ProjectStatus, ProjectView, ScenarioRefusalReason, TierEstimate } from '@nasaq/api';
+import type {
+  ProjectStatus,
+  ProjectSummary,
+  ProjectView,
+  ScenarioRefusalReason,
+  TierEstimate,
+} from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 import { maxWords, type Scenario, type Template } from '@nasaq/scenario';
 
@@ -102,19 +108,47 @@ export class ProjectService {
       .bind(id, userId)
       .first<Row>();
     if (!row) return null;
-    const stale =
-      row.status === 'writing' && this.now() - Date.parse(row.created_at) > WRITING_TIMEOUT_MS;
     return {
       id: row.id,
       userId: row.user_id,
       idea: row.idea,
       templateId: row.template_id,
       dialectId: row.dialect_id,
-      status: stale ? 'failed' : row.status,
+      status: this.statusOf(row),
       ...(row.scenario_json ? { scenario: JSON.parse(row.scenario_json) as Scenario } : {}),
       ...(row.refusal_reason ? { refusalReason: row.refusal_reason as ScenarioRefusalReason } : {}),
       createdAt: row.created_at,
     };
+  }
+
+  /** A scenario still writing after WRITING_TIMEOUT_MS was cut off: it shows as failed. */
+  private statusOf(row: Pick<Row, 'status' | 'created_at'>): ProjectStatus {
+    const stale =
+      row.status === 'writing' && this.now() - Date.parse(row.created_at) > WRITING_TIMEOUT_MS;
+    return stale ? 'failed' : row.status;
+  }
+
+  /** The user's projects, newest first: titles and lengths only, for the library. */
+  async list(userId: string, limit: number): Promise<ProjectSummary[]> {
+    const { results } = await this.d.db
+      .prepare(
+        `SELECT id, idea, status, scenario_json, created_at FROM projects
+         WHERE user_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2`,
+      )
+      .bind(userId, limit)
+      .all<Pick<Row, 'id' | 'idea' | 'status' | 'scenario_json' | 'created_at'>>();
+    return results.map((row) => {
+      const scenario = row.scenario_json
+        ? (JSON.parse(row.scenario_json) as Pick<Scenario, 'title' | 'totalSeconds'>)
+        : undefined;
+      return {
+        id: row.id,
+        idea: row.idea,
+        status: this.statusOf(row),
+        ...(scenario ? { title: scenario.title, totalSeconds: scenario.totalSeconds } : {}),
+        createdAt: row.created_at,
+      };
+    });
   }
 
   /** Saves edited lines. Only a draft changes; false when it is gone or no longer a draft. */

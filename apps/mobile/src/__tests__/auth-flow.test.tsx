@@ -3,18 +3,24 @@ import * as SecureStore from 'expo-secure-store';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 import { GOOD_CODE, installFakeServer, TOKEN, USER, type FakeServer } from '@/test/fakeServer';
+import TabsLayout from '@/app/(tabs)/_layout';
+import CreditsScreen from '@/app/(tabs)/credits';
+import LibraryScreen from '@/app/(tabs)/library';
 import RootLayout from '@/app/_layout';
-import AccountScreen from '@/app/account';
-import StartScreen from '@/app/index';
+import AccountScreen from '@/app/(tabs)/account';
+import StartScreen from '@/app/(tabs)/index';
 import SignInScreen from '@/app/sign-in';
 import VerifyScreen from '@/app/verify';
 
 const app = {
   _layout: RootLayout,
-  index: StartScreen,
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/index': StartScreen,
+  '(tabs)/library': LibraryScreen,
   'sign-in': SignInScreen,
   verify: VerifyScreen,
-  account: AccountScreen,
+  '(tabs)/account': AccountScreen,
+  '(tabs)/credits': CreditsScreen,
 };
 
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
@@ -129,7 +135,7 @@ describe('the account screen', () => {
   async function openAccount() {
     saveSignedIn();
     const router = await renderRouter(app);
-    await fireEvent.press(await screen.findByText(t('start.accountLink')));
+    await fireEvent.press(await screen.findByText(t('tabs.account')));
     expect(await screen.findByText(t('account.dangerTitle'))).toBeTruthy();
     expect(router.getPathname()).toBe('/account');
     return router;

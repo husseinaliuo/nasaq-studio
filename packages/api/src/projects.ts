@@ -132,3 +132,21 @@ export interface InvalidLinesError {
 export interface ProjectResponse {
   project: ProjectView;
 }
+
+/** One line in the user's library: enough to find a project again, without its lines. */
+export interface ProjectSummary {
+  id: string;
+  idea: string;
+  status: ProjectStatus;
+  title?: string;
+  totalSeconds?: number;
+  createdAt: string;
+}
+
+/** GET /api/projects: the user's projects, newest first. */
+export interface ProjectListResponse {
+  projects: ProjectSummary[];
+}
+
+/** The most projects the library lists at once. */
+export const PROJECT_LIST_LIMIT = 50;
