@@ -1,0 +1,37 @@
+name: Staging logs (read only)
+
+# Temporary: reads the staging Worker's errors and warnings of the last 24 hours. Changes nothing.
+on:
+  push:
+    branches: [claude/logs-check]
+
+permissions:
+  contents: read
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Requests and errors by status (GraphQL analytics)
+        run: |
+          to=$(date -u +%Y-%m-%dT%H:%M:%SZ); from=$(date -u -d '-24 hours' +%Y-%m-%dT%H:%M:%SZ)
+          for script in nasaq-studio-staging nasaq-studio-production; do
+            q=$(jq -nc --arg a "$CF_ACCOUNT" --arg f "$from" --arg t "$to" --arg s "$script" '{query: "query($a: string!, $f: Time!, $t: Time!, $s: string!) { viewer { accounts(filter: {accountTag: $a}) { workersInvocationsAdaptive(limit: 50, filter: {scriptName: $s, datetime_geq: $f, datetime_leq: $t}) { sum { requests errors subrequests } dimensions { scriptName status } } } } }", variables: {a: $a, f: $f, t: $t, s: $s}}')
+            curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' -d "$q" | jq -c '.errors // .data.viewer.accounts[0].workersInvocationsAdaptive'
+          done
+      - name: Error and warning log lines (Workers Observability)
+        run: |
+          now=$(($(date +%s)*1000)); from=$((now-86400000))
+          for script in nasaq-studio-staging nasaq-generation-staging; do
+            body=$(jq -nc --argjson f "$from" --argjson t "$now" --arg s "$script" '{queryId: "adhoc-logs", timeframe: {from: $f, to: $t}, view: "events", limit: 200, parameters: {filters: [{key: "$metadata.service", operation: "eq", type: "string", value: $s}]}}')
+            echo "== $script"
+            curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/observability/telemetry/query" \
+              -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' -d "$body" > obs.json
+            jq -c '.errors // empty' obs.json
+            jq -r '[.result.events.events[]? | {t: .timestamp, level: ($."$metadata".level // .source.level // ""), msg: (($."$metadata".message // .source.message // .source // "") | tostring | .[0:300]), err: ($."$metadata".error // "")}] | map(select(.level=="error" or .level=="warn" or .err!="")) | .[] | "\(.t) \(.level) \(.msg) \(.err)"' obs.json | head -80
+            echo "events: $(jq '[.result.events.events[]?] | length' obs.json)"
+          done
