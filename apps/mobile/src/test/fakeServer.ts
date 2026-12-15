@@ -4,6 +4,7 @@
  */
 import type {
   AuthUser,
+  CharacterView,
   CreditsResponse,
   GenerationView,
   ProjectStreamEvent,
@@ -122,6 +123,8 @@ export interface FakeServer {
   paused: boolean;
   /** Whether the user agreed to send their words to the AI providers; writing needs it. */
   consented: boolean;
+  /** The saved characters /api/characters keeps. */
+  characters: CharacterView[];
 }
 
 const json = (body: unknown, status = 200) =>
@@ -140,7 +143,9 @@ export function installFakeServer(): FakeServer {
     generations: [GENERATION],
     paused: false,
     consented: true,
+    characters: [],
   };
+  let made = 0;
   let polls = 0;
   let override: Override | undefined;
   server.override = (fn) => {
@@ -181,7 +186,7 @@ export function installFakeServer(): FakeServer {
         if (!signedIn) return fail('SIGNED_OUT', 401);
         if (init.method === 'POST') server.consented = true;
         if (init.method === 'DELETE') server.consented = false;
-        return json({ aiProcessing: { granted: server.consented, version: 1 } });
+        return json({ aiProcessing: { granted: server.consented, version: 2 } });
       }
       case `/api/projects/${server.project.id}`:
         return signedIn ? json({ project: server.project }) : fail('SIGNED_OUT', 401);
@@ -215,12 +220,42 @@ export function installFakeServer(): FakeServer {
         if ((body as { reason?: string }).reason === 'boring') return fail('INVALID_REPORT', 400);
         return json({ report: { id: 'r1', status: 'open' } }, 201);
       }
+      case '/api/characters': {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        if ((init.method ?? 'GET') === 'GET') return json({ characters: server.characters });
+        made += 1;
+        const character: CharacterView = {
+          ...(body as Pick<CharacterView, 'name' | 'description' | 'style'>),
+          id: `c${made}`,
+          hasLook: false,
+          createdAt: '2026-12-15T10:00:00.000Z',
+          updatedAt: '2026-12-15T10:00:00.000Z',
+        };
+        server.characters = [...server.characters, character];
+        return json({ character }, 201);
+      }
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':
       case '/api/auth/account':
         return signedIn ? json({ ok: true }) : fail('SIGNED_OUT', 401);
-      default:
+      default: {
+        const id = /^\/api\/characters\/([^/]+)$/u.exec(path)?.[1];
+        if (id) {
+          if (!signedIn) return fail('SIGNED_OUT', 401);
+          const found = server.characters.find((c) => c.id === id);
+          if (!found) return fail('CHARACTER_NOT_FOUND', 404);
+          if (init.method === 'DELETE') {
+            server.characters = server.characters.filter((c) => c.id !== id);
+            return json({ deleted: true });
+          }
+          const changed = body as Pick<CharacterView, 'name' | 'description' | 'style'>;
+          const redraw = changed.description !== found.description || changed.style !== found.style;
+          const character = { ...found, ...changed, hasLook: found.hasLook && !redraw };
+          server.characters = server.characters.map((c) => (c.id === id ? character : c));
+          return json({ character });
+        }
         return fail('NOT_FOUND', 404);
+      }
     }
   }) as typeof fetch;
   return server;

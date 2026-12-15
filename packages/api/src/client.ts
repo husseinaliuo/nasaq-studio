@@ -10,6 +10,13 @@ import type {
   ReportDecision,
   StaffRole,
 } from './admin';
+import {
+  isCharacterErrorCode,
+  type CharacterErrorCode,
+  type CharacterInput,
+  type CharacterListResponse,
+  type CharacterResponse,
+} from './characters';
 import type { ConsentsResponse } from './consents';
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
@@ -35,7 +42,8 @@ import {
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: FailureCode; status?: number };
 
-export type ProjectFailureCode = FailureCode | ProjectErrorCode | GenerationErrorCode;
+export type ProjectFailureCode =
+  FailureCode | ProjectErrorCode | GenerationErrorCode | CharacterErrorCode;
 export type ProjectResult<T> =
   | { ok: true; data: T }
   | {
@@ -49,7 +57,10 @@ export type ProjectResult<T> =
     };
 
 const failureCode = (code: unknown): ProjectFailureCode =>
-  isAuthErrorCode(code) || isProjectErrorCode(code) || isGenerationErrorCode(code)
+  isAuthErrorCode(code) ||
+  isProjectErrorCode(code) ||
+  isGenerationErrorCode(code) ||
+  isCharacterErrorCode(code)
     ? code
     : 'server';
 
@@ -82,6 +93,8 @@ export interface WriteScenarioOptions {
   onPreview?: (preview: ScenarioPreviewEvent) => void;
   /** The project's id as soon as it exists, so the app can come back to it. */
   onStarted?: (id: string) => void;
+  /** Up to two saved characters to cast, in order ("a" then "b"). */
+  castIds?: readonly string[];
   /** Give up when nothing arrives for this long (the writer thinks before it writes). */
   idleMs?: number;
   signal?: AbortSignal;
@@ -212,7 +225,7 @@ export function createApiClient(options: ApiClientOptions) {
       const request = {
         method: 'POST',
         headers,
-        body: JSON.stringify({ idea }),
+        body: JSON.stringify(o.castIds?.length ? { idea, castIds: o.castIds } : { idea }),
         credentials: options.native ? 'omit' : 'same-origin',
         signal: controller.signal,
       } as RequestInit;
@@ -292,6 +305,21 @@ export function createApiClient(options: ApiClientOptions) {
         projectCall<GenerationResponse>(`/projects/${encodeURIComponent(id)}/generate`, {
           method: 'POST',
           body: { tier },
+        }),
+    },
+    /** Characters the user saved, to cast in their videos. */
+    characters: {
+      list: () => projectCall<CharacterListResponse>('/characters', { method: 'GET' }),
+      create: (input: CharacterInput) =>
+        projectCall<CharacterResponse>('/characters', { method: 'POST', body: input }),
+      update: (id: string, input: CharacterInput) =>
+        projectCall<CharacterResponse>(`/characters/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: input,
+        }),
+      remove: (id: string) =>
+        projectCall<{ deleted: true }>(`/characters/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
         }),
     },
     /** The team's panel (web only). 403 means the account has no role for that part. */

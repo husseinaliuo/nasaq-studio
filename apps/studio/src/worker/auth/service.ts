@@ -273,6 +273,7 @@ export class AuthService {
     await this.d.db.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM reports WHERE reporter_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM consents WHERE user_id = ?1').bind(user.id).run();
+    await this.d.db.prepare('DELETE FROM characters WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM generations WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM credit_ledger WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM projects WHERE user_id = ?1').bind(user.id).run();

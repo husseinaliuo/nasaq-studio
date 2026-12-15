@@ -1,6 +1,6 @@
 import type { TextRequest, TextResult, TokenUsage } from '@nasaq/gateway';
 import type { DialectProfile, Template } from './profiles';
-import { ideaPrompt, repairPrompt, systemPrompt } from './prompt';
+import { fence, ideaPrompt, repairPrompt, systemPrompt, type CastMember } from './prompt';
 import { outputJsonSchema, readScenario, type RefusalReason, type Scenario } from './schema';
 import { shotPrompts, type ShotPrompts } from './shots';
 
@@ -14,6 +14,8 @@ export type TextClient = (request: TextRequest) => Promise<TextResult>;
 export interface WriteOptions {
   dialect: DialectProfile;
   template: Template;
+  /** Up to two characters the user saved, cast as "a" then "b". */
+  cast?: readonly CastMember[];
   /** Extra answers asked for when one breaks a rule. One by default, so the cost stays known. */
   repairs?: number;
   /** Covers thinking and the JSON together. */
@@ -72,7 +74,9 @@ export async function writeScenario(
     usage: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 },
   };
 
-  let prompt = ideaPrompt(clean);
+  const cast = options.cast ?? [];
+  if (cast.length > 2) throw new RangeError('At most two saved characters');
+  let prompt = ideaPrompt(clean, cast);
   for (;;) {
     const answer = spend.answers + 1;
     const onText = options.onText;
@@ -111,7 +115,7 @@ export async function writeScenario(
     if (json === undefined) {
       issues = ['the answer is not JSON'];
     } else {
-      const reading = readScenario(json, template);
+      const reading = castChecked(readScenario(json, template), cast);
       if (reading.kind === 'scenario') {
         return {
           ...spend,
@@ -132,6 +136,29 @@ export async function writeScenario(
         issues,
       };
     }
-    prompt = repairPrompt(clean, result.text, issues);
+    prompt = repairPrompt(clean, result.text, issues, cast);
   }
+}
+
+/** The saved characters must come back as given: same id, same name, and a saved look kept. */
+function castChecked(
+  reading: ReturnType<typeof readScenario>,
+  cast: readonly CastMember[],
+): ReturnType<typeof readScenario> {
+  if (reading.kind !== 'scenario' || cast.length === 0) return reading;
+  const issues: string[] = [];
+  cast.forEach((member, i) => {
+    const id = i === 0 ? 'a' : 'b';
+    const character = reading.scenario.characters.find((c) => c.id === id);
+    if (!character) issues.push(`character "${id}" is missing: it is the user's ${member.name}`);
+    else {
+      if (character.name !== fence(member.name)) {
+        issues.push(`character "${id}" must be named exactly ${fence(member.name)}`);
+      }
+      if (member.look && character.look !== fence(member.look)) {
+        issues.push(`character "${id}" must keep its saved look word for word`);
+      }
+    }
+  });
+  return issues.length ? { kind: 'invalid', issues } : reading;
 }

@@ -1,3 +1,4 @@
+import { AI_CONSENT_VERSION } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
@@ -45,7 +46,7 @@ describe('consent to the AI providers', () => {
 
     expect(server.calls.find((c) => c.path === '/api/consents/ai')).toMatchObject({
       method: 'POST',
-      body: { version: 1 },
+      body: { version: AI_CONSENT_VERSION },
     });
     expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
     // Refused once before they agreed (nothing reached the writer), written once after.

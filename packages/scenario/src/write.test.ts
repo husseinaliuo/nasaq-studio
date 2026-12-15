@@ -151,6 +151,51 @@ describe('writeScenario', () => {
     expect(outcome).toMatchObject({ kind: 'refused', reason: 'real_person', answers: 1 });
   });
 
+  it("casts the user's saved characters and sends a wrong name back for repair", async () => {
+    const cast = [
+      {
+        name: 'أبو حسن',
+        description: 'رجال بالخمسين، چبير، شوارب بيض',
+        style: 'realistic' as const,
+      },
+      {
+        name: 'حمودي',
+        description: 'ابنه',
+        style: 'realistic' as const,
+        look: 'his son, about twenty, thin, curly black hair, faded football shirt and shorts',
+      },
+    ];
+    const renamed = JSON.stringify({
+      ...SCENARIO_ANSWERS.wataniya,
+      characters: SCENARIO_ANSWERS.wataniya.characters.map((c) =>
+        c.id === 'a' ? { ...c, name: 'أبو علي' } : c,
+      ),
+    });
+    const model = fakeModel([{ text: renamed }, { text: good }]);
+    const outcome = await writeScenario(TEST_IDEAS[0]!, model.text, { ...options, cast });
+    expect(outcome).toMatchObject({ kind: 'scenario', answers: 2 });
+    const [first, second] = model.requests;
+    expect(first!.prompt).toContain('<character id="a" name="أبو حسن" style="photorealistic">');
+    expect(first!.prompt).toContain(`<saved_look>${cast[1]!.look}</saved_look>`);
+    expect(second!.prompt).toContain('- character "a" must be named exactly أبو حسن');
+    expect(second!.prompt).toContain('<cast>');
+  });
+
+  it('keeps a saved look word for word', async () => {
+    const cast = [
+      { name: 'أبو حسن', description: 'رجال', style: 'cartoon' as const, look: 'a cartoon man' },
+    ];
+    const outcome = await writeScenario(
+      TEST_IDEAS[0]!,
+      fakeModel([{ text: good }, { text: good }]).text,
+      { ...options, cast },
+    );
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      issues: ['character "a" must keep its saved look word for word'],
+    });
+  });
+
   it('refuses an empty idea or one over 300 characters before calling anything', async () => {
     const model = fakeModel([]);
     await expect(writeScenario('   ', model.text, options)).rejects.toThrow(RangeError);

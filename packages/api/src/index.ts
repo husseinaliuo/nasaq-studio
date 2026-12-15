@@ -6,3 +6,4 @@ export * from './projects';
 export * from './generations';
 export * from './consents';
 export * from './admin';
+export * from './characters';

@@ -20,7 +20,14 @@ export {
   type DialectProfile,
   type Template,
 } from './profiles';
-export { ideaPrompt, repairPrompt, systemPrompt } from './prompt';
+export {
+  CAST_STYLES,
+  ideaPrompt,
+  repairPrompt,
+  systemPrompt,
+  type CastMember,
+  type CastStyle,
+} from './prompt';
 export {
   BEATS,
   CHARACTER_IDS,

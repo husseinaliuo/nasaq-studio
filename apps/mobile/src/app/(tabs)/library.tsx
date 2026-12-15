@@ -1,17 +1,25 @@
 import { t } from '@nasaq/i18n';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Panel, Screen } from '@/components';
+import { AppText, Button, LinkRow, Notice, Panel, Screen } from '@/components';
 import { ProjectRow, useProjects } from '@/projects';
 import { colors, space } from '@/theme';
 
 /** Every scenario the user wrote, newest first. Each row opens it to read or edit. */
 export default function LibraryScreen() {
+  const router = useRouter();
   const list = useProjects();
   const projects = list.status === 'loading' ? undefined : list.projects;
 
   return (
     <Screen edges={[]}>
+      <Panel padded={false}>
+        <LinkRow
+          label={t('library.characters')}
+          meta={t('library.charactersMeta')}
+          onPress={() => router.push('/characters')}
+        />
+      </Panel>
       {list.status === 'loading' && (
         <ActivityIndicator
           color={colors.inkMuted}
