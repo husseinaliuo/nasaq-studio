@@ -265,11 +265,13 @@ export class AuthService {
   }
 
   /**
-   * Deletes the account with its sessions, codes and credit history (files join as they are
-   * built). Only trial_grants keeps an HMAC of the number, so the free trial is once per number.
+   * Deletes the account with its sessions, codes, credit history, projects and videos' records
+   * (the route removes the video files first). Only trial_grants keeps an HMAC of the number, so
+   * the free trial is once per number.
    */
   async deleteAccount(user: User) {
     await this.d.db.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id).run();
+    await this.d.db.prepare('DELETE FROM generations WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM credit_ledger WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM projects WHERE user_id = ?1').bind(user.id).run();
     await this.d.db.prepare('DELETE FROM otp_codes WHERE phone = ?1').bind(user.phone).run();

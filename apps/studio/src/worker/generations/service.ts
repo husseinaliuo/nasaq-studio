@@ -1,0 +1,398 @@
+import type { GenerationFailure, GenerationStatus, GenerationView, TierId } from '@nasaq/api';
+import { isTerminal, type JobRecord, type SqlDatabase, type SubmitRequest } from '@nasaq/gateway';
+import { CreditError, CreditService } from '../credits/service';
+import type { GenerationPlan } from './plan';
+
+/*
+ * Generations (task 1.4). start() holds the credits and writes the row; the workflow then moves
+ * it through image → video → saving with the runner below, one small step at a time, so each
+ * step can be retried on its own. done charges the hold; failed gives every credit back.
+ */
+
+export class GenerationError extends Error {
+  constructor(readonly code: 'INSUFFICIENT_CREDITS' | 'ALREADY_RUNNING') {
+    super(code);
+  }
+}
+
+interface Row {
+  id: string;
+  project_id: string;
+  user_id: string;
+  tier: TierId;
+  status: GenerationStatus;
+  credits: number;
+  image_model: string;
+  video_model: string;
+  resolution: '480p' | '720p' | '1080p';
+  seconds: number;
+  image_prompt: string;
+  video_prompt: string;
+  image_job_id: string | null;
+  video_job_id: string | null;
+  video_key: string | null;
+  failure: GenerationFailure | null;
+  cost_usd: number;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface Generation {
+  id: string;
+  projectId: string;
+  userId: string;
+  tier: TierId;
+  status: GenerationStatus;
+  credits: number;
+  imageModel: string;
+  videoModel: string;
+  resolution: Row['resolution'];
+  seconds: number;
+  imagePrompt: string;
+  videoPrompt: string;
+  imageJobId?: string;
+  videoJobId?: string;
+  videoKey?: string;
+  failure?: GenerationFailure;
+  costUsd: number;
+  createdAt: string;
+  finishedAt?: string;
+}
+
+const fromRow = (r: Row): Generation => ({
+  id: r.id,
+  projectId: r.project_id,
+  userId: r.user_id,
+  tier: r.tier,
+  status: r.status,
+  credits: r.credits,
+  imageModel: r.image_model,
+  videoModel: r.video_model,
+  resolution: r.resolution,
+  seconds: r.seconds,
+  imagePrompt: r.image_prompt,
+  videoPrompt: r.video_prompt,
+  ...(r.image_job_id ? { imageJobId: r.image_job_id } : {}),
+  ...(r.video_job_id ? { videoJobId: r.video_job_id } : {}),
+  ...(r.video_key ? { videoKey: r.video_key } : {}),
+  ...(r.failure ? { failure: r.failure } : {}),
+  costUsd: r.cost_usd,
+  createdAt: r.created_at,
+  ...(r.finished_at ? { finishedAt: r.finished_at } : {}),
+});
+
+/** What the app sees. The prompts and the models stay on the server. */
+export function generationView(g: Generation, videoUrl?: string): GenerationView {
+  return {
+    id: g.id,
+    projectId: g.projectId,
+    tier: g.tier,
+    status: g.status,
+    credits: g.credits,
+    ...(g.failure ? { failure: g.failure } : {}),
+    ...(videoUrl && g.status === 'done' ? { videoUrl } : {}),
+    createdAt: g.createdAt,
+    ...(g.finishedAt ? { finishedAt: g.finishedAt } : {}),
+  };
+}
+
+export interface GenerationDeps {
+  db: SqlDatabase;
+  /** AUTH_SECRET, for the credit service. */
+  secret: string;
+  now?: () => number;
+}
+
+export class GenerationService {
+  private readonly now: () => number;
+  protected readonly credits: CreditService;
+
+  constructor(protected readonly d: GenerationDeps) {
+    this.now = d.now ?? Date.now;
+    this.credits = new CreditService({ db: d.db, secret: d.secret, now: this.now });
+  }
+
+  protected iso() {
+    return new Date(this.now()).toISOString();
+  }
+
+  /**
+   * Holds the credits and writes the row, in that order: a hold without a row is given back
+   * here, and a row always has its hold. Refuses a second video of the same project at once.
+   */
+  async start(p: {
+    userId: string;
+    projectId: string;
+    credits: number;
+    plan: GenerationPlan;
+  }): Promise<Generation> {
+    if (await this.activeFor(p.projectId)) throw new GenerationError('ALREADY_RUNNING');
+    const id = crypto.randomUUID();
+    try {
+      await this.credits.hold(p.userId, p.credits, id);
+    } catch (err) {
+      if (err instanceof CreditError && err.code === 'INSUFFICIENT_CREDITS') {
+        throw new GenerationError('INSUFFICIENT_CREDITS');
+      }
+      throw err;
+    }
+    const at = this.iso();
+    const { plan } = p;
+    try {
+      await this.d.db
+        .prepare(
+          `INSERT INTO generations (id, project_id, user_id, tier, status, credits, image_model,
+             video_model, resolution, seconds, image_prompt, video_prompt, created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, 'queued', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`,
+        )
+        .bind(
+          id,
+          p.projectId,
+          p.userId,
+          plan.tier,
+          p.credits,
+          plan.imageModel,
+          plan.videoModel,
+          plan.resolution,
+          plan.seconds,
+          plan.imagePrompt,
+          plan.videoPrompt,
+          at,
+        )
+        .run();
+    } catch (err) {
+      // Another start won the race for this project (the unique index): give this hold back.
+      await this.credits.release(id);
+      if (await this.activeFor(p.projectId)) throw new GenerationError('ALREADY_RUNNING');
+      throw err;
+    }
+    return (await this.byId(id))!;
+  }
+
+  async byId(id: string): Promise<Generation | null> {
+    const row = await this.d.db
+      .prepare('SELECT * FROM generations WHERE id = ?1')
+      .bind(id)
+      .first<Row>();
+    return row ? fromRow(row) : null;
+  }
+
+  /** One of the user's generations; someone else's reads as not found. */
+  async get(userId: string, id: string): Promise<Generation | null> {
+    const g = await this.byId(id);
+    return g && g.userId === userId ? g : null;
+  }
+
+  /** The project's newest generation, running or finished. */
+  async latestFor(projectId: string): Promise<Generation | null> {
+    const row = await this.d.db
+      .prepare(
+        'SELECT * FROM generations WHERE project_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT 1',
+      )
+      .bind(projectId)
+      .first<Row>();
+    return row ? fromRow(row) : null;
+  }
+
+  private async activeFor(projectId: string): Promise<boolean> {
+    const row = await this.d.db
+      .prepare(
+        "SELECT 1 AS yes FROM generations WHERE project_id = ?1 AND status NOT IN ('done', 'failed')",
+      )
+      .bind(projectId)
+      .first<{ yes: number }>();
+    return !!row;
+  }
+
+  /** Every stored video of a user, so deleting the account can remove the files too. */
+  async videoKeysOf(userId: string): Promise<string[]> {
+    const { results } = await this.d.db
+      .prepare('SELECT video_key FROM generations WHERE user_id = ?1 AND video_key IS NOT NULL')
+      .bind(userId)
+      .all<{ video_key: string }>();
+    return results.map((r) => r.video_key);
+  }
+
+  /**
+   * Gives every credit back and marks it failed. Safe to call twice and after it ended: only
+   * the first call on a running generation changes anything.
+   */
+  async fail(id: string, failure: GenerationFailure): Promise<void> {
+    const at = this.iso();
+    const changed = await this.d.db
+      .prepare(
+        `UPDATE generations SET status = 'failed', failure = ?2, updated_at = ?3, finished_at = ?3
+         WHERE id = ?1 AND status NOT IN ('done', 'failed')`,
+      )
+      .bind(id, failure, at)
+      .run();
+    if (changed.meta.changes === 1) await this.closeHold(() => this.credits.release(id));
+  }
+
+  /** The video is saved: charges the hold. Only the first call changes anything. */
+  protected async finish(id: string, videoKey: string, costUsd: number): Promise<void> {
+    const at = this.iso();
+    const changed = await this.d.db
+      .prepare(
+        `UPDATE generations SET status = 'done', video_key = ?2, cost_usd = ?3, updated_at = ?4,
+           finished_at = ?4
+         WHERE id = ?1 AND status NOT IN ('done', 'failed')`,
+      )
+      .bind(id, videoKey, costUsd, at)
+      .run();
+    if (changed.meta.changes === 1) {
+      const g = await this.byId(id);
+      await this.closeHold(() => this.credits.settle(id, g!.credits));
+    }
+  }
+
+  /** A retried step may find the hold already closed: that is the outcome it wanted. */
+  private async closeHold(close: () => Promise<void>) {
+    try {
+      await close();
+    } catch (err) {
+      if (err instanceof CreditError && err.code === 'HOLD_CLOSED') return;
+      throw err;
+    }
+  }
+
+  protected async set(
+    id: string,
+    changes: Partial<Pick<Row, 'status' | 'image_job_id' | 'video_job_id' | 'cost_usd'>>,
+  ) {
+    const fields = Object.keys(changes);
+    const values = Object.values(changes);
+    const assignments = fields.map((f, i) => `${f} = ?${i + 3}`).join(', ');
+    await this.d.db
+      .prepare(
+        `UPDATE generations SET ${assignments}, updated_at = ?2
+         WHERE id = ?1 AND status NOT IN ('done', 'failed')`,
+      )
+      .bind(id, this.iso(), ...values)
+      .run();
+  }
+}
+
+/** The gateway calls the runner uses (the real Gateway, or a fake in tests). */
+export interface MediaGateway {
+  submit(request: SubmitRequest): Promise<JobRecord>;
+  refresh(jobId: string): Promise<JobRecord>;
+  cancel(jobId: string): Promise<JobRecord>;
+}
+
+/** Where finished videos are kept (R2). */
+export interface VideoStore {
+  put(
+    key: string,
+    value: ArrayBuffer | ReadableStream,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
+}
+
+export type CheckResult = 'pending' | 'done' | GenerationFailure;
+
+export interface RunnerDeps extends GenerationDeps {
+  gateway: MediaGateway;
+  store: VideoStore;
+  fetch?: typeof fetch;
+}
+
+/** The spend ledger groups each generation's model costs under this name. */
+export const experimentOf = (id: string) => `gen:${id}`;
+export const videoKeyOf = (id: string) => `videos/${id}.mp4`;
+
+function failureOf(job: JobRecord): GenerationFailure {
+  return job.status === 'blocked' ? 'blocked' : 'provider_failed';
+}
+
+/** The steps of one generation. Each is safe to run again: the workflow retries them. */
+export class GenerationRunner extends GenerationService {
+  constructor(private readonly r: RunnerDeps) {
+    super(r);
+  }
+
+  private async must(id: string): Promise<Generation> {
+    const g = await this.byId(id);
+    if (!g) throw new Error(`Unknown generation ${id}`);
+    return g;
+  }
+
+  /** Sends the first frame. The same idempotency key means a retry never pays twice. */
+  async startImage(id: string): Promise<void> {
+    const g = await this.must(id);
+    if (g.status !== 'queued' && g.status !== 'image') return;
+    const job = await this.r.gateway.submit({
+      modelId: g.imageModel,
+      idempotencyKey: `${id}:image`,
+      experiment: experimentOf(id),
+      input: { prompt: g.imagePrompt, resolution: '720p', aspectRatio: '9:16' },
+    });
+    await this.set(id, { status: 'image', image_job_id: job.id });
+  }
+
+  /** Sends the scene, from the first frame. */
+  async startVideo(id: string): Promise<void> {
+    const g = await this.must(id);
+    if (g.status !== 'image' && g.status !== 'video') return;
+    const image = await this.r.gateway.refresh(g.imageJobId!);
+    const imageUrl = image.outputs.find((o) => o.kind === 'image')?.url;
+    if (!imageUrl) throw new Error(`Generation ${id}: the first frame has no image`);
+    const job = await this.r.gateway.submit({
+      modelId: g.videoModel,
+      idempotencyKey: `${id}:video`,
+      experiment: experimentOf(id),
+      input: {
+        prompt: g.videoPrompt,
+        imageUrl,
+        durationS: g.seconds,
+        resolution: g.resolution,
+        withAudio: true,
+        multiShots: true,
+        aspectRatio: '9:16',
+      },
+    });
+    await this.set(id, { status: 'video', video_job_id: job.id });
+  }
+
+  /** Asks the model once how its part is going. */
+  async check(id: string, part: 'image' | 'video'): Promise<CheckResult> {
+    const g = await this.must(id);
+    if (g.status === 'failed') return g.failure ?? 'internal';
+    const jobId = part === 'image' ? g.imageJobId : g.videoJobId;
+    if (!jobId) return 'internal';
+    const job = await this.r.gateway.refresh(jobId);
+    if (!isTerminal(job.status)) return 'pending';
+    if (job.status === 'completed') {
+      return job.outputs.some((o) => o.kind === part) ? 'done' : 'provider_failed';
+    }
+    return failureOf(job);
+  }
+
+  /** Took too long: stops the model's bill where it can, and gives the credits back. */
+  async timeOut(id: string, part: 'image' | 'video'): Promise<void> {
+    const g = await this.must(id);
+    const jobId = part === 'image' ? g.imageJobId : g.videoJobId;
+    if (jobId) await this.r.gateway.cancel(jobId).catch(() => undefined);
+    await this.fail(id, 'timed_out');
+  }
+
+  /** Copies the video into our storage (the model's link expires), then charges the hold. */
+  async save(id: string): Promise<void> {
+    const g = await this.must(id);
+    if (g.status === 'done' || g.status === 'failed') return;
+    await this.set(id, { status: 'saving' });
+    const video = await this.r.gateway.refresh(g.videoJobId!);
+    const image = await this.r.gateway.refresh(g.imageJobId!);
+    const url = video.outputs.find((o) => o.kind === 'video')?.url;
+    if (!url) throw new Error(`Generation ${id}: the video job has no video`);
+    const response = await (this.r.fetch ?? fetch)(url);
+    if (!response.ok || !response.body) {
+      throw new Error(`Generation ${id}: fetching the video answered ${response.status}`);
+    }
+    const key = videoKeyOf(id);
+    await this.r.store.put(key, await response.arrayBuffer(), {
+      httpMetadata: { contentType: 'video/mp4' },
+    });
+    await this.finish(id, key, image.costUsd + video.costUsd);
+  }
+}

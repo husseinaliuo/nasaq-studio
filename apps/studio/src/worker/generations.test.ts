@@ -1,0 +1,560 @@
+import type { GenerationResponse, ProjectResponse, ProjectStreamEvent } from '@nasaq/api';
+import {
+  Gateway,
+  MODELS,
+  SqlJobStore,
+  SqlSpendLedger,
+  type JobRecord,
+  type Provider,
+  type ProviderState,
+  type SqlDatabase,
+} from '@nasaq/gateway';
+import { appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
+import { DIALECTS, SCENARIO_MODEL_ID, type TextClient } from '@nasaq/scenario';
+import { SCENARIO_ANSWERS } from '@nasaq/scenario/testing';
+import { Hono } from 'hono';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryOtpSender } from './auth/otp-sender';
+import { BUDGET } from './budget';
+import { CreditService } from './credits/service';
+import { planGeneration } from './generations/plan';
+import { GenerationRunner, experimentOf, videoKeyOf } from './generations/service';
+import { runGeneration, type RunOptions, type Steps } from './generations/workflow';
+import { createAuthRoutes } from './routes/auth';
+import { createCreditRoutes } from './routes/credits';
+import { createGenerationRoutes } from './routes/generations';
+import { media } from './routes/media';
+import { createProjectRoutes } from './routes/projects';
+
+// Mocks only: the models, the storage and the downloads are fakes. Nothing reaches a paid model.
+
+const SECRET = 'test-auth-secret-0123456789abcdef';
+const FAST: RunOptions = { pollSeconds: 20, imageChecks: 3, videoChecks: 4 };
+
+let db: SqlDatabase;
+let now: number;
+let stored: Map<string, ArrayBuffer>;
+
+beforeEach(async () => {
+  db = await sqliteDatabase(await appMigrations());
+  now = Date.parse('2026-12-15T10:00:00Z');
+  stored = new Map();
+});
+
+/** Fake R2: keeps what is put, answers get and delete. */
+function fakeBucket() {
+  return {
+    put: async (key: string, value: ArrayBuffer) => {
+      stored.set(key, value);
+      return {};
+    },
+    get: async (key: string) => {
+      const value = stored.get(key);
+      if (!value) return null;
+      return {
+        body: new Blob([value]).stream(),
+        size: value.byteLength,
+        httpEtag: '"e"',
+        writeHttpMetadata: (h: Headers) => h.set('content-type', 'video/mp4'),
+      };
+    },
+    delete: async (keys: string | string[]) => {
+      for (const key of [keys].flat()) stored.delete(key);
+    },
+  };
+}
+
+/**
+ * A fake Higgsfield. Each model answers from its script, one state per status check; the last
+ * one repeats. A finished image or video comes with a link.
+ */
+function fakeProvider(scripts: Record<string, Array<ProviderState['state']>> = {}) {
+  const submitted: Array<{ path: string; body: Record<string, unknown>; key: string }> = [];
+  const canceled: string[] = [];
+  const checks = new Map<string, number>();
+  const provider: Provider = {
+    id: 'higgsfield',
+    supportsIdempotencyKey: true,
+    submit: async (path, body, key) => {
+      submitted.push({ path, body, key });
+      return { requestId: key };
+    },
+    status: async (job: JobRecord) => {
+      const script = scripts[job.modelId] ?? ['completed'];
+      const n = checks.get(job.id) ?? 0;
+      checks.set(job.id, n + 1);
+      const state = script[Math.min(n, script.length - 1)]!;
+      const kind = job.modelId === 'hf-soul-2' ? 'image' : 'video';
+      switch (state) {
+        case 'completed':
+          return {
+            state,
+            outputs: [{ kind, url: `https://cdn.example/${job.providerRequestId}.${kind}` }],
+          };
+        case 'pending':
+          return { state, running: true };
+        case 'failed':
+        case 'blocked':
+          return { state, message: 'no' };
+        default:
+          return { state: 'canceled' };
+      }
+    },
+    cancel: async (job) => {
+      canceled.push(job.modelId);
+    },
+  };
+  return { provider, submitted, canceled };
+}
+
+function gatewayWith(provider: Provider) {
+  return new Gateway({
+    models: MODELS,
+    providers: { higgsfield: provider },
+    store: new SqlJobStore(db),
+    budget: { ledger: new SqlSpendLedger(db), limits: BUDGET },
+    sleep: async () => undefined,
+  });
+}
+
+const videoBytes = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]).buffer;
+const fakeFetch = (async () => new Response(videoBytes)) as unknown as typeof fetch;
+
+function runnerWith(provider: Provider) {
+  return new GenerationRunner({
+    db,
+    secret: SECRET,
+    now: () => now,
+    gateway: gatewayWith(provider),
+    store: fakeBucket(),
+    fetch: fakeFetch,
+  });
+}
+
+/** Steps as the Workflow runs them, without the waiting. */
+function fakeSteps() {
+  const names: string[] = [];
+  const steps: Steps = {
+    do: async (name, callback) => {
+      names.push(name);
+      return callback();
+    },
+    sleep: async (name) => {
+      names.push(name);
+      now += 20_000;
+    },
+  };
+  return { steps, names };
+}
+
+const sender = new MemoryOtpSender();
+const env = (extra: Record<string, unknown> = {}) =>
+  ({
+    DB: db,
+    MEDIA: fakeBucket(),
+    APP_ENV: 'staging',
+    AUTH_SECRET: SECRET,
+    GENERATION: 'off',
+    ...extra,
+  }) as unknown as Env;
+
+const writer: TextClient = async (request) => {
+  const text = JSON.stringify(SCENARIO_ANSWERS.wataniya);
+  request.onText?.(text);
+  return {
+    text,
+    stopReason: 'end_turn',
+    usage: { input: 1, output: 1, cacheWrite: 0, cacheRead: 0 },
+    modelId: SCENARIO_MODEL_ID,
+    costUsd: 0.01,
+    attempts: 1,
+  };
+};
+
+function app(launched: string[], launch?: (id: string) => Promise<void>) {
+  return new Hono()
+    .route(
+      '/api/auth',
+      createAuthRoutes(() => sender),
+    )
+    .route(
+      '/api/projects',
+      createProjectRoutes(() => writer, {
+        now: () => now,
+        launch: async (_env, id) => {
+          launched.push(id);
+          await launch?.(id);
+        },
+      }),
+    )
+    .route('/api/credits', createCreditRoutes())
+    .route('/api/generations', createGenerationRoutes({ now: () => now }))
+    .route('/api/media', media);
+}
+
+const json = { 'content-type': 'application/json', 'x-nasaq-client': 'native' };
+
+async function signIn(a: Hono, phone = '07701234567', e = env()) {
+  await a.request(
+    'https://x/api/auth/code',
+    { method: 'POST', headers: json, body: JSON.stringify({ phone }) },
+    e,
+  );
+  const full = `964${phone.slice(1)}`;
+  const res = await a.request(
+    'https://x/api/auth/verify',
+    {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ phone, code: sender.sent.get(full) }),
+    },
+    e,
+  );
+  return ((await res.json()) as { token: string }).token;
+}
+
+const ask = (a: Hono, token: string, path: string, method = 'GET', body?: unknown, e = env()) =>
+  a.request(
+    `https://x/api${path}`,
+    {
+      method,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    e,
+  );
+
+/** A signed-in user with a draft scenario. */
+async function draft(a: Hono) {
+  const token = await signIn(a);
+  const res = await ask(a, token, '/projects', 'POST', { idea: 'واحد ينتظر الوطنية' });
+  const lines = (await res.text()).split('\n').filter(Boolean);
+  const done = JSON.parse(lines.at(-1)!) as ProjectStreamEvent;
+  if (done.type !== 'done') throw new Error('the draft was not written');
+  return { token, project: done.project };
+}
+
+const live = () => env({ GENERATION: 'live' });
+const balanceOf = async (token: string, a: Hono) =>
+  ((await (await ask(a, token, '/credits')).json()) as { balance: number }).balance;
+
+describe('starting a video', () => {
+  it('is switched off until the owner turns it on', async () => {
+    const launched: string[] = [];
+    const a = app(launched);
+    const { token, project } = await draft(a);
+    const res = await ask(a, token, `/projects/${project.id}/generate`, 'POST', { tier: 'fast' });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: { code: 'GENERATION_PAUSED' } });
+    expect(launched).toEqual([]);
+  });
+
+  it('holds the credits the estimate showed and starts the run', async () => {
+    const launched: string[] = [];
+    const a = app(launched);
+    const { token, project } = await draft(a);
+    const fast = project.estimate!.tiers.find((t) => t.id === 'fast')!.credits;
+    const before = project.estimate!.balance;
+    const res = await ask(
+      a,
+      token,
+      `/projects/${project.id}/generate`,
+      'POST',
+      { tier: 'fast' },
+      live(),
+    );
+    expect(res.status).toBe(202);
+    const { generation } = (await res.json()) as GenerationResponse;
+    expect(generation).toMatchObject({
+      projectId: project.id,
+      tier: 'fast',
+      status: 'queued',
+      credits: fast,
+    });
+    expect(launched).toEqual([generation.id]);
+    // The prompts and models stay on the server.
+    expect(JSON.stringify(generation)).not.toMatch(/prompt|hf-/u);
+    expect(await balanceOf(token, a)).toBe(before - fast);
+
+    // The project shows its video in progress.
+    const shown = (await (
+      await ask(a, token, `/projects/${project.id}`)
+    ).json()) as ProjectResponse;
+    expect(shown.project.generation).toMatchObject({ id: generation.id, status: 'queued' });
+  });
+
+  it('refuses a second video of the same project while one is made', async () => {
+    const a = app([]);
+    const { token, project } = await draft(a);
+    const path = `/projects/${project.id}/generate`;
+    expect((await ask(a, token, path, 'POST', { tier: 'fast' }, live())).status).toBe(202);
+    const again = await ask(a, token, path, 'POST', { tier: 'fast' }, live());
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: { code: 'ALREADY_RUNNING' } });
+  });
+
+  it('checks the tier, the project and the balance', async () => {
+    const a = app([]);
+    const { token, project } = await draft(a);
+    const path = `/projects/${project.id}/generate`;
+    const bad = await ask(a, token, path, 'POST', { tier: 'ultra' }, live());
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: { code: 'INVALID_TIER' } });
+    expect(
+      (await ask(a, token, '/projects/nope/generate', 'POST', { tier: 'fast' }, live())).status,
+    ).toBe(404);
+
+    await db.prepare("UPDATE projects SET status = 'failed' WHERE id = ?1").bind(project.id).run();
+    const notReady = await ask(a, token, path, 'POST', { tier: 'fast' }, live());
+    expect(notReady.status).toBe(409);
+    expect(await notReady.json()).toEqual({ error: { code: 'NOT_READY' } });
+
+    await db.prepare("UPDATE projects SET status = 'draft' WHERE id = ?1").bind(project.id).run();
+    const user = await db.prepare('SELECT id FROM users').first<{ id: string }>();
+    const credits = new CreditService({ db, secret: SECRET, now: () => now });
+    await credits.hold(user!.id, await credits.balance(user!.id), 'spent-elsewhere');
+    const poor = await ask(a, token, path, 'POST', { tier: 'best' }, live());
+    expect(poor.status).toBe(402);
+    expect(await poor.json()).toEqual({ error: { code: 'INSUFFICIENT_CREDITS' } });
+  });
+
+  it('gives the credits back when the run cannot be started', async () => {
+    const a = app([], async () => {
+      throw new Error('workflows are down');
+    });
+    const { token, project } = await draft(a);
+    const before = project.estimate!.balance;
+    const res = await ask(
+      a,
+      token,
+      `/projects/${project.id}/generate`,
+      'POST',
+      { tier: 'fast' },
+      live(),
+    );
+    expect(res.status).toBe(500);
+    expect(await balanceOf(token, a)).toBe(before);
+    const shown = (await (
+      await ask(a, token, `/projects/${project.id}`)
+    ).json()) as ProjectResponse;
+    expect(shown.project.generation).toMatchObject({ status: 'failed', failure: 'internal' });
+  });
+});
+
+/** Starts a generation through the API and returns its id, the token and the app. */
+async function started() {
+  const a = app([]);
+  const { token, project } = await draft(a);
+  const res = await ask(
+    a,
+    token,
+    `/projects/${project.id}/generate`,
+    'POST',
+    { tier: 'fast' },
+    live(),
+  );
+  const { generation } = (await res.json()) as GenerationResponse;
+  return { a, token, project, generation };
+}
+
+describe('making the video', () => {
+  it('draws the first frame, makes the scene from it, saves it and charges the hold', async () => {
+    const { a, token, project, generation } = await started();
+    const before = await balanceOf(token, a);
+    const fake = fakeProvider({
+      'hf-soul-2': ['pending', 'completed'],
+      'hf-kling-4.5-preview-i2v': ['pending', 'pending', 'completed'],
+    });
+    const runner = runnerWith(fake.provider);
+    const { steps, names } = fakeSteps();
+
+    expect(await runGeneration(generation.id, runner, steps, FAST)).toBe('done');
+    expect(names[0]).toBe('start image');
+    expect(names).toContain('save');
+
+    const [image, video] = fake.submitted;
+    expect(image!.path).toBe('higgsfield-ai/soul/v2/standard');
+    expect(image!.key).toBe(`${generation.id}:image`);
+    expect(video!.path).toBe('kling-video/v4.5-preview/image-to-video');
+    expect(video!.body).toMatchObject({ resolution: '480p' });
+    expect(JSON.stringify(video!.body)).toContain(
+      `https://cdn.example/${generation.id}:image.image`,
+    );
+
+    // Saved in our storage, and the hold is charged: the balance does not move again.
+    expect(stored.has(videoKeyOf(generation.id))).toBe(true);
+    expect(await balanceOf(token, a)).toBe(before);
+    const row = await db
+      .prepare(
+        "SELECT reason, delta FROM credit_ledger WHERE reason LIKE 'generation%' OR reason = 'settle' ORDER BY seq",
+      )
+      .all();
+    expect(row.results.length).toBeGreaterThan(0);
+
+    // The spend is grouped under this generation, inside the per-test budget.
+    const spend = await new SqlSpendLedger(db).summary();
+    expect(JSON.stringify(spend)).toContain(experimentOf(generation.id));
+
+    // The app gets a working link to it.
+    const res = await ask(a, token, `/generations/${generation.id}`);
+    const { generation: done } = (await res.json()) as GenerationResponse;
+    expect(done).toMatchObject({ status: 'done', projectId: project.id });
+    const link = new URL(done.videoUrl!);
+    const played = await a.request(`${link.pathname}${link.search}`, {}, env());
+    expect(played.status).toBe(200);
+    expect(played.headers.get('content-type')).toBe('video/mp4');
+  });
+
+  it('runs again safely: a retried step sends nothing twice and charges once', async () => {
+    const { generation, a, token } = await started();
+    const before = await balanceOf(token, a);
+    const fake = fakeProvider();
+    const runner = runnerWith(fake.provider);
+    await runner.startImage(generation.id);
+    await runner.startImage(generation.id);
+    expect(await runner.check(generation.id, 'image')).toBe('done');
+    await runner.startVideo(generation.id);
+    await runner.startVideo(generation.id);
+    expect(await runner.check(generation.id, 'video')).toBe('done');
+    await runner.save(generation.id);
+    await runner.save(generation.id);
+    await runner.fail(generation.id, 'internal');
+    expect(fake.submitted).toHaveLength(2);
+    expect((await runner.byId(generation.id))!.status).toBe('done');
+    expect(await balanceOf(token, a)).toBe(before);
+  });
+
+  it('gives every credit back when the model fails', async () => {
+    const { a, token, generation } = await started();
+    const held = await balanceOf(token, a);
+    const fake = fakeProvider({ 'hf-kling-4.5-preview-i2v': ['pending', 'failed'] });
+    const { steps } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe(
+      'failed',
+    );
+    const g = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(g.generation).toMatchObject({ status: 'failed', failure: 'provider_failed' });
+    expect(g.generation.videoUrl).toBeUndefined();
+    expect(await balanceOf(token, a)).toBe(held + generation.credits);
+  });
+
+  it('says when the safety check stopped it', async () => {
+    const { a, token, generation } = await started();
+    const fake = fakeProvider({ 'hf-soul-2': ['blocked'] });
+    const { steps } = fakeSteps();
+    await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST);
+    const g = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(g.generation).toMatchObject({ status: 'failed', failure: 'blocked' });
+    expect(fake.submitted).toHaveLength(1);
+  });
+
+  it('stops a video that takes too long, and gives the credits back', async () => {
+    const { a, token, generation } = await started();
+    const held = await balanceOf(token, a);
+    const fake = fakeProvider({ 'hf-kling-4.5-preview-i2v': ['pending'] });
+    const { steps, names } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe(
+      'failed',
+    );
+    expect(names).toContain('time out video');
+    expect(fake.canceled).toEqual(['hf-kling-4.5-preview-i2v']);
+    const g = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(g.generation).toMatchObject({ status: 'failed', failure: 'timed_out' });
+    expect(await balanceOf(token, a)).toBe(held + generation.credits);
+  });
+
+  it('gives the credits back when a step keeps breaking', async () => {
+    const { a, token, generation } = await started();
+    const held = await balanceOf(token, a);
+    const fake = fakeProvider();
+    fake.provider.submit = async () => {
+      throw new Error('down');
+    };
+    const { steps, names } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe(
+      'failed',
+    );
+    expect(names.at(-1)).toBe('give back');
+    const g = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(g.generation).toMatchObject({ status: 'failed', failure: 'internal' });
+    expect(await balanceOf(token, a)).toBe(held + generation.credits);
+  });
+
+  it('makes the best tier with its own model and resolution', async () => {
+    // The trial does not cover this scene's best tier, so the run is started here directly.
+    const a = app([]);
+    const { project } = await draft(a);
+    const row = await db
+      .prepare('SELECT user_id, scenario_json FROM projects WHERE id = ?1')
+      .bind(project.id)
+      .first<{ user_id: string; scenario_json: string }>();
+    const fake = fakeProvider();
+    const generation = await runnerWith(fake.provider).start({
+      userId: row!.user_id,
+      projectId: project.id,
+      credits: 1,
+      plan: planGeneration(JSON.parse(row!.scenario_json), DIALECTS['ar-IQ-baghdad'], 'best'),
+    });
+    const { steps } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe('done');
+    expect(fake.submitted[1]!.path).toBe('alibaba/wan-3.0/image-to-video');
+    expect(fake.submitted[1]!.body).toMatchObject({ resolution: '720p', aspect_ratio: '9:16' });
+  });
+});
+
+describe('who sees a video', () => {
+  it("answers only the owner, and someone else's reads as not found", async () => {
+    const { a, generation } = await started();
+    const other = await signIn(a, '07801234567');
+    const res = await ask(a, other, `/generations/${generation.id}`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: 'GENERATION_NOT_FOUND' } });
+    expect((await ask(a, 'nope', `/generations/${generation.id}`)).status).toBe(401);
+  });
+
+  it('opens a video link on every server, and refuses a changed or old one', async () => {
+    const { a, token, generation } = await started();
+    await runGeneration(
+      generation.id,
+      runnerWith(fakeProvider().provider),
+      fakeSteps().steps,
+      FAST,
+    );
+    const { generation: done } = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    const link = new URL(done.videoUrl!);
+    const production = env({ APP_ENV: 'production' });
+    expect((await a.request(`${link.pathname}${link.search}`, {}, production)).status).toBe(200);
+    const forged = link.search.replace(/s=[\w-]+/u, 's=forged');
+    expect((await a.request(`${link.pathname}${forged}`, {}, production)).status).toBe(403);
+    // A test file is never served in production, whatever its link.
+    expect(
+      (await a.request('/api/media/tests/x.mp4?e=9999999999&s=x', {}, production)).status,
+    ).toBe(404);
+  });
+
+  it('removes the video files with the account', async () => {
+    const { a, token, generation } = await started();
+    await runGeneration(
+      generation.id,
+      runnerWith(fakeProvider().provider),
+      fakeSteps().steps,
+      FAST,
+    );
+    expect(stored.has(videoKeyOf(generation.id))).toBe(true);
+    const res = await ask(a, token, '/auth/account', 'DELETE');
+    expect(res.status).toBe(200);
+    expect(stored.has(videoKeyOf(generation.id))).toBe(false);
+    const left = await db.prepare('SELECT COUNT(*) AS n FROM generations').first<{ n: number }>();
+    expect(left!.n).toBe(0);
+  });
+});

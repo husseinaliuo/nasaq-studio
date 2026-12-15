@@ -4,6 +4,7 @@ import type { ApiError } from '../shared/health';
 import { health } from './routes/health';
 import { createAuthRoutes } from './routes/auth';
 import { createCreditRoutes } from './routes/credits';
+import { createGenerationRoutes } from './routes/generations';
 import { createProjectRoutes } from './routes/projects';
 import { internal } from './routes/internal';
 import { media } from './routes/media';
@@ -18,6 +19,7 @@ app.route('/health', health);
 app.route('/auth', createAuthRoutes());
 app.route('/credits', createCreditRoutes());
 app.route('/projects', createProjectRoutes());
+app.route('/generations', createGenerationRoutes());
 app.route('/internal', internal);
 // Signed links to the test files (staging only).
 app.route('/media', media);

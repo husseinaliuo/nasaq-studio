@@ -2,6 +2,11 @@ import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } fro
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 import {
+  isGenerationErrorCode,
+  type GenerationErrorCode,
+  type GenerationResponse,
+} from './generations';
+import {
   isProjectErrorCode,
   type LineEdit,
   type LineProblem,
@@ -11,11 +16,12 @@ import {
   type ProjectStreamEvent,
   type ProjectView,
   type ScenarioPreviewEvent,
+  type TierId,
 } from './projects';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: FailureCode; status?: number };
 
-export type ProjectFailureCode = FailureCode | ProjectErrorCode;
+export type ProjectFailureCode = FailureCode | ProjectErrorCode | GenerationErrorCode;
 export type ProjectResult<T> =
   | { ok: true; data: T }
   | {
@@ -29,7 +35,9 @@ export type ProjectResult<T> =
     };
 
 const failureCode = (code: unknown): ProjectFailureCode =>
-  isAuthErrorCode(code) || isProjectErrorCode(code) ? code : 'server';
+  isAuthErrorCode(code) || isProjectErrorCode(code) || isGenerationErrorCode(code)
+    ? code
+    : 'server';
 
 /** Splits a stream of bytes into lines, as they come. */
 async function* lines(body: ReadableStream<Uint8Array>) {
@@ -264,6 +272,19 @@ export function createApiClient(options: ApiClientOptions) {
         projectCall<ProjectResponse>(`/projects/${encodeURIComponent(id)}/lines`, {
           method: 'PATCH',
           body: { lines: edits },
+        }),
+      /** Holds the tier's credits and starts making the video of a draft. */
+      generate: (id: string, tier: TierId) =>
+        projectCall<GenerationResponse>(`/projects/${encodeURIComponent(id)}/generate`, {
+          method: 'POST',
+          body: { tier },
+        }),
+    },
+    generations: {
+      /** Where a video is; once done, with a fresh link to it. */
+      get: (id: string) =>
+        projectCall<GenerationResponse>(`/generations/${encodeURIComponent(id)}`, {
+          method: 'GET',
         }),
     },
   };

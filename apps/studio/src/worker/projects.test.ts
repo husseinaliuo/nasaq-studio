@@ -392,18 +392,18 @@ describe('the cost estimate', () => {
   if (reading.kind !== 'scenario') throw new Error('the fixture must be valid');
   const scenario = reading.scenario;
 
-  it('prices a frame per shot and video for the talk shots only, from the model list', () => {
-    // 4 frames at 0.004, and 13 talk seconds at the tier's rate.
+  it('prices what the generation asks for: one first frame and one video of the scene', () => {
+    // 1 frame at 0.004, and the scene's 15 seconds at the tier's rate, from the model list.
     const fast = PRICING.tiers.find((t) => t.id === 'fast')!;
     const best = PRICING.tiers.find((t) => t.id === 'best')!;
-    expect(tierCostUsd(scenario, fast)).toBeCloseTo(4 * 0.004 + 13 * 0.049, 6);
-    expect(tierCostUsd(scenario, best)).toBeCloseTo(4 * 0.004 + 13 * 0.075, 6);
+    expect(tierCostUsd(scenario, fast)).toBeCloseTo(0.004 + 15 * 0.049, 6);
+    expect(tierCostUsd(scenario, best)).toBeCloseTo(0.004 + 15 * 0.075, 6);
   });
 
   it('turns dollars into credits with the markup, rounding up', () => {
     expect(estimateCredits(scenario)).toEqual([
-      { id: 'fast', credits: 14 },
-      { id: 'best', credits: 20 },
+      { id: 'fast', credits: 15 },
+      { id: 'best', credits: 23 },
     ]);
     const exact = { ...PRICING, markup: 1, creditUsd: tierCostUsd(scenario, PRICING.tiers[0]!) };
     expect(estimateCredits(scenario, exact)[0]!.credits).toBe(1);

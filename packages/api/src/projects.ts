@@ -1,4 +1,5 @@
 /** Projects (/api/projects): an idea, its scenario as it is written, and what making it costs. */
+import type { GenerationView } from './generations';
 
 export const PROJECT_ERROR_CODES = [
   'INVALID_IDEA',
@@ -76,6 +77,8 @@ export interface ProjectView {
   refusalReason?: ScenarioRefusalReason;
   /** Drafts only. */
   estimate?: CostEstimate;
+  /** The newest video made (or being made) from this project. */
+  generation?: GenerationView;
   createdAt: string;
 }
 
