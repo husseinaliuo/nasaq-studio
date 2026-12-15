@@ -1,5 +1,7 @@
 import {
+  DEFAULT_TEMPLATE_ID,
   IDEA_MAX_CHARS,
+  isTemplateId,
   PRICING,
   PROJECT_LIST_LIMIT,
   type GenerationErrorCode,
@@ -31,7 +33,7 @@ import { CreditService } from '../credits/service';
 import { planGeneration } from '../generations/plan';
 import { GenerationError, GenerationService, generationView } from '../generations/service';
 import { estimateCredits } from '../projects/estimate';
-import { ProjectService, projectView, type Project } from '../projects/service';
+import { ProjectService, projectView, templateIdOf, type Project } from '../projects/service';
 import type { Secrets } from '../security';
 import { sessionToken, type AuthSecrets } from './auth';
 import { VIDEO_LINK_HOURS, mediaLink } from './media';
@@ -44,7 +46,9 @@ import { VIDEO_LINK_HOURS, mediaLink } from './media';
  */
 
 const DIALECT = DIALECTS['ar-IQ-baghdad'];
-const TEMPLATE = TEMPLATES.tahshish;
+/** The writer's rules for a project's template. */
+const templateOf = (project: Pick<Project, 'templateId'>) =>
+  TEMPLATES[templateIdOf(project.templateId)];
 /** Spend ledger group for the writer's cost (never capped, always recorded). */
 export const SCENARIO_EXPERIMENT = 'scenario';
 /** Previews at most this often: each one is a few hundred bytes the phone has to draw. */
@@ -138,7 +142,7 @@ export function createProjectRoutes(
       : undefined;
     const latest = await s.generations.latestFor(project.id);
     return {
-      ...projectView(project, TEMPLATE, estimate),
+      ...projectView(project, templateOf(project), estimate),
       ...(latest
         ? { generation: await shownGeneration(c, s.env.AUTH_SECRET!, latest, s.now()) }
         : {}),
@@ -151,8 +155,15 @@ export function createProjectRoutes(
     const body = await bodyOf(c);
     const idea = typeof body.idea === 'string' ? body.idea.replace(/\s+/gu, ' ').trim() : '';
     if (!idea || idea.length > IDEA_MAX_CHARS) return c.json(fail('INVALID_IDEA'), 400);
+    const templateId = body.templateId ?? DEFAULT_TEMPLATE_ID;
+    if (!isTemplateId(templateId)) return c.json(fail('INVALID_TEMPLATE'), 400);
+    const template = TEMPLATES[templateId];
     const castIds = body.castIds ?? [];
-    if (!Array.isArray(castIds) || !castIds.every((id) => typeof id === 'string')) {
+    if (
+      !Array.isArray(castIds) ||
+      !castIds.every((id) => typeof id === 'string') ||
+      castIds.length > template.characters.max
+    ) {
       return c.json(fail('INVALID_CAST'), 400);
     }
     const cast = await s.characters.cast(s.user.id, castIds as string[]);
@@ -168,7 +179,7 @@ export function createProjectRoutes(
     const id = await s.projects.start({
       userId: s.user.id,
       idea,
-      templateId: TEMPLATE.id,
+      templateId: template.id,
       dialectId: DIALECT.id,
     });
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
@@ -206,7 +217,7 @@ export function createProjectRoutes(
       try {
         const outcome = await writeScenario(idea, write, {
           dialect: DIALECT,
-          template: TEMPLATE,
+          template,
           experiment: SCENARIO_EXPERIMENT,
           cast: cast.map((member) => member.member),
           onText: (n, delta) => {
@@ -308,7 +319,7 @@ export function createProjectRoutes(
     if (project.status !== 'draft' || !project.scenario) {
       return c.json(fail('NOT_EDITABLE'), 409);
     }
-    const result = applyLineEdits(project.scenario, lines, TEMPLATE);
+    const result = applyLineEdits(project.scenario, lines, templateOf(project));
     if (result.kind === 'invalid') {
       return c.json<InvalidLinesError>(
         { error: { code: 'INVALID_LINES', problems: result.problems } },

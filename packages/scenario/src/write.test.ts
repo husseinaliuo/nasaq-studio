@@ -196,6 +196,18 @@ describe('writeScenario', () => {
     });
   });
 
+  it('refuses more saved characters than the template has, before calling anything', async () => {
+    const model = fakeModel([]);
+    const cast = [
+      { name: 'أم علي', description: 'مرة', style: 'realistic' as const },
+      { name: 'أبو علي', description: 'رجال', style: 'realistic' as const },
+    ];
+    await expect(
+      writeScenario(TEST_IDEAS[0]!, model.text, { ...options, template: TEMPLATES.talking, cast }),
+    ).rejects.toThrow(RangeError);
+    expect(model.requests).toHaveLength(0);
+  });
+
   it('refuses an empty idea or one over 300 characters before calling anything', async () => {
     const model = fakeModel([]);
     await expect(writeScenario('   ', model.text, options)).rejects.toThrow(RangeError);

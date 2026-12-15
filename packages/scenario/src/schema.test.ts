@@ -8,7 +8,7 @@ import {
   readScenario,
   speechSeconds,
 } from './schema';
-import { SCENARIO_ANSWERS } from './testing';
+import { SCENARIO_ANSWERS, TALKING_ANSWERS } from './testing';
 
 const T = TEMPLATES.tahshish;
 
@@ -282,5 +282,51 @@ describe('outputJsonSchema', () => {
     const shots = (schema.properties as { shots: { items: { properties: object } } }).shots;
     const camera = (shots.items.properties as { camera: { enum: string[] } }).camera;
     expect(camera.enum).toEqual(T.cameraMoves);
+  });
+});
+
+describe('the talking template (one person talking to the camera)', () => {
+  const talking = TEMPLATES.talking;
+  const answer = () => structuredClone(TALKING_ANSWERS.mawlida) as unknown as AnswerJson;
+
+  it('reads a one-person answer that follows the rules', () => {
+    const reading = readScenario(answer(), talking);
+    expect(reading.kind).toBe('scenario');
+    if (reading.kind === 'scenario') {
+      expect(reading.scenario.characters).toHaveLength(1);
+      expect(reading.scenario.totalSeconds).toBe(15);
+    }
+  });
+
+  it('turns down a second person', () => {
+    const json = answer();
+    json.characters.push({ ...json.characters[0]!, id: 'b', name: 'أبو علي' });
+    const reading = readScenario(json, talking);
+    expect(reading.kind).toBe('invalid');
+    if (reading.kind === 'invalid') {
+      expect(reading.issues.join('\n')).toContain('the number of characters must be 1 to 1');
+    }
+  });
+
+  it('needs at least two talk shots', () => {
+    const json = answer();
+    const punchline = { ...json.shots[2]!, n: 1 };
+    const silent = {
+      ...punchline,
+      n: 2,
+      kind: 'silent',
+      beat: 'reaction',
+      seconds: 3,
+      cast: [],
+      speaker: 'none',
+      line: '',
+      delivery: '',
+    };
+    json.shots = [punchline, silent];
+    const reading = readScenario(json, talking);
+    expect(reading.kind).toBe('invalid');
+    if (reading.kind === 'invalid') {
+      expect(reading.issues.join('\n')).toContain('need at least 2 talk shots');
+    }
   });
 });

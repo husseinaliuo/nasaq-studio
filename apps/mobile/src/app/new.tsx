@@ -1,6 +1,14 @@
-import { CAST_MAX, IDEA_MAX_CHARS, type ScenarioPreviewEvent } from '@nasaq/api';
+import {
+  DEFAULT_TEMPLATE_ID,
+  IDEA_MAX_CHARS,
+  TEMPLATE_CAST_MAX,
+  TEMPLATE_IDS,
+  isTemplateId,
+  type ScenarioPreviewEvent,
+  type TemplateId,
+} from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
@@ -28,6 +36,11 @@ type Writing =
 export default function NewIdeaScreen() {
   const router = useRouter();
   const { expire } = useSession();
+  const params = useLocalSearchParams<{ template?: string }>();
+  const [templateId, setTemplateId] = useState<TemplateId>(
+    isTemplateId(params.template) ? params.template : DEFAULT_TEMPLATE_ID,
+  );
+  const castMax = TEMPLATE_CAST_MAX[templateId];
   const [idea, setIdea] = useState('');
   const [touched, setTouched] = useState(false);
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
@@ -38,8 +51,14 @@ export default function NewIdeaScreen() {
   const toggle = (id: string) => {
     setCastFull(false);
     if (castIds.includes(id)) setCastIds(castIds.filter((c) => c !== id));
-    else if (castIds.length < CAST_MAX) setCastIds([...castIds, id]);
+    else if (castIds.length < castMax) setCastIds([...castIds, id]);
     else setCastFull(true);
+  };
+  const pickTemplate = (id: TemplateId) => {
+    setTemplateId(id);
+    setCastFull(false);
+    // A template for one person keeps only the first character picked.
+    setCastIds((ids) => ids.slice(0, TEMPLATE_CAST_MAX[id]));
   };
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
@@ -75,6 +94,7 @@ export default function NewIdeaScreen() {
     // Only characters still saved: one deleted on the other screen is left out.
     const cast = castIds.filter((id) => characters.some((c) => c.id === id));
     const result = await api.projects.write(clean, {
+      templateId,
       castIds: cast,
       signal: controller.signal,
       onPreview: (preview) => setWriting({ status: 'writing', preview }),
@@ -120,9 +140,22 @@ export default function NewIdeaScreen() {
       }
     >
       <Stack.Screen options={{ title: t('idea.title') }} />
+      <AppText variant="label">{t('idea.kindTitle')}</AppText>
+      <Panel padded={false}>
+        {TEMPLATE_IDS.map((id, i) => (
+          <RadioRow
+            key={id}
+            divider={i < TEMPLATE_IDS.length - 1}
+            label={t(`templates.${id}.name`)}
+            meta={t(`templates.${id}.meta`)}
+            selected={templateId === id}
+            onPress={() => !busy && pickTemplate(id)}
+          />
+        ))}
+      </Panel>
       <TextField
         label={t('idea.label')}
-        hint={`${t('idea.hint')} ${t('idea.counter', { count: clean.length, max: IDEA_MAX_CHARS })}`}
+        hint={`${templateId === 'talking' ? t('idea.hintTalking') : t('idea.hint')} ${t('idea.counter', { count: clean.length, max: IDEA_MAX_CHARS })}`}
         error={fieldError}
         value={idea}
         onChangeText={setIdea}
@@ -139,7 +172,11 @@ export default function NewIdeaScreen() {
 
       <AppText variant="label">{t('characters.pickTitle')}</AppText>
       <AppText variant="small">
-        {characters.length ? t('characters.pickHint') : t('characters.pickNone')}
+        {!characters.length
+          ? t('characters.pickNone')
+          : castMax === 1
+            ? t('characters.pickHintOne')
+            : t('characters.pickHint')}
       </AppText>
       <Panel padded={false}>
         {characters.map((c) => (
@@ -158,7 +195,11 @@ export default function NewIdeaScreen() {
           disabled={busy}
         />
       </Panel>
-      {castFull && <Notice tone="warning">{t('characters.pickMax')}</Notice>}
+      {castFull && (
+        <Notice tone="warning">
+          {castMax === 1 ? t('characters.pickMaxOne') : t('characters.pickMax')}
+        </Notice>
+      )}
 
       {writing.status === 'error' && <Notice tone="danger">{writing.message}</Notice>}
 

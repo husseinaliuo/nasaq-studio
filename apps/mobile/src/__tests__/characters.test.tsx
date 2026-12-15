@@ -123,7 +123,39 @@ describe('saved characters', () => {
     await waitFor(() =>
       expect(
         server.calls.find((c) => c.path === '/api/projects' && c.method === 'POST')?.body,
-      ).toEqual({ idea: 'واحد ينتظر الوطنية', castIds: ['c1', 'c2'] }),
+      ).toEqual({ idea: 'واحد ينتظر الوطنية', templateId: 'tahshish', castIds: ['c1', 'c2'] }),
+    );
+  });
+
+  it('are one at most when one person talks to the camera', async () => {
+    server.characters = [saved('c1', 'أبو حسن'), saved('c2', 'حمودي')];
+    await renderRouter(app, { initialUrl: '/new' });
+    const pick = async (name: string) =>
+      fireEvent.press(
+        await screen.findByRole('checkbox', {
+          name: t('common.pair', { first: name, second: t('characters.styles.realistic') }),
+        }),
+      );
+    await pick('أبو حسن');
+    await pick('حمودي');
+    await fireEvent.press(
+      screen.getByRole('radio', {
+        name: t('common.pair', {
+          first: t('templates.talking.name'),
+          second: t('templates.talking.meta'),
+        }),
+      }),
+    );
+    expect(screen.getByText(t('characters.pickHintOne'))).toBeTruthy();
+    await pick('حمودي');
+    expect(screen.getByText(t('characters.pickMaxOne'))).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'وحدة تشتكي من المولدة');
+    await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
+    await waitFor(() =>
+      expect(
+        server.calls.find((c) => c.path === '/api/projects' && c.method === 'POST')?.body,
+      ).toEqual({ idea: 'وحدة تشتكي من المولدة', templateId: 'talking', castIds: ['c1'] }),
     );
   });
 

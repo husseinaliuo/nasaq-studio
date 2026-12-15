@@ -9,7 +9,7 @@ import {
 import type { SqlDatabase, TextRequest } from '@nasaq/gateway';
 import { appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
 import { SCENARIO_MODEL_ID, TEMPLATES, readScenario, type TextClient } from '@nasaq/scenario';
-import { SCENARIO_ANSWERS } from '@nasaq/scenario/testing';
+import { SCENARIO_ANSWERS, TALKING_ANSWERS } from '@nasaq/scenario/testing';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryOtpSender } from './auth/otp-sender';
@@ -140,7 +140,12 @@ describe('writing a scenario', () => {
     expect(done.type).toBe('done');
     if (done.type !== 'done') return;
     const p = done.project;
-    expect(p).toMatchObject({ status: 'draft', idea: IDEA, title: 'انتظار الوطنية' });
+    expect(p).toMatchObject({
+      status: 'draft',
+      idea: IDEA,
+      templateId: 'tahshish',
+      title: 'انتظار الوطنية',
+    });
     expect(p.shots.map((s) => s.kind)).toEqual(['talk', 'talk', 'silent', 'talk']);
     expect(p.shots[0]).toMatchObject({ speaker: 'a', maxWords: expect.any(Number) });
     // The English prompts stay on the server.
@@ -199,6 +204,42 @@ describe('writing a scenario', () => {
     expect(all.at(-1)).toEqual({ type: 'error', code: 'SCENARIO_FAILED' });
     const row = await db.prepare('SELECT status FROM projects').first<{ status: string }>();
     expect(row!.status).toBe('failed');
+  });
+
+  it('writes one person talking to the camera when asked for that template', async () => {
+    const writer = fakeWriter([{ text: JSON.stringify(TALKING_ANSWERS.mawlida) }]);
+    const a = app(writer.write);
+    const token = await signIn(a);
+    const res = await call(a, token, '', 'POST', {
+      idea: 'وحدة تشتكي من صاحب المولدة',
+      templateId: 'talking',
+    });
+    const done = (await events(res)).at(-1)!;
+    expect(done.type).toBe('done');
+    if (done.type !== 'done') return;
+    expect(done.project).toMatchObject({ templateId: 'talking', status: 'draft' });
+    expect(done.project.characters).toHaveLength(1);
+    expect(writer.requests[0]!.system).toContain('exactly one invented person');
+
+    const list = (await (await call(a, token, '')).json()) as ProjectListResponse;
+    expect(list.projects[0]).toMatchObject({ id: done.project.id, templateId: 'talking' });
+  });
+
+  it('refuses a template it does not know, and more saved characters than it takes', async () => {
+    const writer = fakeWriter([]);
+    const a = app(writer.write);
+    const token = await signIn(a);
+    const unknown = await call(a, token, '', 'POST', { idea: IDEA, templateId: 'poster' });
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toEqual({ error: { code: 'INVALID_TEMPLATE' } });
+    const two = await call(a, token, '', 'POST', {
+      idea: IDEA,
+      templateId: 'talking',
+      castIds: ['c1', 'c2'],
+    });
+    expect(two.status).toBe(400);
+    expect(await two.json()).toEqual({ error: { code: 'INVALID_CAST' } });
+    expect(writer.requests).toHaveLength(0);
   });
 
   it('refuses an empty or long idea, and works only with the writer set up', async () => {
@@ -373,6 +414,7 @@ describe('the library', () => {
     expect(projects[0]).toEqual({
       id: done.project.id,
       idea: IDEA,
+      templateId: 'tahshish',
       status: 'draft',
       title: done.project.title,
       totalSeconds: done.project.totalSeconds,

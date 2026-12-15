@@ -37,6 +37,7 @@ import {
   type ProjectStreamEvent,
   type ProjectView,
   type ScenarioPreviewEvent,
+  type TemplateId,
   type TierId,
 } from './projects';
 
@@ -93,7 +94,9 @@ export interface WriteScenarioOptions {
   onPreview?: (preview: ScenarioPreviewEvent) => void;
   /** The project's id as soon as it exists, so the app can come back to it. */
   onStarted?: (id: string) => void;
-  /** Up to two saved characters to cast, in order ("a" then "b"). */
+  /** The kind of video; the server makes a sketch when this is left out. */
+  templateId?: TemplateId;
+  /** Saved characters to cast, in order ("a" then "b"): at most TEMPLATE_CAST_MAX. */
   castIds?: readonly string[];
   /** Give up when nothing arrives for this long (the writer thinks before it writes). */
   idleMs?: number;
@@ -225,7 +228,11 @@ export function createApiClient(options: ApiClientOptions) {
       const request = {
         method: 'POST',
         headers,
-        body: JSON.stringify(o.castIds?.length ? { idea, castIds: o.castIds } : { idea }),
+        body: JSON.stringify({
+          idea,
+          ...(o.templateId ? { templateId: o.templateId } : {}),
+          ...(o.castIds?.length ? { castIds: o.castIds } : {}),
+        }),
         credentials: options.native ? 'omit' : 'same-origin',
         signal: controller.signal,
       } as RequestInit;

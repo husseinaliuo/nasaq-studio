@@ -71,7 +71,7 @@ export function SignInPage() {
   if (user) {
     return (
       <Card>
-        <h1>{t('auth.title')}</h1>
+        <h1>{t('account.title')}</h1>
         {notice && <Alert tone="success">{notice}</Alert>}
         <p>{t('auth.welcome', { phone: user.phone })}</p>
         <div className="stack">

@@ -34,6 +34,7 @@ export const NEW_ACCOUNT_CREDITS: CreditsResponse = {
 export const DRAFT: ProjectView = {
   id: 'p1',
   idea: 'واحد ينتظر الوطنية بعز الصيف',
+  templateId: 'tahshish',
   status: 'draft',
   title: 'انتظار الوطنية',
   logline: 'عائلة تشغّل كل شي لحظة ما تجي الوطنية، فتطفي.',

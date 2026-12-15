@@ -34,12 +34,19 @@ const SAVED: ProjectSummary[] = [
   {
     id: DRAFT.id,
     idea: DRAFT.idea,
+    templateId: 'tahshish',
     status: 'draft',
     title: DRAFT.title,
     totalSeconds: 15,
     createdAt: '2026-12-15T10:00:00.000Z',
   },
-  { id: 'p0', idea: 'فكرة ما اكتملت', status: 'failed', createdAt: '2026-12-14T10:00:00.000Z' },
+  {
+    id: 'p0',
+    idea: 'فكرة ما اكتملت',
+    templateId: 'talking',
+    status: 'failed',
+    createdAt: '2026-12-14T10:00:00.000Z',
+  },
 ];
 
 beforeEach(() => {

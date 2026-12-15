@@ -1,0 +1,53 @@
+{
+  "decision": "write",
+  "refusal_reason": "none",
+  "title": "صاحب المولدة",
+  "logline": "أم علي تشتكي للكاميرا من صاحب المولدة اللي يقطع الكهرباء بأحلى وقت.",
+  "setting": "A Baghdad kitchen on a summer evening, a ceiling fan that has stopped, a phone propped on the counter",
+  "characters": [
+    {
+      "id": "a",
+      "name": "أم علي",
+      "look": "an Iraqi woman in her forties, round face, black headscarf, flowered house dress",
+      "voice": "a warm, fed-up voice"
+    }
+  ],
+  "shots": [
+    {
+      "n": 1,
+      "kind": "talk",
+      "beat": "setup",
+      "seconds": 5,
+      "cast": ["a"],
+      "speaker": "a",
+      "line": "تدرون شسوه صاحب المولدة اليوم؟",
+      "delivery": "leaning in, gossiping",
+      "visual": "Um Ali leans close to the phone camera in her kitchen, eyebrows raised",
+      "camera": "static"
+    },
+    {
+      "n": 2,
+      "kind": "talk",
+      "beat": "escalation",
+      "seconds": 5,
+      "cast": ["a"],
+      "speaker": "a",
+      "line": "گطعها بنص الطبخة وگال هاي صيانة!",
+      "delivery": "outraged, waving a spoon",
+      "visual": "Um Ali waves a wooden spoon in front of a dark stove, annoyed",
+      "camera": "handheld"
+    },
+    {
+      "n": 3,
+      "kind": "talk",
+      "beat": "punchline",
+      "seconds": 5,
+      "cast": ["a"],
+      "speaker": "a",
+      "line": "صيانة لجيبه مو للمولدة.",
+      "delivery": "flat and tired",
+      "visual": "Um Ali stares straight into the camera, deadpan, arms folded",
+      "camera": "slow push in"
+    }
+  ]
+}
