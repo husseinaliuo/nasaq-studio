@@ -255,7 +255,9 @@ function check(out: RawOutput, t: Template): string[] {
   const total = out.shots.reduce((sum, shot) => sum + shot.seconds, 0);
   within('shots', total, t.totalSeconds, 'the total seconds');
   const talks = out.shots.filter((shot) => shot.kind === 'talk');
-  if (talks.length < 2) add('shots', 'need at least two talk shots');
+  if (talks.length < t.minTalkShots) {
+    add('shots', `need at least ${t.minTalkShots} talk shots`);
+  }
   const punchlines = out.shots.filter((shot) => shot.beat === 'punchline');
   if (punchlines.length !== 1) add('shots', 'need exactly one punchline');
   else if (punchlines[0]!.kind !== 'talk') add('shots', 'the punchline must be spoken');

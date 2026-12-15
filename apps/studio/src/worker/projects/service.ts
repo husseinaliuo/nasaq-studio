@@ -1,9 +1,12 @@
-import type {
-  ProjectStatus,
-  ProjectSummary,
-  ProjectView,
-  ScenarioRefusalReason,
-  TierEstimate,
+import {
+  DEFAULT_TEMPLATE_ID,
+  isTemplateId,
+  type ProjectStatus,
+  type ProjectSummary,
+  type ProjectView,
+  type ScenarioRefusalReason,
+  type TemplateId,
+  type TierEstimate,
 } from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 import { maxWords, type Scenario, type Template } from '@nasaq/scenario';
@@ -132,11 +135,11 @@ export class ProjectService {
   async list(userId: string, limit: number): Promise<ProjectSummary[]> {
     const { results } = await this.d.db
       .prepare(
-        `SELECT id, idea, status, scenario_json, created_at FROM projects
+        `SELECT id, idea, template_id, status, scenario_json, created_at FROM projects
          WHERE user_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2`,
       )
       .bind(userId, limit)
-      .all<Pick<Row, 'id' | 'idea' | 'status' | 'scenario_json' | 'created_at'>>();
+      .all<Pick<Row, 'id' | 'idea' | 'template_id' | 'status' | 'scenario_json' | 'created_at'>>();
     return results.map((row) => {
       const scenario = row.scenario_json
         ? (JSON.parse(row.scenario_json) as Pick<Scenario, 'title' | 'totalSeconds'>)
@@ -144,6 +147,7 @@ export class ProjectService {
       return {
         id: row.id,
         idea: row.idea,
+        templateId: templateIdOf(row.template_id),
         status: this.statusOf(row),
         ...(scenario ? { title: scenario.title, totalSeconds: scenario.totalSeconds } : {}),
         createdAt: row.created_at,
@@ -174,6 +178,7 @@ export function projectView(
   return {
     id: project.id,
     idea: project.idea,
+    templateId: templateIdOf(project.templateId),
     status: project.status,
     ...(s ? { title: s.title, logline: s.logline, totalSeconds: s.totalSeconds } : {}),
     characters: s ? s.characters.map((c) => ({ id: c.id, name: c.name })) : [],
@@ -196,3 +201,7 @@ export function projectView(
     createdAt: project.createdAt,
   };
 }
+
+/** A saved template id as the app knows it; an unknown one (never written today) reads as a sketch. */
+export const templateIdOf = (id: string): TemplateId =>
+  isTemplateId(id) ? id : DEFAULT_TEMPLATE_ID;

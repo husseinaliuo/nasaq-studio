@@ -1,0 +1,36 @@
+{
+  "id": "talking",
+  "name": "شخصية تحچي",
+  "description": "a very short Iraqi video of one person talking straight to the camera, like a phone selfie video",
+  "aspectRatio": "9:16",
+  "totalSeconds": {
+    "min": 8,
+    "max": 15
+  },
+  "shots": {
+    "min": 2,
+    "max": 3
+  },
+  "talkSeconds": {
+    "min": 4,
+    "max": 6
+  },
+  "silentSeconds": {
+    "min": 2,
+    "max": 3
+  },
+  "characters": {
+    "min": 1,
+    "max": 1
+  },
+  "minTalkShots": 2,
+  "shape": "One person, one place, talking to the camera as if to a friend: a rant, a tip or a story from their day. The first line grabs attention, the next builds on it, and the punchline is the last spoken line: short, unexpected, never explained. Every shot is in the same place and light.",
+  "speech": {
+    "wordsPerSecond": 1.8,
+    "pauseSeconds": 0.4,
+    "leadSeconds": 0.5,
+    "tailSeconds": 0.7
+  },
+  "visualStyle": "photorealistic, phone selfie framing from the chest up, natural light, everyday Baghdad homes, shops and streets, warm colours",
+  "cameraMoves": ["static", "slow push in", "handheld"]
+}

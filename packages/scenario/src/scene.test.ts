@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DIALECTS, SCENARIO_ANSWERS_SCENARIO } from './scene.fixture.test-helper';
+import { TEMPLATES } from './profiles';
 import { sceneImagePrompt, scenePrompt, sceneSeconds } from './scene';
+import { readScenario } from './schema';
+import { TALKING_ANSWERS } from './testing';
 
 describe('one connected scene', () => {
   const scenario = SCENARIO_ANSWERS_SCENARIO;
@@ -23,5 +26,27 @@ describe('one connected scene', () => {
     expect(prompt).toContain('each line answering the one before');
     const talk = scenario.shots.filter((s) => s.kind === 'talk').length;
     expect(prompt.split('"').length - 1).toBe(talk * 2);
+  });
+});
+
+describe('one person talking to the camera', () => {
+  const reading = readScenario(TALKING_ANSWERS.mawlida, TEMPLATES.talking);
+  if (reading.kind !== 'scenario') throw new Error('The talking fixture must be valid');
+  const scenario = reading.scenario;
+
+  it('draws the person alone, looking into the lens', () => {
+    const prompt = sceneImagePrompt(scenario);
+    expect(prompt).toContain('as in a phone selfie video');
+    expect(prompt).toContain('Looking straight into the camera');
+    expect(prompt).not.toContain('sits on the left');
+  });
+
+  it('times every shot and has them speak to the camera', () => {
+    const prompt = scenePrompt(scenario, DIALECTS['ar-IQ-baghdad']);
+    expect(prompt).toContain('talking straight to the camera');
+    expect(prompt).toContain('Shot 3 [10-15s]');
+    expect(prompt).toContain('Only this person speaks');
+    expect(prompt).not.toContain('Person B');
+    expect(prompt.split('"').length - 1).toBe(6);
   });
 });

@@ -14,7 +14,7 @@ export type TextClient = (request: TextRequest) => Promise<TextResult>;
 export interface WriteOptions {
   dialect: DialectProfile;
   template: Template;
-  /** Up to two characters the user saved, cast as "a" then "b". */
+  /** Characters the user saved, cast as "a" then "b": no more than the template has. */
   cast?: readonly CastMember[];
   /** Extra answers asked for when one breaks a rule. One by default, so the cost stays known. */
   repairs?: number;
@@ -75,7 +75,9 @@ export async function writeScenario(
   };
 
   const cast = options.cast ?? [];
-  if (cast.length > 2) throw new RangeError('At most two saved characters');
+  if (cast.length > template.characters.max) {
+    throw new RangeError(`At most ${template.characters.max} saved characters for this template`);
+  }
   let prompt = ideaPrompt(clean, cast);
   for (;;) {
     const answer = spend.answers + 1;

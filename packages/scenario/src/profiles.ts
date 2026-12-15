@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import baghdad from '../data/dialects/ar-IQ-baghdad.json';
+import talking from '../data/templates/talking.json';
 import tahshish from '../data/templates/tahshish.json';
 import testIdeas from '../data/test-ideas.json';
 
@@ -56,6 +57,10 @@ export const TemplateSchema = z.strictObject({
   talkSeconds: range(1, 15),
   silentSeconds: range(1, 10),
   characters: range(1, 2),
+  /** The fewest talk shots a video needs. */
+  minTalkShots: z.number().int().min(1).max(12),
+  /** How the video is built, in English, for the prompt: one sentence or two. */
+  shape: z.string().min(10),
   /**
    * How fast a line is said (measured in test 0.7: a 7-word line with two pauses needs about
    * 6 seconds, and 4 seconds cut it off): words per second, a pause for each mark inside the
@@ -78,7 +83,11 @@ export type Template = z.infer<typeof TemplateSchema>;
 
 /** The shipped dialects and templates, checked when the module loads. */
 export const DIALECTS = { 'ar-IQ-baghdad': DialectProfileSchema.parse(baghdad) } as const;
-export const TEMPLATES = { tahshish: TemplateSchema.parse(tahshish) } as const;
+export const TEMPLATES = {
+  tahshish: TemplateSchema.parse(tahshish),
+  talking: TemplateSchema.parse(talking),
+} as const;
+export type TemplateId = keyof typeof TEMPLATES;
 
 /** Ten fixed ideas for task 0.6: the same ideas every time, so results can be compared. */
 export const TEST_IDEAS: readonly string[] = z.array(arabicText).length(10).parse(testIdeas);

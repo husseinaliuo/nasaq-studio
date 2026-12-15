@@ -22,10 +22,21 @@ function byId(scenario: Scenario, id: string): Character {
   return character;
 }
 
-/** The first frame: both characters in the same place and light, facing each other. */
+/**
+ * The first frame. Two characters: both in the same place and light, facing each other. One
+ * character: that person alone, looking into the lens, as in a phone selfie video.
+ */
 export function sceneImagePrompt(scenario: Scenario): string {
   const [a, b] = scenario.characters;
-  if (!a || !b) throw new RangeError('A scene needs two characters');
+  if (!a) throw new RangeError('A scene needs a character');
+  if (!b) {
+    return [
+      `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
+      `${capital(a.look)}, framed from the chest up in the middle of the frame, as in a phone selfie video.`,
+      'Looking straight into the camera, mouth closed, in warm natural light.',
+      'An invented person. No text or logos.',
+    ].join(' ');
+  }
   return [
     `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
     `${capital(a.look)} sits on the left, and ${b.look} sits on the right.`,
@@ -44,7 +55,8 @@ export const sceneSeconds = (scenario: Scenario) =>
  */
 export function scenePrompt(scenario: Scenario, dialect: DialectProfile): string {
   const [a, b] = scenario.characters;
-  if (!a || !b) throw new RangeError('A scene needs two characters');
+  if (!a) throw new RangeError('A scene needs a character');
+  if (!b) return soloPrompt(scenario, dialect, a);
   const lines = [
     `One continuous comedy scene, two people talking to each other in the same place. ${sentence(scenario.setting)}`,
     `Person A: ${a.look}, always with ${a.voice}. Person B: ${b.look}, always with ${b.voice}.`,
@@ -66,5 +78,26 @@ export function scenePrompt(scenario: Scenario, dialect: DialectProfile): string
     t += shot.seconds;
   }
   lines.push('Only the person in each shot speaks. No music, no subtitles, no text on screen.');
+  return lines.join('\n');
+}
+
+/** One person talking straight to the camera, as in a phone selfie video. */
+function soloPrompt(scenario: Scenario, dialect: DialectProfile, person: Character): string {
+  const lines = [
+    `One continuous comedy video of one person talking straight to the camera, like a phone selfie video, in one place. ${sentence(scenario.setting)}`,
+    `The person: ${person.look}, always with ${person.voice}.`,
+    `They look into the lens as if talking to a friend, and speak ${dialect.videoCue}, in a light-hearted tone, each line building on the one before.`,
+  ];
+  let t = 0;
+  for (const shot of scenario.shots) {
+    const span = `[${t}-${t + shot.seconds}s]`;
+    lines.push(
+      shot.kind === 'talk'
+        ? `Shot ${shot.n} ${span}: ${shot.camera}. Looking into the camera, ${shot.delivery}, they say: "${shot.line}"`
+        : `Shot ${shot.n} ${span}: ${shot.camera}. ${sentence(shot.visual)} No one speaks.`,
+    );
+    t += shot.seconds;
+  }
+  lines.push('Only this person speaks. No music, no subtitles, no text on screen.');
   return lines.join('\n');
 }

@@ -14,6 +14,7 @@ export const PROJECT_ERROR_CODES = [
   'NOT_EDITABLE',
   /** The user has not agreed to send their words to the AI providers (the consent screen). */
   'CONSENT_REQUIRED',
+  'INVALID_TEMPLATE',
 ] as const;
 export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];
 
@@ -34,6 +35,18 @@ export const REFUSAL_REASONS = [
 export type ScenarioRefusalReason = (typeof REFUSAL_REASONS)[number];
 
 export const IDEA_MAX_CHARS = 300;
+
+/**
+ * What kind of video a project makes: a sketch with up to two people ("tahshish"), or one
+ * person talking to the camera ("talking"). The writer's rules for each are in packages/scenario.
+ */
+export const TEMPLATE_IDS = ['tahshish', 'talking'] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
+export const DEFAULT_TEMPLATE_ID: TemplateId = 'tahshish';
+export const isTemplateId = (id: unknown): id is TemplateId =>
+  typeof id === 'string' && (TEMPLATE_IDS as readonly string[]).includes(id);
+/** How many saved characters each template takes. */
+export const TEMPLATE_CAST_MAX: Record<TemplateId, number> = { tahshish: 2, talking: 1 };
 
 export type ProjectStatus = 'writing' | 'draft' | 'refused' | 'failed';
 
@@ -70,6 +83,7 @@ export interface CostEstimate {
 export interface ProjectView {
   id: string;
   idea: string;
+  templateId: TemplateId;
   status: ProjectStatus;
   title?: string;
   logline?: string;
@@ -142,6 +156,7 @@ export interface ProjectResponse {
 export interface ProjectSummary {
   id: string;
   idea: string;
+  templateId: TemplateId;
   status: ProjectStatus;
   title?: string;
   totalSeconds?: number;
