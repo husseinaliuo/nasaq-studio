@@ -76,7 +76,7 @@ function Row({ entry }: { entry: LedgerEntry }) {
     <View style={styles.row} accessible>
       <View style={styles.rowText}>
         <AppText>
-          {entry.item === 'scenario' && entry.reason !== 'trial'
+          {entry.item === 'scenario' && entry.reason !== 'trial' && entry.reason !== 'grant'
             ? t(`credits.reasonsScenario.${entry.reason}`)
             : t(`credits.reasons.${entry.reason}`)}
         </AppText>

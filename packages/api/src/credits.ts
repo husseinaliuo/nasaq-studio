@@ -49,8 +49,12 @@ export function scenarioCredits(costUsd: number, pricing: Pricing = PRICING): nu
   return Math.min(pricing.scenarioHoldCredits, Math.max(1, creditsForUsd(costUsd, pricing)));
 }
 
+/** The most credits an admin can add in one go: a typo can't add a fortune. */
+export const GRANT_MAX_CREDITS = 10_000;
+
 /** Why a line is in the ledger. */
-export const LEDGER_REASONS = ['trial', 'hold', 'settle', 'release'] as const;
+/** grant: credits a team admin added by hand (owner, 16 Dec 2026). */
+export const LEDGER_REASONS = ['trial', 'hold', 'settle', 'release', 'grant'] as const;
 export type LedgerReason = (typeof LEDGER_REASONS)[number];
 
 export const LEDGER_ITEMS = ['video', 'scenario'] as const;

@@ -117,6 +117,24 @@ export class CreditService {
   }
 
   /**
+   * Credits a team admin adds by hand. `grantId` makes it safe to retry: the same id never adds
+   * twice. Returns the new balance.
+   */
+  async grant(userId: string, amount: number, grantId: string = crypto.randomUUID()) {
+    if (!Number.isInteger(amount) || amount <= 0) throw new CreditError('INVALID_AMOUNT');
+    await this.d.db
+      .prepare(
+        `INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+         SELECT ?1, ?2, ?3, 'grant', 'grant', ?4, ${BALANCE} + ?3, ?5
+         WHERE true
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(crypto.randomUUID(), userId, amount, grantId, this.iso())
+      .run();
+    return this.balance(userId);
+  }
+
+  /**
    * Holds credits for a job before it starts. Refuses with INSUFFICIENT_CREDITS rather than
    * going below zero. `holdId` makes it safe to retry: the same id never holds twice.
    */
