@@ -26,12 +26,16 @@ jobs:
       - name: Error and warning log lines (Workers Observability)
         run: |
           now=$(($(date +%s)*1000)); from=$((now-86400000))
-          for script in nasaq-studio-staging nasaq-generation-staging; do
-            body=$(jq -nc --argjson f "$from" --argjson t "$now" --arg s "$script" '{queryId: "adhoc-logs", timeframe: {from: $f, to: $t}, view: "events", limit: 200, parameters: {filters: [{key: "$metadata.service", operation: "eq", type: "string", value: $s}]}}')
-            echo "== $script"
+          for level in error warn; do
+            body=$(jq -nc --argjson f "$from" --argjson t "$now" --arg l "$level" '{queryId: "adhoc-logs", timeframe: {from: $f, to: $t}, view: "events", limit: 100, parameters: {filters: [{key: "$metadata.service", operation: "eq", type: "string", value: "nasaq-studio-staging"}, {key: "$metadata.level", operation: "eq", type: "string", value: $l}]}}')
+            echo "== level $level"
             curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/observability/telemetry/query" \
               -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' -d "$body" > obs.json
             jq -c '.errors // empty' obs.json
-            jq -r '[.result.events.events[]? | {t: .timestamp, level: ($."$metadata".level // .source.level // ""), msg: (($."$metadata".message // .source.message // .source // "") | tostring | .[0:300]), err: ($."$metadata".error // "")}] | map(select(.level=="error" or .level=="warn" or .err!="")) | .[] | "\(.t) \(.level) \(.msg) \(.err)"' obs.json | head -80
             echo "events: $(jq '[.result.events.events[]?] | length' obs.json)"
+            jq -r '.result.events.events[]? | "\(.timestamp) \(.["$metadata"].message // "" | tostring | .[0:400]) | \(.["$metadata"].error // "" | tostring | .[0:300]) | \(.["$workers"].event.request.path // .["$workers"].entrypoint // "")"' obs.json | head -100
           done
+          echo "== keys of one event"
+          body=$(jq -nc --argjson f "$from" --argjson t "$now" '{queryId: "adhoc-logs", timeframe: {from: $f, to: $t}, view: "events", limit: 1, parameters: {filters: [{key: "$metadata.service", operation: "eq", type: "string", value: "nasaq-studio-staging"}]}}')
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/observability/telemetry/query" \
+            -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' -d "$body" | jq -c '.result.events.events[0] | {m: (.["$metadata"] | keys), w: (.["$workers"] | keys?)}'
