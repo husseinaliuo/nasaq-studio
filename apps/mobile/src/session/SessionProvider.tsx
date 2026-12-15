@@ -25,6 +25,8 @@ interface SessionContextValue {
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<Result<unknown>>;
   deleteAccount: () => Promise<Result<unknown>>;
+  /** Call when the server says the session is gone (SIGNED_OUT): back to sign-in with a note. */
+  expire: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -92,6 +94,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return r;
   }, [end]);
 
+  const expire = useCallback(() => end('expired'), [end]);
+
   const value = useMemo<SessionContextValue>(
     () => ({
       state,
@@ -101,8 +105,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signOut,
       signOutEverywhere,
       deleteAccount,
+      expire,
     }),
-    [state, exitReason, verifyCode, signOut, signOutEverywhere, deleteAccount],
+    [state, exitReason, verifyCode, signOut, signOutEverywhere, deleteAccount, expire],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

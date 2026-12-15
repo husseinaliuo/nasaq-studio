@@ -5,6 +5,7 @@ import { sql } from '../budget';
 import { MemoryOtpSender, otpiqSender, type OtpSender } from '../auth/otp-sender';
 import { displayPhone, normalizeIraqiMobile } from '../auth/phone';
 import { AuthError, AuthService, SESSION_DAYS, type User } from '../auth/service';
+import { CreditService } from '../credits/service';
 
 /** Secrets for sign-in, set by the owner in Cloudflare. */
 export interface AuthSecrets {
@@ -81,6 +82,11 @@ export function createAuthRoutes(
     if (!phone) return c.json(fail('INVALID_PHONE'), 400);
     if (!/^\d{6}$/.test(code)) return c.json(fail('WRONG_CODE'), 400);
     const { user, token, isNew } = await s.verifyCode(phone, code);
+    // The free trial, once per number. It never blocks signing in: a failure here is retried
+    // at the next sign-in.
+    await new CreditService({ db: sql(env), secret: env.AUTH_SECRET! })
+      .grantTrial(user)
+      .catch((err: unknown) => console.error('Trial credit failed', err));
     c.header('Cache-Control', 'no-store');
     // Native apps keep the token in the device's secure store; no cookie for them.
     if (isNative(c)) return c.json({ user: userView(user), isNew, token });

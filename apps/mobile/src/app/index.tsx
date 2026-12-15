@@ -1,7 +1,8 @@
 import { t } from '@nasaq/i18n';
 import { Link } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { AppText, Button, Screen } from '@/components';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AppText, Button, Notice, Screen } from '@/components';
+import { useCredits } from '@/credits';
 import { useSession } from '@/session';
 import { colors, radius, space } from '@/theme';
 
@@ -9,6 +10,8 @@ import { colors, radius, space } from '@/theme';
 export default function StartScreen() {
   const { state } = useSession();
   const phone = state.status === 'signedIn' ? state.user.phone : '';
+  const credits = useCredits();
+  const balance = credits.status === 'loading' ? undefined : credits.data?.balance;
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.head}>
@@ -18,8 +21,28 @@ export default function StartScreen() {
         <AppText variant="muted">{t('start.signedInAs', { phone })}</AppText>
       </View>
       <View style={styles.card}>
+        <AppText variant="label">{t('start.balanceLabel')}</AppText>
+        {balance === undefined ? (
+          credits.status === 'loading' && (
+            <ActivityIndicator
+              color={colors.lapis}
+              accessibilityLabel={t('credits.loading')}
+              style={styles.spinner}
+            />
+          )
+        ) : (
+          <AppText variant="title" tone="lapis">
+            {t('credits.balanceValue', { count: balance })}
+          </AppText>
+        )}
+      </View>
+      {credits.status === 'error' && <Notice tone="danger">{credits.message}</Notice>}
+      <View style={styles.card}>
         <AppText>{t('start.body')}</AppText>
       </View>
+      <Link href="/credits" asChild>
+        <Button label={t('start.creditsLink')} variant="secondary" />
+      </Link>
       <Link href="/account" asChild>
         <Button label={t('start.accountLink')} variant="secondary" />
       </Link>
@@ -29,7 +52,9 @@ export default function StartScreen() {
 
 const styles = StyleSheet.create({
   head: { gap: space[1], paddingTop: space[6] },
+  spinner: { alignSelf: 'flex-start', paddingVertical: space[2] },
   card: {
+    gap: space[1],
     backgroundColor: colors.surfaceRaised,
     borderColor: colors.border,
     borderWidth: 1,

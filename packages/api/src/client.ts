@@ -1,4 +1,5 @@
 import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } from './auth';
+import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: FailureCode; status?: number };
@@ -68,6 +69,10 @@ export function createApiClient(options: ApiClientOptions) {
       signOutEverywhere: () =>
         call<{ signedOut: true }>('/auth/sign-out-everywhere', { method: 'POST', body: {} }),
       deleteAccount: () => call<{ deleted: true }>('/auth/account', { method: 'DELETE' }),
+    },
+    credits: {
+      /** The balance and the newest history lines. */
+      get: () => call<CreditsResponse>('/credits', { method: 'GET' }),
     },
   };
 }

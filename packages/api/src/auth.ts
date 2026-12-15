@@ -7,7 +7,7 @@ export interface AuthUser {
   name: string | null;
 }
 
-/** Error codes the sign-in API returns in `{ error: { code } }`. */
+/** Error codes the API returns in `{ error: { code } }`. */
 export const AUTH_ERROR_CODES = [
   'INVALID_PHONE',
   'TOO_MANY_REQUESTS',
@@ -18,6 +18,7 @@ export const AUTH_ERROR_CODES = [
   'ACCOUNT_SUSPENDED',
   'NOT_CONFIGURED',
   'SIGNED_OUT',
+  'INSUFFICIENT_CREDITS',
 ] as const;
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 

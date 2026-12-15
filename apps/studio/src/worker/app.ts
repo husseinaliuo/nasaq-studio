@@ -3,6 +3,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { ApiError } from '../shared/health';
 import { health } from './routes/health';
 import { createAuthRoutes } from './routes/auth';
+import { createCreditRoutes } from './routes/credits';
 import { internal } from './routes/internal';
 import { media } from './routes/media';
 
@@ -14,6 +15,7 @@ app.use('*', secureHeaders());
 
 app.route('/health', health);
 app.route('/auth', createAuthRoutes());
+app.route('/credits', createCreditRoutes());
 app.route('/internal', internal);
 // Signed links to the test files (staging only).
 app.route('/media', media);
