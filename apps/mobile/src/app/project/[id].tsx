@@ -3,9 +3,9 @@ import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Screen, TextField } from '@/components';
+import { AppText, Button, Notice, Panel, Paper, paperText, Screen, TextField } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 
 type Load =
   | { status: 'loading' }
@@ -89,7 +89,7 @@ export default function ProjectScreen() {
       <Screen>
         <Stack.Screen options={{ title: t('project.title') }} />
         {load.status === 'loading' ? (
-          <ActivityIndicator color={colors.lapis} accessibilityLabel={t('project.loading')} />
+          <ActivityIndicator color={colors.inkMuted} accessibilityLabel={t('project.loading')} />
         ) : (
           <>
             <Notice tone="danger">{load.message}</Notice>
@@ -142,46 +142,50 @@ export default function ProjectScreen() {
       {saveError && <Notice tone="danger">{saveError}</Notice>}
       {saved && <Notice tone="success">{t('project.saved')}</Notice>}
 
-      {p.shots.map((shot) =>
-        shot.kind === 'talk' ? (
-          <TalkLine
-            key={shot.n}
-            shot={shot}
-            name={names.get(shot.speaker ?? '') ?? ''}
-            value={n(edits, shot)}
-            problem={problems.find((x) => x.n === shot.n)}
-            onChange={(text) => {
-              setSaved(false);
-              setEdits((e) => ({ ...e, [shot.n]: text }));
-            }}
-          />
-        ) : (
-          <AppText key={shot.n} variant="small">
-            {t('project.silentShot', { n: shot.n, seconds: shot.seconds })}
-          </AppText>
-        ),
-      )}
+      <Paper>
+        {p.shots.map((shot) =>
+          shot.kind === 'talk' ? (
+            <TalkLine
+              key={shot.n}
+              shot={shot}
+              name={names.get(shot.speaker ?? '') ?? ''}
+              value={n(edits, shot)}
+              problem={problems.find((x) => x.n === shot.n)}
+              onChange={(text) => {
+                setSaved(false);
+                setEdits((e) => ({ ...e, [shot.n]: text }));
+              }}
+            />
+          ) : (
+            <AppText key={shot.n} style={paperText.direction}>
+              {t('project.silentShot', { n: shot.n, seconds: shot.seconds })}
+            </AppText>
+          ),
+        )}
+      </Paper>
 
       {p.estimate && (
-        <View style={styles.card}>
+        <View style={styles.section}>
           <AppText variant="label" accessibilityRole="header">
             {t('project.costTitle')}
           </AppText>
-          {p.estimate.tiers.map((tier) => (
-            <View key={tier.id} style={styles.tier} accessible>
-              <View style={styles.flex}>
-                <AppText>{t(`project.tiers.${tier.id}`)}</AppText>
-                {tier.credits > p.estimate!.balance && (
-                  <AppText variant="small" tone="danger">
-                    {t('project.notEnough')}
-                  </AppText>
-                )}
+          <Panel>
+            {p.estimate.tiers.map((tier) => (
+              <View key={tier.id} style={styles.tier} accessible>
+                <View style={styles.flex}>
+                  <AppText>{t(`project.tiers.${tier.id}`)}</AppText>
+                  {tier.credits > p.estimate!.balance && (
+                    <AppText variant="small" tone="danger">
+                      {t('project.notEnough')}
+                    </AppText>
+                  )}
+                </View>
+                <AppText variant="heading" style={styles.amount}>
+                  {t('credits.balanceValue', { count: tier.credits })}
+                </AppText>
               </View>
-              <AppText variant="heading" tone="lapis">
-                {t('credits.balanceValue', { count: tier.credits })}
-              </AppText>
-            </View>
-          ))}
+            ))}
+          </Panel>
           <AppText variant="small">{t('project.balance', { count: p.estimate.balance })}</AppText>
           <AppText variant="small">{t('project.costNote')}</AppText>
           <AppText variant="small">{t('project.generateSoon')}</AppText>
@@ -213,10 +217,11 @@ function TalkLine({
   const max = shot.maxWords ?? 0;
   return (
     <View style={styles.shot}>
-      <AppText variant="small">
+      <AppText style={paperText.direction}>
         {t('project.shotLabel', { n: shot.n, seconds: shot.seconds })}
       </AppText>
       <TextField
+        paper
         label={t('project.lineLabel', { name })}
         value={value}
         onChangeText={onChange}
@@ -239,13 +244,7 @@ const styles = StyleSheet.create({
   head: { gap: space[1] },
   shot: { gap: space[1] },
   flex: { flex: 1 },
+  section: { gap: space[3] },
   tier: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  card: {
-    gap: space[3],
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: space[5],
-  },
+  amount: { fontVariant: ['tabular-nums'] },
 });

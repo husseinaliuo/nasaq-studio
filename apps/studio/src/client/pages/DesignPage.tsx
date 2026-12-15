@@ -2,9 +2,9 @@ import { formatNumber, t, type MessageKey } from '@nasaq/i18n';
 import { Alert, Button, Card, IconBack, IconNext, Skeleton, Spinner, TextField } from '@nasaq/ui';
 
 const swatches = [
-  { name: 'design.swatches.primary', token: '--color-lapis' },
-  { name: 'design.swatches.primaryStrong', token: '--color-lapis-strong' },
-  { name: 'design.swatches.accent', token: '--color-gold' },
+  { name: 'design.swatches.primary', token: '--color-accent' },
+  { name: 'design.swatches.primaryStrong', token: '--color-accent-strong' },
+  { name: 'design.swatches.paper', token: '--color-paper' },
   { name: 'design.swatches.surface', token: '--color-surface' },
   { name: 'design.swatches.surfaceRaised', token: '--color-surface-raised' },
   { name: 'design.swatches.text', token: '--color-ink' },

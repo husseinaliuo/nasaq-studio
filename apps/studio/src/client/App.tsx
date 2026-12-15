@@ -23,7 +23,6 @@ export function App() {
   return (
     <>
       <header className="app-header">
-        <div className="nasaq-brick-band" aria-hidden="true" />
         <div className="app-header__bar">
           <a href="/" onClick={onLinkClick} className="app-header__name">
             {t('app.name')}

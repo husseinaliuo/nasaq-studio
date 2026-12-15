@@ -3,9 +3,9 @@ import { t } from '@nasaq/i18n';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Screen, TextField } from '@/components';
+import { AppText, Button, Notice, Paper, paperText, Screen, TextField } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 
 type Writing =
   | { status: 'idle' }
@@ -93,26 +93,30 @@ export default function NewIdeaScreen() {
       {writing.status === 'error' && <Notice tone="danger">{writing.message}</Notice>}
 
       {busy && (
-        <View style={styles.card} accessibilityLiveRegion="polite">
+        <View accessibilityLiveRegion="polite">
           {preview?.title ? (
-            <AppText variant="heading" accessibilityRole="header">
-              {preview.title}
-            </AppText>
+            <Paper>
+              <AppText accessibilityRole="header" style={paperText.title}>
+                {preview.title}
+              </AppText>
+              {preview.answer > 1 && (
+                <AppText style={paperText.direction}>{t('idea.retrying')}</AppText>
+              )}
+              {preview.lines.map((line) => (
+                <View key={`${preview.answer}-${line.n}`} style={styles.line}>
+                  <AppText style={paperText.speaker}>{names.get(line.speaker) ?? ''}</AppText>
+                  <AppText style={paperText.line}>{line.line}</AppText>
+                </View>
+              ))}
+            </Paper>
           ) : (
             <View style={styles.thinking}>
-              <ActivityIndicator color={colors.lapis} />
+              <ActivityIndicator color={colors.inkMuted} />
               <AppText variant="muted" style={styles.flex}>
                 {t('idea.thinking')}
               </AppText>
             </View>
           )}
-          {preview && preview.answer > 1 && <AppText variant="small">{t('idea.retrying')}</AppText>}
-          {preview?.lines.map((line) => (
-            <View key={`${preview.answer}-${line.n}`} style={styles.line}>
-              <AppText variant="label">{names.get(line.speaker) ?? ''}</AppText>
-              <AppText>{line.line}</AppText>
-            </View>
-          ))}
         </View>
       )}
     </Screen>
@@ -124,12 +128,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   line: { gap: space[1] },
-  card: {
-    gap: space[4],
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: space[5],
-  },
 });

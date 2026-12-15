@@ -70,7 +70,7 @@ describe('signing in', () => {
 
     // The sixth digit sends it; no button press needed.
     await fireEvent.changeText(code, GOOD_CODE);
-    expect(await screen.findByText(t('start.title'))).toBeTruthy();
+    expect(await screen.findByText(t('start.hero'))).toBeTruthy();
     expect(router.getPathname()).toBe('/');
     expect(store.get('nasaq.session.token')).toBe(TOKEN);
     expect(server.calls.map((c) => c.path)).toContain('/api/auth/verify');
@@ -98,7 +98,7 @@ describe('a saved session', () => {
   it('opens straight on the start screen and checks the session with the server', async () => {
     saveSignedIn();
     const router = await renderRouter(app);
-    expect(await screen.findByText(t('start.title'))).toBeTruthy();
+    expect(await screen.findByText(t('start.hero'))).toBeTruthy();
     expect(router.getPathname()).toBe('/');
     await waitFor(() =>
       expect(server.calls[0]).toMatchObject({ path: '/api/auth/me', auth: `Bearer ${TOKEN}` }),
@@ -109,7 +109,7 @@ describe('a saved session', () => {
     saveSignedIn();
     server.offline = true;
     await renderRouter(app);
-    expect(await screen.findByText(t('start.title'))).toBeTruthy();
+    expect(await screen.findByText(t('start.hero'))).toBeTruthy();
     await waitFor(() => expect(server.calls.map((c) => c.path)).toContain('/api/auth/me'));
     // The balance can't load offline either, and says so without ending the session.
     expect(await screen.findByText(t('auth.errors.network'))).toBeTruthy();

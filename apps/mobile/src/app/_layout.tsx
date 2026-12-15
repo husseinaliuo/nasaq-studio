@@ -1,9 +1,9 @@
+import { MarkaziText_600SemiBold } from '@expo-google-fonts/markazi-text';
 import {
-  IBMPlexSansArabic_400Regular,
-  IBMPlexSansArabic_500Medium,
-  IBMPlexSansArabic_700Bold,
-} from '@expo-google-fonts/ibm-plex-sans-arabic';
-import { ReemKufi_600SemiBold } from '@expo-google-fonts/reem-kufi';
+  Vazirmatn_400Regular,
+  Vazirmatn_500Medium,
+  Vazirmatn_600SemiBold,
+} from '@expo-google-fonts/vazirmatn';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -24,15 +24,15 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    IBMPlexSansArabic_400Regular,
-    IBMPlexSansArabic_500Medium,
-    IBMPlexSansArabic_700Bold,
-    ReemKufi_600SemiBold,
+    Vazirmatn_400Regular,
+    Vazirmatn_500Medium,
+    Vazirmatn_600SemiBold,
+    MarkaziText_600SemiBold,
   });
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         {/* If a font fails to load, the system Arabic font still reads well: go on without it. */}
         <Navigator ready={fontsLoaded || !!fontError} />
       </SessionProvider>
@@ -56,8 +56,8 @@ function Navigator({ ready }: { ready: boolean }) {
         contentStyle: { backgroundColor: colors.surface },
         headerStyle: { backgroundColor: colors.surface },
         headerShadowVisible: false,
-        headerTintColor: colors.lapis,
-        headerTitleStyle: { fontFamily: fonts.bold, color: colors.ink },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
         headerBackButtonDisplayMode: 'minimal',
       }}
     >

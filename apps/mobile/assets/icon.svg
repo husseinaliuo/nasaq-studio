@@ -1,0 +1,12 @@
+<!-- The app icon's source ("موجات النون", chosen by the owner on 15 December 2026).
+     Three ordered arcs make the bowl of the letter ن, with its dot above.
+     The PNGs in images/ are drawn from this. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <rect width="240" height="240" fill="#0F0F10"/>
+  <g fill="none" stroke="#EDB23A" stroke-width="13" stroke-linecap="round">
+    <path d="M90 104 A30 30 0 0 0 150 104"/>
+    <path d="M66 104 A54 54 0 0 0 174 104"/>
+    <path d="M42 104 A78 78 0 0 0 198 104"/>
+  </g>
+  <circle cx="120" cy="62" r="12" fill="#EDB23A"/>
+</svg>

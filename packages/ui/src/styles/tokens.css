@@ -1,35 +1,42 @@
 /*
  * Nasaq design tokens.
- * Colours come from the glazed bricks of the Ishtar Gate: lapis blue with gold.
+ * A dark, quiet studio: near-black layers, warm off-white text, and one saffron accent
+ * that marks what you can press. Script lines sit on paper, like a printed screenplay.
  * Every pair of text and background colour here passes WCAG AA (4.5:1) or better;
  * scripts/check-contrast.mjs checks them.
  */
 :root {
-  /* Colour */
-  --color-lapis: #1f4e9e;
-  --color-lapis-strong: #163a78;
-  --color-lapis-soft: #e3ebf8;
-  --color-gold: #e3b23c;
-  --color-gold-soft: #fbf1d6;
-  --color-surface: #f5f7fb;
-  --color-surface-raised: #ffffff;
-  --color-ink: #182033;
-  --color-ink-muted: #4a5468;
-  --color-border: #d6dce8;
-  --color-border-strong: #7f8ba2;
-  --color-on-lapis: #ffffff;
-  --color-success: #1f7a4d;
-  --color-success-soft: #e3f3ea;
-  --color-warning: #8a5200;
-  --color-warning-soft: #fff4dc;
-  --color-danger: #b42318;
-  --color-danger-strong: #8f1b12;
-  --color-danger-soft: #fdeceb;
-  --color-focus: #1f4e9e;
+  color-scheme: dark;
 
-  /* Type: Kufic display (the script was born in Kufa) and a plain sans for reading */
-  --font-display: 'Reem Kufi', 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  --font-body: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  /* Colour: L0 page, L1 panels and lists, L2 things on a panel */
+  --color-surface: #0f0f10;
+  --color-surface-raised: #17171a;
+  --color-surface-high: #1f1f23;
+  --color-ink: #f2f0eb;
+  --color-ink-muted: #a3a09a;
+  --color-ink-subtle: #8a8780;
+  --color-border: #2a2a2e;
+  --color-border-strong: #6e6e75;
+  --color-accent: #edb23a;
+  --color-accent-strong: #f3c463;
+  --color-accent-soft: #2a2213;
+  --color-on-accent: #17120a;
+  --color-paper: #f2f0eb;
+  --color-paper-ink: #1a1916;
+  --color-paper-muted: #5c5a54;
+  --color-paper-warn: #a0420f;
+  --color-success: #6cc896;
+  --color-success-soft: #14251b;
+  --color-warning: #e8a24a;
+  --color-warning-soft: #2a1f10;
+  --color-danger: #e07a5f;
+  --color-danger-strong: #ea9580;
+  --color-danger-soft: #2b1712;
+  --color-focus: #edb23a;
+
+  /* Type: Markazi Text (a book face) for titles and script lines, Vazirmatn for the interface */
+  --font-display: 'Markazi Text', 'Vazirmatn', serif;
+  --font-body: 'Vazirmatn', system-ui, sans-serif;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
@@ -39,10 +46,10 @@
   --text-3xl: 2.25rem;
   --weight-regular: 400;
   --weight-medium: 500;
-  --weight-bold: 700;
+  --weight-semibold: 600;
   /* Arabic needs taller lines than Latin so dots and marks do not collide */
-  --leading-body: 1.75;
-  --leading-tight: 1.35;
+  --leading-body: 1.6;
+  --leading-tight: 1.25;
   --measure: 38rem;
 
   /* Space: multiples of 4px */
@@ -61,8 +68,8 @@
   --radius-pill: 999px;
   --border-width: 1px;
 
-  /* Elevation: a border first, a soft lapis-tinted shadow only for things that float */
-  --shadow-float: 0 8px 24px rgb(22 58 120 / 0.14);
+  /* Elevation: a hairline first; on dark, a faint top edge instead of a shadow */
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   /* Touch: big enough for a thumb */
   --touch-target: 48px;

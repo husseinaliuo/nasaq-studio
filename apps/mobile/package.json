@@ -13,8 +13,8 @@
     "doctor": "expo-doctor"
   },
   "dependencies": {
-    "@expo-google-fonts/ibm-plex-sans-arabic": "0.4.2",
-    "@expo-google-fonts/reem-kufi": "0.4.2",
+    "@expo-google-fonts/markazi-text": "0.4.1",
+    "@expo-google-fonts/vazirmatn": "0.4.1",
     "@nasaq/api": "workspace:*",
     "@nasaq/i18n": "workspace:*",
     "expo": "~58.1.3",

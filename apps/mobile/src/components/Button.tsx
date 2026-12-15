@@ -46,34 +46,34 @@ export function Button({
 
 const looks = {
   primary: {
-    background: colors.lapis,
-    pressed: colors.lapisStrong,
-    border: colors.lapis,
-    text: colors.onLapis,
+    background: colors.accent,
+    pressed: colors.accentStrong,
+    border: colors.accent,
+    text: colors.onAccent,
   },
   secondary: {
-    background: colors.surfaceRaised,
-    pressed: colors.lapisSoft,
-    border: colors.borderStrong,
-    text: colors.lapis,
+    background: 'transparent',
+    pressed: colors.surfaceHigh,
+    border: colors.border,
+    text: colors.ink,
   },
   danger: {
     background: colors.danger,
     pressed: colors.dangerStrong,
     border: colors.danger,
-    text: colors.onLapis,
+    text: colors.onAccent,
   },
   quiet: {
     background: 'transparent',
-    pressed: colors.lapisSoft,
+    pressed: colors.surfaceHigh,
     border: 'transparent',
-    text: colors.lapis,
+    text: colors.accent,
   },
 } as const;
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: touchTarget,
+    minHeight: touchTarget + 4,
     borderRadius: radius.control,
     borderWidth: 1,
     paddingHorizontal: space[4],
