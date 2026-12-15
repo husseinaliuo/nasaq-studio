@@ -1,6 +1,7 @@
 import {
   DEFAULT_TEMPLATE_ID,
   isTemplateId,
+  type ProjectSource,
   type ProjectStatus,
   type ProjectSummary,
   type ProjectView,
@@ -24,6 +25,8 @@ interface Row {
   status: ProjectStatus;
   scenario_json: string | null;
   refusal_reason: string | null;
+  source: ProjectSource;
+  writer_cost_usd: number;
   created_at: string;
 }
 
@@ -36,6 +39,10 @@ export interface Project {
   status: ProjectStatus;
   scenario?: Scenario;
   refusalReason?: ScenarioRefusalReason;
+  /** "own" when the user wrote the lines; the small model's cost then goes into the video's price. */
+  source: ProjectSource;
+  /** What writing the scenario cost us, in USD. */
+  writerCostUsd: number;
   createdAt: string;
 }
 
@@ -65,15 +72,21 @@ export class ProjectService {
     return row?.n ?? 0;
   }
 
-  async start(p: { userId: string; idea: string; templateId: string; dialectId: string }) {
+  async start(p: {
+    userId: string;
+    idea: string;
+    templateId: string;
+    dialectId: string;
+    source?: ProjectSource;
+  }) {
     const id = crypto.randomUUID();
     const at = this.iso();
     await this.d.db
       .prepare(
-        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 'writing', ?6, ?6)`,
+        `INSERT INTO projects (id, user_id, idea, template_id, dialect_id, status, source, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'writing', ?6, ?7, ?7)`,
       )
-      .bind(id, p.userId, p.idea, p.templateId, p.dialectId, at)
+      .bind(id, p.userId, p.idea, p.templateId, p.dialectId, p.source ?? 'ready', at)
       .run();
     return id;
   }
@@ -120,6 +133,8 @@ export class ProjectService {
       status: this.statusOf(row),
       ...(row.scenario_json ? { scenario: JSON.parse(row.scenario_json) as Scenario } : {}),
       ...(row.refusal_reason ? { refusalReason: row.refusal_reason as ScenarioRefusalReason } : {}),
+      source: row.source,
+      writerCostUsd: row.writer_cost_usd,
       createdAt: row.created_at,
     };
   }
@@ -180,6 +195,7 @@ export function projectView(
     idea: project.idea,
     templateId: templateIdOf(project.templateId),
     status: project.status,
+    source: project.source,
     ...(s ? { title: s.title, logline: s.logline, totalSeconds: s.totalSeconds } : {}),
     characters: s ? s.characters.map((c) => ({ id: c.id, name: c.name })) : [],
     shots: s

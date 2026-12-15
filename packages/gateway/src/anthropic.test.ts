@@ -99,6 +99,16 @@ describe('Anthropic text requests', () => {
     }
   });
 
+  it('sends the effort inside output_config, next to the schema', async () => {
+    const { gateway, seen } = setup([reply(message('{"title":"x"}'))]);
+    await gateway.text('anthropic-haiku-5.5', { ...request, effort: 'low' });
+    expect(seen[0]!.body.model).toBe('claude-haiku-5-5');
+    expect(seen[0]!.body.output_config).toEqual({
+      format: { type: 'json_schema', schema: request.jsonSchema },
+      effort: 'low',
+    });
+  });
+
   it('reads the text after the thinking block and prices the tokens, cache included', async () => {
     const { gateway } = setup([reply(message('{"title":"x"}'))]);
     const result = await gateway.text('anthropic-sonnet-5.5', request);
@@ -187,6 +197,14 @@ describe('tokenCost', () => {
     // 3,500 cached instruction tokens read, 150 new input tokens, 4,000 out (thinking + JSON).
     expect(tokenCost(sonnet, { input: 150, output: 4000, cacheWrite: 0, cacheRead: 3500 })).toBe(
       0.04065,
+    );
+  });
+
+  it('prices a call to Haiku 5.5 at a small fraction of a cent', () => {
+    const haiku = TEXT_MODELS.find((m) => m.id === 'anthropic-haiku-5.5')!;
+    // 2,500 instruction tokens written to the cache, 600 new input tokens, 2,500 out.
+    expect(tokenCost(haiku, { input: 600, output: 2500, cacheWrite: 2500, cacheRead: 0 })).toBe(
+      0.001623,
     );
   });
 });

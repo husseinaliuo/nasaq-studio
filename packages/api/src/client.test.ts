@@ -176,4 +176,36 @@ describe('writing a scenario', () => {
     expect(url).toBe('/api/projects/p1/lines');
     expect(init.method).toBe('PATCH');
   });
+
+  it('sends a scenario the user wrote, and keeps what to fix apart from line edits', async () => {
+    const problems = [{ code: 'LINE_COUNT', min: 2, max: 3 }];
+    const fetchMock = vi.fn(async () =>
+      Response.json({ error: { code: 'INVALID_OWN', problems } }, { status: 400 }),
+    );
+    const api = createApiClient({ baseUrl: '', fetch: fetchMock });
+    const input = {
+      place: 'مطبخ',
+      characters: [{ name: 'أم علي' }],
+      lines: [{ speaker: 'a' as const, line: 'هلو' }],
+    };
+    expect(await api.projects.writeOwn(input)).toEqual({
+      ok: false,
+      code: 'INVALID_OWN',
+      status: 400,
+      ownProblems: problems,
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/projects/own');
+    expect(JSON.parse(String(init.body))).toEqual(input);
+  });
+
+  it('keeps the project that comes with a refusal', async () => {
+    const project = { id: 'p1', status: 'refused', refusalReason: 'real_person' };
+    const fetchMock = vi.fn(async () =>
+      Response.json({ error: { code: 'SCENARIO_REFUSED', project } }, { status: 422 }),
+    );
+    const api = createApiClient({ baseUrl: '', fetch: fetchMock });
+    const result = await api.projects.writeOwn({ place: 'x', characters: [], lines: [] });
+    expect(result).toMatchObject({ ok: false, code: 'SCENARIO_REFUSED', project });
+  });
 });
