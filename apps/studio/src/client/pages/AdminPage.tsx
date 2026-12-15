@@ -84,6 +84,7 @@ export function AdminPage() {
 
   const tabs = allowed(load.role);
   const canSuspend = (STAFF_CAN.suspend as readonly StaffRole[]).includes(load.role);
+  const canGrant = (STAFF_CAN.credits as readonly StaffRole[]).includes(load.role);
   return (
     <div className="admin">
       <div className="page-intro">
@@ -105,7 +106,7 @@ export function AdminPage() {
       </nav>
       {tab === 'overview' && <OverviewTab />}
       {tab === 'reports' && <ReportsTab canSuspend={canSuspend} />}
-      {tab === 'users' && <UsersTab canSuspend={canSuspend} />}
+      {tab === 'users' && <UsersTab canSuspend={canSuspend} canGrant={canGrant} />}
       {tab === 'jobs' && <JobsTab />}
       {tab === 'audit' && <AuditTab />}
     </div>

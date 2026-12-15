@@ -12,6 +12,7 @@ import {
 } from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 import { displayPhone as formatPhone } from '../auth/phone';
+import { CreditService } from '../credits/service';
 import { fromRow, type Generation, type Row } from '../generations/service';
 
 /*
@@ -390,6 +391,30 @@ export class AdminService {
       { status: user.status },
       { status, reason },
     );
+  }
+
+  /**
+   * Adds credits to an account by hand (owner, 16 Dec 2026). The ledger line and the audit line
+   * share the grant id, so the log shows who added what and why. Returns the new balance.
+   */
+  async grantCredits(actorId: string, userId: string, amount: number, reason: string) {
+    const user = await this.d.db
+      .prepare('SELECT id FROM users WHERE id = ?1')
+      .bind(userId)
+      .first<{ id: string }>();
+    if (!user) throw new AdminError('USER_NOT_FOUND');
+    const credits = new CreditService({ db: this.d.db, secret: '', now: this.now });
+    const before = await credits.balance(userId);
+    const grantId = crypto.randomUUID();
+    const balance = await credits.grant(userId, amount, grantId);
+    await this.auditStep(
+      actorId,
+      'credits.grant',
+      { type: 'user', id: userId },
+      { balance: before },
+      { balance, amount, reason, grantId },
+    );
+    return balance;
   }
 
   /** Failed videos and those running longer than they should, newest first. */

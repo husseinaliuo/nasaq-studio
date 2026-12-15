@@ -219,3 +219,59 @@ describe('the credit routes', () => {
     expect(await (await get('x'.repeat(43))).json()).toEqual({ error: { code: 'SIGNED_OUT' } });
   });
 });
+
+describe('credits added by the team', () => {
+  it('adds to the balance once per grant id, and keeps the ledger append-only', async () => {
+    const user = await makeUser();
+    const s = credits();
+    await s.grantTrial(user);
+    expect(await s.grant(user.id, 40, 'g1')).toBe(PRICING.trialCredits + 40);
+    // The same id again adds nothing.
+    expect(await s.grant(user.id, 40, 'g1')).toBe(PRICING.trialCredits + 40);
+    await expect(s.grant(user.id, 0)).rejects.toThrow('INVALID_AMOUNT');
+    await expect(s.grant(user.id, 1.5)).rejects.toThrow('INVALID_AMOUNT');
+    expect((await s.history(user.id))[0]).toMatchObject({ reason: 'grant', delta: 40 });
+    await expect(db.prepare('UPDATE credit_ledger SET delta = 1').run()).rejects.toThrow(
+      'append-only',
+    );
+  });
+});
+
+describe('migration 0017', () => {
+  it('keeps every ledger line as it was', async () => {
+    const fs = await import('node:fs');
+    const { DatabaseSync } = await import('node:sqlite');
+    const dir = new URL('../../migrations/', import.meta.url);
+    const files = fs
+      .readdirSync(dir)
+      .filter((n) => n.endsWith('.sql'))
+      .sort();
+    const read = (names: string[]) =>
+      names.map((n) => fs.readFileSync(new URL(n, dir), 'utf8')).join('\n');
+    const at = files.indexOf('0017_credit_grants.sql');
+    const raw = new DatabaseSync(':memory:');
+    raw.exec(read(files.slice(0, at)));
+    raw.exec(`
+      INSERT INTO users (id, phone, created_at, updated_at) VALUES ('u', '9647701234567', 't', 't');
+      INSERT INTO credit_ledger (id, user_id, delta, reason, balance_after, created_at)
+        VALUES ('l1', 'u', 16, 'trial', 16, 't');
+      INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+        VALUES ('l2', 'u', -5, 'hold', 'hold', 'h', 11, 't');
+      INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+        VALUES ('l3', 'u', 2, 'settle', 'hold', 'h', 13, 't');
+    `);
+    const lines = () => raw.prepare('SELECT * FROM credit_ledger ORDER BY seq').all();
+    const before = lines();
+    raw.exec(read(files.slice(at)));
+    expect(lines()).toEqual(before);
+    raw.exec(`INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+      VALUES ('l4', 'u', 10, 'grant', 'grant', 'g', 23, 't')`);
+    expect(lines().map((l) => l.seq)).toEqual([1, 2, 3, 4]);
+    // A grant needs its id, and the ledger stays append-only.
+    expect(() =>
+      raw.exec(`INSERT INTO credit_ledger (id, user_id, delta, reason, balance_after, created_at)
+        VALUES ('l5', 'u', 10, 'grant', 33, 't')`),
+    ).toThrow();
+    expect(() => raw.exec('UPDATE credit_ledger SET delta = 1')).toThrow('append-only');
+  });
+});

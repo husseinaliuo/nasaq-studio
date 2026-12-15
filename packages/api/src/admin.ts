@@ -12,6 +12,8 @@ export const STAFF_CAN = {
   suspend: ['moderator', 'admin'],
   /** Videos that failed or seem stuck, to see what the provider said. */
   jobs: ['support', 'admin'],
+  /** Adding credits to an account by hand; written to the audit log. */
+  credits: ['admin'],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export const isStaffRole = (role: unknown): role is StaffRole =>

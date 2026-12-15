@@ -3,10 +3,11 @@ import { Button, Card, Spinner, TextField } from '@nasaq/ui';
 import { useState, type FormEvent } from 'react';
 import { admin } from '../../admin';
 import { AccountControl } from './AccountControl';
+import { GrantCredits } from './GrantCredits';
 import { Failed, when } from './Failed';
 import { useCall } from './useCall';
 
-export function UsersTab({ canSuspend }: { canSuspend: boolean }) {
+export function UsersTab({ canSuspend, canGrant }: { canSuspend: boolean; canGrant: boolean }) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -58,7 +59,12 @@ export function UsersTab({ canSuspend }: { canSuspend: boolean }) {
                     </Button>
                   </div>
                   {open === u.id && (
-                    <UserDetail id={u.id} canSuspend={canSuspend} onChanged={reload} />
+                    <UserDetail
+                      id={u.id}
+                      canSuspend={canSuspend}
+                      canGrant={canGrant}
+                      onChanged={reload}
+                    />
                   )}
                 </li>
               ))}
@@ -72,10 +78,12 @@ export function UsersTab({ canSuspend }: { canSuspend: boolean }) {
 function UserDetail({
   id,
   canSuspend,
+  canGrant,
   onChanged,
 }: {
   id: string;
   canSuspend: boolean;
+  canGrant: boolean;
   onChanged: () => void;
 }) {
   const [version, setVersion] = useState(0);
@@ -90,6 +98,15 @@ function UserDetail({
         <AccountControl
           userId={u.id}
           status={u.status === 'suspended' ? 'suspended' : 'active'}
+          onChanged={() => {
+            setVersion((v) => v + 1);
+            onChanged();
+          }}
+        />
+      )}
+      {canGrant && (
+        <GrantCredits
+          userId={u.id}
           onChanged={() => {
             setVersion((v) => v + 1);
             onChanged();

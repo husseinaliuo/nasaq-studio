@@ -898,6 +898,49 @@ describe('the admin panel', () => {
     expect(JSON.parse(row!.after)).toEqual({ status: 'suspended', reason: 'عنف متكرر' });
   });
 
+  it('lets an admin add credits to an account, and writes it down', async () => {
+    const { a, token } = await reported();
+    const userId = (await db
+      .prepare("SELECT id FROM users WHERE role = 'user'")
+      .first<{ id: string }>())!.id;
+    const before = ((await (await ask(a, token, '/credits')).json()) as { balance: number })
+      .balance;
+    const path = `/admin/users/${userId}/credits`;
+    const moderator = await staff(a, 'moderator', '07802222222');
+    expect((await ask(a, moderator, path, 'POST', { amount: 50, reason: 'x' })).status).toBe(403);
+    const admin = await staff(a, 'admin', '07803333333');
+    for (const body of [
+      { amount: 50 },
+      { amount: 0, reason: 'x' },
+      { amount: 2.5, reason: 'x' },
+      { amount: '50', reason: 'x' },
+      { amount: 10_001, reason: 'x' },
+    ]) {
+      expect((await ask(a, admin, path, 'POST', body)).status).toBe(400);
+    }
+    expect(
+      (await ask(a, admin, '/admin/users/nope/credits', 'POST', { amount: 5, reason: 'x' })).status,
+    ).toBe(404);
+
+    const res = await ask(a, admin, path, 'POST', { amount: 50, reason: 'رصيد للتجربة' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ balance: before + 50 });
+    const mine = (await (await ask(a, token, '/credits')).json()) as {
+      balance: number;
+      history: { reason: string; delta: number }[];
+    };
+    expect(mine.balance).toBe(before + 50);
+    expect(mine.history[0]).toMatchObject({ reason: 'grant', delta: 50 });
+    const row = await db
+      .prepare("SELECT after FROM audit_log WHERE action = 'credits.grant'")
+      .first<{ after: string }>();
+    expect(JSON.parse(row!.after)).toMatchObject({
+      amount: 50,
+      reason: 'رصيد للتجربة',
+      balance: before + 50,
+    });
+  });
+
   it('lists failed videos and those running too long', async () => {
     const { a, generation } = await started();
     const support = await staff(a, 'support', '07801111111');

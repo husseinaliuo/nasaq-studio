@@ -434,6 +434,12 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'POST',
           body: { status, reason },
         }),
+      /** Adds credits to an account; the reason goes to the audit log. */
+      grantCredits: (id: string, amount: number, reason: string) =>
+        call<{ balance: number }>(`/admin/users/${encodeURIComponent(id)}/credits`, {
+          method: 'POST',
+          body: { amount, reason },
+        }),
       jobs: () => call<{ jobs: AdminJob[] }>('/admin/jobs', { method: 'GET' }),
       audit: () => call<{ entries: AdminAuditEntry[] }>('/admin/audit', { method: 'GET' }),
     },

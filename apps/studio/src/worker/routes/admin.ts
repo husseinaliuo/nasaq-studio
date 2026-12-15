@@ -1,4 +1,5 @@
 import {
+  GRANT_MAX_CREDITS,
   isStaffRole,
   STAFF_CAN,
   type AdminAuditEntry,
@@ -143,6 +144,34 @@ export function createAdminRoutes(options: { now?: () => number } = {}) {
       throw err;
     }
     return c.json({ ok: true });
+  });
+
+  admin.post('/users/:id/credits', async (c) => {
+    const s = await staff(c, STAFF_CAN.credits);
+    if ('error' in s) return s.error;
+    const body = (await c.req.json().catch(() => null)) as {
+      amount?: unknown;
+      reason?: unknown;
+    } | null;
+    const amount = body?.amount;
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (
+      typeof amount !== 'number' ||
+      !Number.isInteger(amount) ||
+      amount < 1 ||
+      amount > GRANT_MAX_CREDITS ||
+      !reason ||
+      reason.length > 300
+    ) {
+      return c.json({ error: { code: 'INVALID_GRANT' } }, 400);
+    }
+    try {
+      const balance = await s.service.grantCredits(s.user.id, c.req.param('id'), amount, reason);
+      return c.json({ balance });
+    } catch (err) {
+      if (err instanceof AdminError) return c.json({ error: { code: err.code } }, 404);
+      throw err;
+    }
   });
 
   admin.get('/jobs', async (c) => {
