@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIALECTS, TEMPLATES } from './profiles';
 import { readScenario, type Scenario } from './schema';
-import { shotPrompts } from './shots';
+import { pronunciationCue, shotPrompts } from './shots';
 import { SCENARIO_ANSWERS } from './testing';
 
 const dialect = DIALECTS['ar-IQ-baghdad'];
@@ -20,10 +20,25 @@ describe('shot prompts', () => {
         'Camera: slow push in.',
         'Speaker: an Iraqi man in his fifties, heavy build, thick grey mustache, white dishdasha, a small towel on his shoulder, with a deep, hoarse voice.',
         'In Iraqi Baghdadi Arabic dialect, excited, whispering like a general, the speaker says: "حمودي، الوطنية راح تجي هسه!"',
+        dialect.accentCue,
         'Only this person speaks.',
         'Style: photorealistic, natural light, everyday Baghdad homes, shops and streets, warm colours.',
       ].join(' '),
     );
+  });
+
+  it('asks every voice for a native Baghdadi accent, never Modern Standard Arabic', () => {
+    for (const p of prompts.filter((x) => x.kind === 'talk')) {
+      expect(p.video).toContain('native Iraqi from Baghdad');
+      expect(p.video).toContain('never Modern Standard Arabic');
+    }
+  });
+
+  it('says how to pronounce the Iraqi letters a line uses, and only those', () => {
+    expect(pronunciationCue(dialect, 'گلتلك جيب چاي')).toBe(
+      'Pronounce گ as the Iraqi g, as in go; چ as ch, as in chair.',
+    );
+    expect(pronunciationCue(dialect, 'الوطنية راح تجي هسه')).toBe('');
   });
 
   it('gives every talk shot exactly one quoted line, by its own speaker', () => {

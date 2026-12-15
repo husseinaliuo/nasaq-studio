@@ -24,6 +24,8 @@ export const DialectProfileSchema = z.strictObject({
   name: arabicText,
   /** How a video prompt names the dialect, in English. */
   videoCue: z.string().min(3),
+  /** One English sentence for the video model on how every voice sounds. */
+  accentCue: z.string().min(10),
   letters: z
     .array(
       z.strictObject({
