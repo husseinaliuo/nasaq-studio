@@ -8,3 +8,4 @@ export { Paper, paperText } from './Paper';
 export { Screen } from './Screen';
 export { TextField } from './TextField';
 export { RadioRow } from './RadioRow';
+export { Choices } from './Choices';

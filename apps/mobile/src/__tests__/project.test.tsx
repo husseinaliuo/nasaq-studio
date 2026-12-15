@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 async function writeIdea(idea = 'واحد ينتظر الوطنية بعز الصيف') {
-  await renderRouter(app, { initialUrl: '/new' });
+  await renderRouter(app, { initialUrl: '/new?mode=ready' });
   await fireEvent.changeText(await screen.findByLabelText(t('idea.label')), idea);
   await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
 }
@@ -46,7 +46,7 @@ describe('a new idea', () => {
   it('is reached from the start screen', async () => {
     await renderRouter(app);
     await fireEvent.press(await screen.findByText(t('start.newProject')));
-    expect(await screen.findByLabelText(t('idea.label'))).toBeTruthy();
+    expect(await screen.findByLabelText(t('own.placeLabel'))).toBeTruthy();
   });
 
   it('becomes a scenario with its lines and what each choice costs', async () => {
@@ -62,7 +62,7 @@ describe('a new idea', () => {
   });
 
   it('asks for an idea before writing, and keeps it short', async () => {
-    await renderRouter(app, { initialUrl: '/new' });
+    await renderRouter(app, { initialUrl: '/new?mode=ready' });
     await fireEvent.press(await screen.findByRole('button', { name: t('idea.write') }));
     expect(await screen.findByText(t('idea.empty'))).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'ب'.repeat(301));

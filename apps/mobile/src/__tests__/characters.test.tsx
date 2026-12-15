@@ -106,7 +106,7 @@ describe('saved characters', () => {
 
   it('are cast in a new idea, two at most', async () => {
     server.characters = [saved('c1', 'أبو حسن'), saved('c2', 'حمودي'), saved('c3', 'أم علي')];
-    await renderRouter(app, { initialUrl: '/new' });
+    await renderRouter(app, { initialUrl: '/new?mode=ready' });
     const pick = async (name: string) =>
       fireEvent.press(
         await screen.findByRole('checkbox', {
@@ -129,7 +129,7 @@ describe('saved characters', () => {
 
   it('are one at most when one person talks to the camera', async () => {
     server.characters = [saved('c1', 'أبو حسن'), saved('c2', 'حمودي')];
-    await renderRouter(app, { initialUrl: '/new' });
+    await renderRouter(app, { initialUrl: '/new?mode=ready' });
     const pick = async (name: string) =>
       fireEvent.press(
         await screen.findByRole('checkbox', {
@@ -169,7 +169,7 @@ describe('saved characters', () => {
           })
         : undefined,
     );
-    await renderRouter(app, { initialUrl: '/new' });
+    await renderRouter(app, { initialUrl: '/new?mode=ready' });
     await fireEvent.press(await screen.findByRole('checkbox', { checked: false }));
     await fireEvent.changeText(screen.getByLabelText(t('idea.label')), 'فكرة');
     await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
