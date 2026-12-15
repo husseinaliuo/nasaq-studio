@@ -239,9 +239,19 @@ describe('credits added by the team', () => {
 
 describe('migration 0017', () => {
   it('keeps every ledger line as it was', async () => {
-    const fs = await import('node:fs');
-    const { DatabaseSync } = await import('node:sqlite');
-    const dir = new URL('../../migrations/', import.meta.url);
+    // Loaded by name, as in @nasaq/gateway/testing: the worker's types have no Node modules.
+    const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
+      readdirSync(path: URL): string[];
+      readFileSync(path: URL, encoding: 'utf8'): string;
+    };
+    const { DatabaseSync } = (await import(/* @vite-ignore */ `node:${'sqlite'}`)) as {
+      DatabaseSync: new (path: string) => {
+        exec(sql: string): void;
+        prepare(sql: string): { all(): Record<string, unknown>[] };
+      };
+    };
+    const here = (import.meta as unknown as { url: string }).url;
+    const dir = new URL('../../migrations/', here);
     const files = fs
       .readdirSync(dir)
       .filter((n) => n.endsWith('.sql'))
