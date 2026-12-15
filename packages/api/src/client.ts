@@ -1,4 +1,5 @@
 import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } from './auth';
+import type { ConsentsResponse } from './consents';
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 import {
@@ -281,6 +282,14 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'POST',
           body: { tier },
         }),
+    },
+    consents: {
+      get: () => call<ConsentsResponse>('/consents', { method: 'GET' }),
+      /** Agrees to send their words to the AI providers, for this version of the screen. */
+      agreeToAi: (version: number) =>
+        call<ConsentsResponse>('/consents/ai', { method: 'POST', body: { version } }),
+      /** Takes the consent back: nothing new is written or made until they agree again. */
+      withdrawAi: () => call<ConsentsResponse>('/consents/ai', { method: 'DELETE' }),
     },
     generations: {
       /** Where a video is; once done, with a fresh link to it. */

@@ -25,6 +25,7 @@ import { Hono, type Context } from 'hono';
 import { sql, stagingGateway } from '../budget';
 import { AuthService, type User } from '../auth/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
+import { ConsentService } from '../consents/service';
 import { CreditService } from '../credits/service';
 import { planGeneration } from '../generations/plan';
 import { GenerationError, GenerationService, generationView } from '../generations/service';
@@ -120,6 +121,7 @@ export function createProjectRoutes(
       projects: new ProjectService({ db, now }),
       credits: new CreditService({ db, secret: env.AUTH_SECRET, now }),
       generations: new GenerationService({ db, secret: env.AUTH_SECRET, now }),
+      consents: new ConsentService({ db, now }),
       now,
     } as const;
   }
@@ -145,6 +147,8 @@ export function createProjectRoutes(
     const body = await bodyOf(c);
     const idea = typeof body.idea === 'string' ? body.idea.replace(/\s+/gu, ' ').trim() : '';
     if (!idea || idea.length > IDEA_MAX_CHARS) return c.json(fail('INVALID_IDEA'), 400);
+    // Nothing of theirs goes to an AI provider before they agree (plan section 10).
+    if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
     const write = writerFor(s.env);
     if (!write) return c.json(fail('NOT_CONFIGURED'), 503);
     if ((await s.projects.writtenToday(s.user.id)) >= PRICING.scenarioDailyLimit) {
@@ -315,6 +319,7 @@ export function createProjectRoutes(
     const body = await bodyOf(c);
     const tier = PRICING.tiers.find((t) => t.id === body.tier)?.id as TierId | undefined;
     if (!tier) return c.json(fail('INVALID_TIER'), 400);
+    if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
     const project = await s.projects.get(s.user.id, c.req.param('id'));
     if (!project) return c.json(fail('PROJECT_NOT_FOUND'), 404);
     if (project.status !== 'draft' || !project.scenario) return c.json(fail('NOT_READY'), 409);

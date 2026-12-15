@@ -12,6 +12,8 @@ export const PROJECT_ERROR_CODES = [
   'PROJECT_NOT_FOUND',
   /** The scenario is still being written, or is no longer a draft. */
   'NOT_EDITABLE',
+  /** The user has not agreed to send their words to the AI providers (the consent screen). */
+  'CONSENT_REQUIRED',
 ] as const;
 export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];
 

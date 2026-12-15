@@ -1,7 +1,7 @@
 import { IDEA_MAX_CHARS, type ScenarioPreviewEvent } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { Stack, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Notice, Paper, paperText, Screen, TextField } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
@@ -21,6 +21,19 @@ export default function NewIdeaScreen() {
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
+  // Sent to the consent screen by the first idea: write it when they come back having agreed.
+  const waitingForConsent = useRef(false);
+  const writeRef = useRef<() => Promise<void>>(async () => undefined);
+  useFocusEffect(
+    useCallback(() => {
+      if (!waitingForConsent.current) return;
+      waitingForConsent.current = false;
+      void (async () => {
+        const r = await api.consents.get();
+        if (r.ok && r.data.aiProcessing.granted) await writeRef.current();
+      })();
+    }, []),
+  );
 
   const clean = idea.replace(/\s+/gu, ' ').trim();
   const tooLong = clean.length > IDEA_MAX_CHARS;
@@ -47,6 +60,11 @@ export default function NewIdeaScreen() {
       router.replace({ pathname: '/project/[id]', params: { id: result.data.id } });
     } else if (result.code === 'SIGNED_OUT') {
       await expire();
+    } else if (result.code === 'CONSENT_REQUIRED') {
+      // Nothing was sent to the writer. Ask first, then write it on the way back.
+      setWriting({ status: 'idle' });
+      waitingForConsent.current = true;
+      router.push('/consent');
     } else {
       const reason = result.project?.refusalReason;
       setWriting({
@@ -58,6 +76,10 @@ export default function NewIdeaScreen() {
       });
     }
   }
+
+  useEffect(() => {
+    writeRef.current = write;
+  });
 
   const preview = writing.status === 'writing' ? writing.preview : undefined;
   const names = new Map(preview?.characters.map((c) => [c.id, c.name]));

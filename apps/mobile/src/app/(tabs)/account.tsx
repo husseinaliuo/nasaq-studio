@@ -1,8 +1,9 @@
 import type { FailureCode } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Panel, Screen } from '@/components';
+import { AppText, Button, LinkRow, Notice, Panel, Screen } from '@/components';
 import { errorMessage, useSession } from '@/session';
 import { colors, radius, space } from '@/theme';
 
@@ -60,6 +61,17 @@ export default function AccountScreen() {
       </Panel>
 
       {error && <Notice tone="danger">{error}</Notice>}
+
+      <View style={styles.section}>
+        <AppText variant="label" accessibilityRole="header">
+          {t('account.privacyTitle')}
+        </AppText>
+        <Panel padded={false}>
+          <Link href="/consent" asChild>
+            <LinkRow label={t('account.aiConsent')} />
+          </Link>
+        </Panel>
+      </View>
 
       <View style={styles.section}>
         <AppText variant="label" accessibilityRole="header">
