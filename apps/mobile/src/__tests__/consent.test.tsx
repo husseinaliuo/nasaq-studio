@@ -37,7 +37,7 @@ const writes = () =>
 describe('consent to the AI providers', () => {
   it('asks before the first idea, then writes it once they agree', async () => {
     server.consented = false;
-    await renderRouter(app, { initialUrl: '/new' });
+    await renderRouter(app, { initialUrl: '/new?mode=ready' });
     await fireEvent.changeText(await screen.findByLabelText(t('idea.label')), 'واحد ينتظر الوطنية');
     await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
 
@@ -55,7 +55,7 @@ describe('consent to the AI providers', () => {
 
   it('writes nothing when they leave without agreeing', async () => {
     server.consented = false;
-    await renderRouter(app, { initialUrl: '/new' });
+    await renderRouter(app, { initialUrl: '/new?mode=ready' });
     await fireEvent.changeText(await screen.findByLabelText(t('idea.label')), 'فكرة');
     await fireEvent.press(screen.getByRole('button', { name: t('idea.write') }));
     await fireEvent.press(await screen.findByRole('button', { name: t('consent.notNow') }));

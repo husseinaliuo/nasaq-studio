@@ -1,6 +1,9 @@
 import {
   AI_CONSENT_VERSION,
   PRICING,
+  TEMPLATE_CAST_MAX,
+  TEMPLATE_IDS,
+  TEMPLATE_OWN_LINES,
   type InvalidLinesError,
   type ProjectListResponse,
   type ProjectResponse,
@@ -590,6 +593,17 @@ describe('consent to the AI providers', () => {
 });
 
 describe('a scenario the user writes', () => {
+  it('the app knows the same limits as each template', () => {
+    for (const id of TEMPLATE_IDS) {
+      const template = TEMPLATES[id];
+      expect(TEMPLATE_CAST_MAX[id]).toBe(template.characters.max);
+      expect(TEMPLATE_OWN_LINES[id]).toEqual({
+        min: template.minTalkShots,
+        max: template.shots.max,
+      });
+    }
+  });
+
   const lines = [
     { speaker: 'a', line: 'تدرون شسوه صاحب المولدة اليوم؟' },
     { speaker: 'a', line: 'گطعها بنص الطبخة وگال هاي صيانة!' },

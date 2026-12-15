@@ -83,7 +83,7 @@ describe('the library', () => {
     await renderRouter(app, { initialUrl: '/library' });
     expect(await screen.findByText(t('library.emptyTitle'))).toBeTruthy();
     await fireEvent.press(screen.getByText(t('start.newProject')));
-    expect(await screen.findByLabelText(t('idea.label'))).toBeTruthy();
+    expect(await screen.findByLabelText(t('own.placeLabel'))).toBeTruthy();
   });
 
   it('says why and offers a retry when the list cannot load', async () => {

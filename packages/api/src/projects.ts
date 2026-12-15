@@ -51,6 +51,11 @@ export const isTemplateId = (id: unknown): id is TemplateId =>
   typeof id === 'string' && (TEMPLATE_IDS as readonly string[]).includes(id);
 /** How many saved characters each template takes. */
 export const TEMPLATE_CAST_MAX: Record<TemplateId, number> = { tahshish: 2, talking: 1 };
+/** How many lines a scenario the user writes may have (minTalkShots to shots.max of the template). */
+export const TEMPLATE_OWN_LINES: Record<TemplateId, { min: number; max: number }> = {
+  tahshish: { min: 2, max: 5 },
+  talking: { min: 2, max: 3 },
+};
 
 export type ProjectStatus = 'writing' | 'draft' | 'refused' | 'failed';
 
