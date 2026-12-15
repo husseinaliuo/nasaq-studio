@@ -11,6 +11,8 @@ export const GENERATION_ERROR_CODES = [
   /** A video of this project is already being made. */
   'ALREADY_RUNNING',
   'GENERATION_NOT_FOUND',
+  /** The report's reason is not one of REPORT_REASONS, or its note is too long. */
+  'INVALID_REPORT',
 ] as const;
 export type GenerationErrorCode = (typeof GENERATION_ERROR_CODES)[number];
 
@@ -54,3 +56,28 @@ export interface GenerationResponse {
 
 export const isActiveGeneration = (status: GenerationStatus) =>
   status !== 'done' && status !== 'failed';
+
+/**
+ * Why someone reports a video (plan section 10, step 4): the things the platform forbids, and
+ * anything else. Google Play wants a way to report from inside the app.
+ */
+export const REPORT_REASONS = [
+  'sexual',
+  'minor',
+  'violence',
+  'hate',
+  'real_person',
+  'copyright',
+  'other',
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+export const isReportReason = (value: unknown): value is ReportReason =>
+  typeof value === 'string' && (REPORT_REASONS as readonly string[]).includes(value);
+
+/** The longest note that goes with a report. */
+export const REPORT_NOTE_MAX = 500;
+
+export interface ReportResponse {
+  report: { id: string; status: 'open' | 'reviewed' };
+}

@@ -1,6 +1,8 @@
 import { isActiveGeneration, type GenerationStatus, type GenerationView } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -85,7 +87,16 @@ export default function GenerationScreen() {
           {t('generation.done')}
         </AppText>
         <Player url={g.videoUrl} />
+        <AppText variant="small" tone="muted">
+          {t('generation.aiMade')}
+        </AppText>
+        <ShareButton id={g.id} url={g.videoUrl} />
         <AppText variant="small">{t('generation.charged', { count: g.credits })}</AppText>
+        <Button
+          label={t('generation.report')}
+          variant="quiet"
+          onPress={() => router.push(`/report/${g.id}`)}
+        />
       </Screen>
     );
   }
@@ -130,6 +141,44 @@ export default function GenerationScreen() {
       <AppText variant="small">{t('generation.working')}</AppText>
       <AppText variant="small">{t('generation.held', { count: g.credits })}</AppText>
     </Screen>
+  );
+}
+
+/**
+ * Saves the video to the phone and opens the share sheet, where they can keep it in their
+ * photos or send it on. The link expires, so the file is fetched when they ask.
+ */
+function ShareButton({ id, url }: { id: string; url: string }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const share = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const file = await File.downloadFileAsync(url, new File(Paths.cache, `nasaq-${id}.mp4`), {
+        idempotent: true,
+      });
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'video/mp4',
+        UTI: 'public.mpeg-4',
+        dialogTitle: t('generation.share'),
+      });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button
+        label={busy ? t('generation.sharing') : t('generation.share')}
+        variant="secondary"
+        busy={busy}
+        onPress={share}
+      />
+      {failed && <Notice tone="danger">{t('generation.shareFailed')}</Notice>}
+    </>
   );
 }
 

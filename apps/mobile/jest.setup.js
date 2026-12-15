@@ -38,3 +38,18 @@ jest.mock('expo-video', () => {
       React.createElement(View, { testID: 'video', accessibilityHint: player.source, ...rest }),
   };
 });
+
+jest.mock('expo-file-system', () => {
+  class File {
+    constructor(...parts) {
+      this.uri = parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/');
+    }
+  }
+  File.downloadFileAsync = jest.fn(async (_url, destination) => destination);
+  return { File, Paths: { cache: { uri: 'file:///cache' } } };
+});
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => undefined),
+}));

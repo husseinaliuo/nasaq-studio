@@ -7,3 +7,4 @@ export { Panel } from './Panel';
 export { Paper, paperText } from './Paper';
 export { Screen } from './Screen';
 export { TextField } from './TextField';
+export { RadioRow } from './RadioRow';
