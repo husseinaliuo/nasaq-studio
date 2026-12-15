@@ -17,6 +17,8 @@ export const PROJECT_ERROR_CODES = [
   'INVALID_TEMPLATE',
   /** Not enough credits for a ready-made scenario. Nothing was sent to the writer. */
   'INSUFFICIENT_CREDITS',
+  /** A scenario the user wrote breaks a rule: the problems say which part and why. Free. */
+  'INVALID_OWN',
 ] as const;
 export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];
 
@@ -82,11 +84,15 @@ export interface CostEstimate {
   balance: number;
 }
 
+/** Who wrote the scenario: the writer from an idea ("ready"), or the user ("own"). */
+export type ProjectSource = 'ready' | 'own';
+
 export interface ProjectView {
   id: string;
   idea: string;
   templateId: TemplateId;
   status: ProjectStatus;
+  source?: ProjectSource;
   title?: string;
   logline?: string;
   characters: ProjectCharacter[];
@@ -152,6 +158,70 @@ export interface InvalidLinesError {
 
 export interface ProjectResponse {
   project: ProjectView;
+}
+
+/*
+ * A scenario the user writes themselves (task 1.12b): POST /api/projects/own. Free for the user:
+ * a small model fills in only the English the image and video models need, and its cost is added
+ * to the price of the video. The lines are kept word for word.
+ */
+export const OWN_PLACE_MAX = 150;
+export const OWN_NAME_MAX = 30;
+export const OWN_DESCRIPTION_MAX = 200;
+
+/** A saved character by its id, or a new one by name and an optional description. */
+export type OwnCharacter = { castId: string } | { name: string; description?: string };
+
+export interface OwnLineInput {
+  /** "a" is the first character, "b" the second. */
+  speaker: 'a' | 'b';
+  line: string;
+}
+
+export interface OwnScenarioInput {
+  templateId?: TemplateId;
+  place: string;
+  characters: OwnCharacter[];
+  /** In order; the last is the punchline. */
+  lines: OwnLineInput[];
+}
+
+export const OWN_PROBLEM_CODES = [
+  'PLACE_EMPTY',
+  'PLACE_TOO_LONG',
+  'CHARACTER_COUNT',
+  'NAME_EMPTY',
+  'NAME_TOO_LONG',
+  'NAME_NOT_ARABIC',
+  'DESCRIPTION_TOO_LONG',
+  'LINE_COUNT',
+  'UNKNOWN_SPEAKER',
+  'LINE_EMPTY',
+  'LINE_TOO_MANY_CHARS',
+  'LINE_NOT_ARABIC',
+  'LINE_DIGITS',
+  'LINE_QUOTES',
+  'LINE_TOO_LONG',
+  'TOTAL_TOO_LONG',
+] as const;
+export type OwnProblemCode = (typeof OWN_PROBLEM_CODES)[number];
+
+export interface OwnProblem {
+  code: OwnProblemCode;
+  /** The character or line it is about, from 0. */
+  index?: number;
+  /** CHARACTER_COUNT and LINE_COUNT: how many are allowed; TOTAL_TOO_LONG: the seconds. */
+  min?: number;
+  max?: number;
+  /** LINE_TOO_LONG */
+  needsSeconds?: number;
+  seconds?: number;
+  maxWords?: number;
+}
+
+/** POST /api/projects/own answers 400 with this when what the user wrote breaks a rule. */
+export interface InvalidOwnError {
+  error: { code: 'INVALID_OWN'; problems: OwnProblem[] };
 }
 
 /** One line in the user's library: enough to find a project again, without its lines. */

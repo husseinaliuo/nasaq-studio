@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryOtpSender } from './auth/otp-sender';
 import { AuthService } from './auth/service';
 import { estimateCredits, tierCostUsd } from './projects/estimate';
+import type { InvalidOwnError } from '@nasaq/api';
 import { WRITING_TIMEOUT_MS } from './projects/service';
 import { createAuthRoutes } from './routes/auth';
 import { createConsentRoutes } from './routes/consents';
@@ -58,7 +59,7 @@ const sender = new MemoryOtpSender();
 const env = (extra: Record<string, unknown> = {}) =>
   ({ DB: db, APP_ENV: 'staging', AUTH_SECRET: SECRET, ...extra }) as unknown as Env;
 
-function app(writer: TextClient | null) {
+function app(writer: TextClient | null, structurer: TextClient | null = null) {
   return new Hono()
     .route(
       '/api/auth',
@@ -66,7 +67,7 @@ function app(writer: TextClient | null) {
     )
     .route(
       '/api/projects',
-      createProjectRoutes(() => writer, { now: () => now }),
+      createProjectRoutes(() => writer, { now: () => now, structurerFor: () => structurer }),
     )
     .route('/api/consents', createConsentRoutes());
 }
@@ -585,5 +586,185 @@ describe('consent to the AI providers', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.revoked_at).not.toBeNull();
     expect(rows[1]).toEqual({ version: AI_CONSENT_VERSION, revoked_at: null });
+  });
+});
+
+describe('a scenario the user writes', () => {
+  const lines = [
+    { speaker: 'a', line: 'تدرون شسوه صاحب المولدة اليوم؟' },
+    { speaker: 'a', line: 'گطعها بنص الطبخة وگال هاي صيانة!' },
+    { speaker: 'a', line: 'صيانة لجيبه مو للمولدة.' },
+  ];
+  const input = {
+    templateId: 'talking',
+    place: 'مطبخ ببغداد بالصيف',
+    characters: [{ name: 'أم علي', description: 'امرأة بالأربعينات' }],
+    lines,
+  };
+  const answer = (look = 'photorealistic, an Iraqi woman in her forties, black abaya') => ({
+    decision: 'write',
+    refusal_reason: 'none',
+    title: 'صاحب المولدة',
+    logline: 'أم علي تشتكي من صاحب المولدة.',
+    setting: 'A Baghdad kitchen on a summer evening',
+    characters: [{ id: 'a', look, voice: 'a warm, fed-up voice' }],
+    shots: [1, 2, 3].map((n) => ({
+      n,
+      cast: ['a'],
+      visual: 'Um Ali talks to the phone camera in her kitchen',
+      camera: 'static',
+      delivery: 'fed up',
+    })),
+  });
+
+  /** The small model: answers from a list, each answer costing 0.05 USD. */
+  function fakeStructurer(answers: Array<{ text: string; stopReason?: string }>) {
+    const requests: TextRequest[] = [];
+    const write: TextClient = async (request) => {
+      requests.push(request);
+      const next = answers.shift();
+      if (!next) throw new Error('asked for more answers than the test gave');
+      return {
+        text: next.text,
+        stopReason: next.stopReason ?? 'end_turn',
+        usage: { input: 600, output: 1500, cacheWrite: 0, cacheRead: 2000 },
+        modelId: 'anthropic-haiku-5.5',
+        costUsd: 0.05,
+        attempts: 1,
+      };
+    };
+    return { write, requests };
+  }
+
+  it('makes a free draft with the lines word for word, its cost added to the video', async () => {
+    const model = fakeStructurer([{ text: JSON.stringify(answer()) }]);
+    const a = app(null, model.write);
+    const token = await signIn(a);
+    const before = await ledger();
+
+    const res = await call(a, token, '/own', 'POST', input);
+    expect(res.status).toBe(201);
+    const project = ((await res.json()) as ProjectResponse).project;
+    expect(project).toMatchObject({
+      status: 'draft',
+      source: 'own',
+      templateId: 'talking',
+      idea: 'مطبخ ببغداد بالصيف',
+      title: 'صاحب المولدة',
+      characters: [{ id: 'a', name: 'أم علي' }],
+    });
+    expect(project.shots.map((shot) => shot.line)).toEqual(lines.map((l) => l.line));
+    expect(model.requests[0]).toMatchObject({ effort: 'low', experiment: 'own-scenario' });
+    // Nothing charged for the draft.
+    expect(await ledger()).toEqual(before);
+
+    // 0.05 USD × markup 2 = one more credit on every tier.
+    const row = await db
+      .prepare('SELECT scenario_json, writer_cost_usd FROM projects WHERE id = ?1')
+      .bind(project.id)
+      .first<{ scenario_json: string; writer_cost_usd: number }>();
+    expect(row!.writer_cost_usd).toBe(0.05);
+    const plain = estimateCredits(JSON.parse(row!.scenario_json));
+    expect(project.estimate!.tiers).toEqual(plain.map((t) => ({ ...t, credits: t.credits + 1 })));
+    // It can be edited like any draft.
+    const edited = await call(a, token, `/${project.id}/lines`, 'PATCH', {
+      lines: [{ n: 3, line: 'صيانة لجيبه.' }],
+    });
+    expect(edited.status).toBe(200);
+  });
+
+  it('lists what to fix, free, without asking the model or keeping a project', async () => {
+    const model = fakeStructurer([]);
+    const a = app(null, model.write);
+    const token = await signIn(a);
+    const res = await call(a, token, '/own', 'POST', {
+      ...input,
+      place: '',
+      lines: [lines[0], { speaker: 'b', line: 'hello' }],
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as InvalidOwnError;
+    expect(body.error.code).toBe('INVALID_OWN');
+    expect(body.error.problems.map((p) => p.code)).toEqual([
+      'PLACE_EMPTY',
+      'UNKNOWN_SPEAKER',
+      'LINE_NOT_ARABIC',
+    ]);
+    expect(model.requests).toHaveLength(0);
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM projects').first<{ n: number }>();
+    expect(count!.n).toBe(0);
+  });
+
+  it('casts a saved character and keeps the look drawn the first time', async () => {
+    const model = fakeStructurer([{ text: JSON.stringify(answer()) }]);
+    const a = app(null, model.write);
+    const token = await signIn(a);
+    const user = await db.prepare('SELECT id FROM users').first<{ id: string }>();
+    const at = new Date(now).toISOString();
+    await db
+      .prepare(
+        `INSERT INTO characters (id, user_id, name, description, style, created_at, updated_at)
+         VALUES ('ch1', ?1, 'أم علي', 'امرأة بالأربعينات', 'realistic', ?2, ?2)`,
+      )
+      .bind(user!.id, at)
+      .run();
+    const res = await call(a, token, '/own', 'POST', {
+      ...input,
+      characters: [{ castId: 'ch1' }],
+    });
+    expect(res.status).toBe(201);
+    const saved = await db
+      .prepare('SELECT look_en FROM characters WHERE id = ?1')
+      .bind('ch1')
+      .first<{ look_en: string }>();
+    expect(saved!.look_en).toBe('photorealistic, an Iraqi woman in her forties, black abaya');
+    expect(model.requests[0]!.prompt).toContain('name="أم علي"');
+
+    const unknown = await call(a, token, '/own', 'POST', {
+      ...input,
+      characters: [{ castId: 'nope' }],
+    });
+    expect(unknown.status).toBe(400);
+  });
+
+  it('says when the model refuses, and keeps it as refused', async () => {
+    const refused = {
+      ...answer(),
+      decision: 'refuse',
+      refusal_reason: 'real_person',
+      title: '',
+      logline: '',
+      setting: '',
+      characters: [],
+      shots: [],
+    };
+    const a = app(null, fakeStructurer([{ text: JSON.stringify(refused) }]).write);
+    const token = await signIn(a);
+    const res = await call(a, token, '/own', 'POST', input);
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: { code: string; project: { status: string } } };
+    expect(body.error).toMatchObject({
+      code: 'SCENARIO_REFUSED',
+      project: { status: 'refused', refusalReason: 'real_person' },
+    });
+  });
+
+  it('refuses a malformed body, and sends nothing before the user agrees', async () => {
+    const model = fakeStructurer([]);
+    const a = app(null, model.write);
+    const token = await signIn(a, false);
+    expect((await call(a, token, '/own', 'POST', { place: 'x' })).status).toBe(400);
+    expect(
+      (await call(a, token, '/own', 'POST', { ...input, lines: [{ speaker: 'c', line: 'هلا' }] }))
+        .status,
+    ).toBe(400);
+    expect((await call(a, token, '/own', 'POST', input)).status).toBe(403);
+    expect(model.requests).toHaveLength(0);
+  });
+
+  it('works only with the small model set up', async () => {
+    const a = app(null, null);
+    const token = await signIn(a);
+    expect((await call(a, token, '/own', 'POST', input)).status).toBe(503);
   });
 });

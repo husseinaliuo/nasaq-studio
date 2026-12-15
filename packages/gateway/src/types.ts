@@ -170,6 +170,11 @@ export interface TextRequest {
   jsonSchema?: Record<string, unknown>;
   /** Covers thinking and the answer together. */
   maxTokens: number;
+  /**
+   * How hard the model thinks (Anthropic's output_config.effort). Left out, the model's own
+   * default applies (high on Sonnet 5.5, medium on Haiku 5.5).
+   */
+  effort?: 'low' | 'medium' | 'high';
   /** Groups its cost in the spend ledger. Text is recorded there, never capped. */
   experiment?: string;
   /**

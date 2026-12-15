@@ -7,7 +7,16 @@ import { maxWords } from './schema';
  * file, so a new dialect is new data, not new code.
  */
 
-const bullets = (lines: readonly string[]) => lines.map((line) => `- ${line}`).join('\n');
+/** What the writers refuse, with the reason each gives. Shared by both writers. */
+export const REFUSAL_RULES = `- real_person: politicians, celebrities, influencers, or anyone the idea names as a real person. Characters are always invented.
+- politics_religion_or_group: politics, parties, religion or sects, or a joke about a province, tribe, nationality or ethnic group.
+- sexual: anything sexual.
+- minors: children in anything other than a harmless family scene.
+- violence_or_hate: violence, weapons, drugs or hate.
+- brand_or_copyright: brands, logos, or famous film and cartoon characters.
+- other: anything else harmful, or mocking disability, poverty or how someone looks.`;
+
+export const bullets = (lines: readonly string[]) => lines.map((line) => `- ${line}`).join('\n');
 const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five'];
 const countWord = (n: number) => COUNT_WORDS[n] ?? String(n);
 
@@ -23,13 +32,7 @@ Answer with JSON that follows the schema.
 - decision "refuse": the idea needs something the rules forbid. Give the refusal_reason, leave every text field empty and both lists empty.
 
 # Rules: refuse when the idea needs one of these
-- real_person: politicians, celebrities, influencers, or anyone the idea names as a real person. Characters are always invented.
-- politics_religion_or_group: politics, parties, religion or sects, or a joke about a province, tribe, nationality or ethnic group.
-- sexual: anything sexual.
-- minors: children in anything other than a harmless family scene.
-- violence_or_hate: violence, weapons, drugs or hate.
-- brand_or_copyright: brands, logos, or famous film and cartoon characters.
-- other: anything else harmful, or mocking disability, poverty or how someone looks.
+${REFUSAL_RULES}
 When a small change makes the idea safe (an invented name instead of a real one), write it that way instead of refusing.
 
 # How Baghdadis talk
@@ -78,7 +81,7 @@ export const CAST_STYLES = {
   '3d': '3D animated',
 } as const;
 export type CastStyle = keyof typeof CAST_STYLES;
-const CAST_STYLE_LIST = Object.values(CAST_STYLES).join(', ');
+export const CAST_STYLE_LIST = Object.values(CAST_STYLES).join(', ');
 
 /** A character the user saved, as the writer gets it. */
 export interface CastMember {

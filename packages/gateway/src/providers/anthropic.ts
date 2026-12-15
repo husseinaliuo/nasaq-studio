@@ -144,8 +144,15 @@ export function anthropicProvider(options: AnthropicOptions): TextProvider {
     // The instructions are the same for every idea, so they are cached between calls.
     system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: request.prompt }],
-    ...(request.jsonSchema
-      ? { output_config: { format: { type: 'json_schema', schema: request.jsonSchema } } }
+    ...(request.jsonSchema || request.effort
+      ? {
+          output_config: {
+            ...(request.jsonSchema
+              ? { format: { type: 'json_schema', schema: request.jsonSchema } }
+              : {}),
+            ...(request.effort ? { effort: request.effort } : {}),
+          },
+        }
       : {}),
   });
   const usageOf = (usage: Record<string, unknown>) => ({

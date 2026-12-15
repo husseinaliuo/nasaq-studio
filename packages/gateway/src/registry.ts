@@ -406,6 +406,19 @@ export const TEXT_MODELS: readonly TextModelEntry[] = [
     costVerified: true,
     note: 'Writes the scenario. JSON through structured outputs, because Sonnet 5.5 rejects a forced tool_choice.',
   },
+  {
+    id: 'anthropic-haiku-5.5',
+    capability: 'text',
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+    verification: 'docs',
+    enabled: true,
+    // platform.claude.com/docs/en/about-claude/pricing, read 15 December 2026: the prices for
+    // prompts up to 100,000 tokens (ours are a few thousand). Over that it costs five times more.
+    pricesPerMTokUsd: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
+    costVerified: true,
+    note: 'Fills in the English parts (place, looks, shots) of a scenario the user wrote. Never writes the lines.',
+  },
 ];
 
 export function findTextModel(

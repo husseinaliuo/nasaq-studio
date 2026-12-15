@@ -69,3 +69,21 @@ export {
   type LineProblemCode,
 } from './edit';
 export { parsePartialJson, previewScenario, type ScenarioPreview } from './partial';
+export {
+  DESCRIPTION_MAX_CHARS,
+  NAME_MAX_CHARS,
+  OWN_MODEL_ID,
+  OWN_PROBLEMS,
+  PLACE_MAX_CHARS,
+  cleanOwnInput,
+  layoutShots,
+  ownProblems,
+  structureScenario,
+  type OwnInput,
+  type OwnLine,
+  type OwnOptions,
+  type OwnOutcome,
+  type OwnProblem,
+  type OwnProblemCode,
+  type PlannedShot,
+} from './own';

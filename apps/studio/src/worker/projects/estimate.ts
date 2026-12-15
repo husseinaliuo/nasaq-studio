@@ -37,10 +37,29 @@ export function tierCostUsd(
   return image + videoSeconds(tier.videoModel, scenario) * video;
 }
 
-/** Credits for each tier, rounded up so the user never pays less than the cost × markup. */
-export function estimateCredits(scenario: Scenario, pricing: Pricing = PRICING): TierEstimate[] {
+/**
+ * Credits for each tier, rounded up so the user never pays less than the cost × markup. extraUsd
+ * is added to every tier: what preparing a scenario the user wrote cost us (task 1.12b).
+ */
+export function estimateCredits(
+  scenario: Scenario,
+  pricing: Pricing = PRICING,
+  extraUsd = 0,
+): TierEstimate[] {
   return pricing.tiers.map((tier) => ({
     id: tier.id,
-    credits: creditsForUsd(tierCostUsd(scenario, tier, pricing), pricing),
+    credits: creditsForUsd(tierCostUsd(scenario, tier, pricing) + extraUsd, pricing),
   }));
+}
+
+/** A project's estimate: a scenario the user wrote carries the small model's cost into the video. */
+export function projectEstimate(
+  project: { scenario: Scenario; source: 'ready' | 'own'; writerCostUsd: number },
+  pricing: Pricing = PRICING,
+): TierEstimate[] {
+  return estimateCredits(
+    project.scenario,
+    pricing,
+    project.source === 'own' ? project.writerCostUsd : 0,
+  );
 }

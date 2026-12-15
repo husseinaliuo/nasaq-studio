@@ -31,6 +31,8 @@ import {
   isProjectErrorCode,
   type LineEdit,
   type LineProblem,
+  type OwnProblem,
+  type OwnScenarioInput,
   type ProjectErrorCode,
   type ProjectListResponse,
   type ProjectResponse,
@@ -53,6 +55,8 @@ export type ProjectResult<T> =
       status?: number;
       /** INVALID_LINES: what is wrong with each line. */
       problems?: LineProblem[];
+      /** INVALID_OWN: what is wrong with the scenario the user wrote. */
+      ownProblems?: OwnProblem[];
       /** SCENARIO_REFUSED or SCENARIO_FAILED: the project as saved (with the refusal reason). */
       project?: ProjectView;
     };
@@ -170,11 +174,11 @@ export function createApiClient(options: ApiClientOptions) {
   /** Like call(), keeping the project error codes and the line problems. */
   async function projectCall<T>(
     path: string,
-    init: { method: string; body?: unknown },
+    init: { method: string; body?: unknown; timeoutMs?: number },
   ): Promise<ProjectResult<T>> {
     const headers = await headersFor(init.body !== undefined);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? timeoutMs);
     let res: Response;
     try {
       const request = {
@@ -191,14 +195,18 @@ export function createApiClient(options: ApiClientOptions) {
       clearTimeout(timer);
     }
     const body = (await res.json().catch(() => null)) as {
-      error?: { code?: unknown; problems?: LineProblem[] };
+      error?: { code?: unknown; problems?: unknown[]; project?: ProjectView };
     } | null;
     if (!res.ok) {
+      const code = failureCode(body?.error?.code);
+      const problems = body?.error?.problems;
       return {
         ok: false,
-        code: failureCode(body?.error?.code),
+        code,
         status: res.status,
-        ...(body?.error?.problems ? { problems: body.error.problems } : {}),
+        ...(problems && code === 'INVALID_OWN' ? { ownProblems: problems as OwnProblem[] } : {}),
+        ...(problems && code !== 'INVALID_OWN' ? { problems: problems as LineProblem[] } : {}),
+        ...(body?.error?.project ? { project: body.error.project } : {}),
       };
     }
     if (body === null) return { ok: false, code: 'server', status: res.status };
@@ -297,6 +305,16 @@ export function createApiClient(options: ApiClientOptions) {
     },
     projects: {
       write: writeScenario,
+      /**
+       * A scenario the user wrote: free for them, back whole in a few seconds. INVALID_OWN lists
+       * what to fix; SCENARIO_REFUSED and SCENARIO_FAILED come with the project as saved.
+       */
+      writeOwn: (input: OwnScenarioInput) =>
+        projectCall<ProjectResponse>('/projects/own', {
+          method: 'POST',
+          body: input,
+          timeoutMs: Math.max(timeoutMs, 90_000),
+        }),
       /** The user's projects, newest first (at most PROJECT_LIST_LIMIT). */
       list: () => projectCall<ProjectListResponse>('/projects', { method: 'GET' }),
       get: (id: string) =>

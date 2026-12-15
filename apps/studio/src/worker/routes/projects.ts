@@ -8,6 +8,7 @@ import {
   type GenerationErrorCode,
   type GenerationResponse,
   type InvalidLinesError,
+  type InvalidOwnError,
   type LineEdit,
   type TierId,
   type ProjectErrorCode,
@@ -16,24 +17,31 @@ import {
   type ProjectStreamEvent,
 } from '@nasaq/api';
 import {
+  CHARACTER_IDS,
   DIALECTS,
+  OWN_MODEL_ID,
   SCENARIO_MODEL_ID,
   TEMPLATES,
   applyLineEdits,
+  cleanOwnInput,
+  ownProblems,
   previewScenario,
+  structureScenario,
   writeScenario,
+  type CastMember,
+  type OwnLine,
   type TextClient,
 } from '@nasaq/scenario';
 import { Hono, type Context } from 'hono';
 import { sql, stagingGateway } from '../budget';
 import { AuthService, type User } from '../auth/service';
-import { CharacterService } from '../characters/service';
+import { CharacterService, type Cast } from '../characters/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { ConsentService } from '../consents/service';
 import { CreditError, CreditService, SCENARIO_HOLD_PREFIX } from '../credits/service';
 import { planGeneration } from '../generations/plan';
 import { GenerationError, GenerationService, generationView } from '../generations/service';
-import { estimateCredits } from '../projects/estimate';
+import { projectEstimate } from '../projects/estimate';
 import { ProjectService, projectView, templateIdOf, type Project } from '../projects/service';
 import type { Secrets } from '../security';
 import { sessionToken, type AuthSecrets } from './auth';
@@ -52,6 +60,8 @@ const templateOf = (project: Pick<Project, 'templateId'>) =>
   TEMPLATES[templateIdOf(project.templateId)];
 /** Spend ledger group for the writer's cost (never capped, always recorded). */
 export const SCENARIO_EXPERIMENT = 'scenario';
+/** Spend ledger group for the small model that prepares a scenario the user wrote. */
+export const OWN_EXPERIMENT = 'own-scenario';
 /** Previews at most this often: each one is a few hundred bytes the phone has to draw. */
 const PREVIEW_EVERY_MS = 250;
 
@@ -62,6 +72,40 @@ export function defaultWriter(env: Env_): TextClient | null {
   if (!env.ANTHROPIC_API_KEY) return null;
   const gateway = stagingGateway(env);
   return (request) => gateway.text(SCENARIO_MODEL_ID, request);
+}
+
+/** The small model that fills in the English of a scenario the user wrote. */
+export function defaultStructurer(env: Env_): TextClient | null {
+  if (!env.ANTHROPIC_API_KEY) return null;
+  const gateway = stagingGateway(env);
+  return (request) => gateway.text(OWN_MODEL_ID, request);
+}
+
+/** The shape of POST /own's body, before its words are checked. Null when it is malformed. */
+function readOwnBody(body: Record<string, unknown>) {
+  const { place, characters, lines } = body;
+  if (typeof place !== 'string' || !Array.isArray(characters) || !Array.isArray(lines)) return null;
+  if (characters.length > CHARACTER_IDS.length || lines.length > 10) return null;
+  const people: Array<{ castId: string } | { name: string; description: string }> = [];
+  for (const item of characters as unknown[]) {
+    const r = item as Record<string, unknown> | null;
+    if (r && typeof r.castId === 'string') people.push({ castId: r.castId });
+    else if (
+      r &&
+      typeof r.name === 'string' &&
+      (r.description === undefined || typeof r.description === 'string')
+    ) {
+      people.push({ name: r.name, description: (r.description as string | undefined) ?? '' });
+    } else return null;
+  }
+  const said: OwnLine[] = [];
+  for (const item of lines as unknown[]) {
+    const r = item as Record<string, unknown> | null;
+    if (!r || typeof r.line !== 'string') return null;
+    if (!(CHARACTER_IDS as readonly unknown[]).includes(r.speaker)) return null;
+    said.push({ speaker: r.speaker as OwnLine['speaker'], line: r.line });
+  }
+  return { place, people, lines: said };
 }
 
 const fail = (
@@ -108,9 +152,15 @@ async function bodyOf(c: Context): Promise<Record<string, unknown>> {
 
 export function createProjectRoutes(
   writerFor: (env: Env_) => TextClient | null = defaultWriter,
-  options: { now?: () => number; launch?: (env: Env, id: string) => Promise<void> } = {},
+  options: {
+    now?: () => number;
+    launch?: (env: Env, id: string) => Promise<void>;
+    /** The small model for a scenario the user wrote. */
+    structurerFor?: (env: Env_) => TextClient | null;
+  } = {},
 ) {
   const launch = options.launch ?? launchWorkflow;
+  const structurerFor = options.structurerFor ?? defaultStructurer;
   const projects = new Hono<{ Bindings: Env }>();
 
   /** The signed-in user and the services, or the error answer to send. */
@@ -139,7 +189,10 @@ export function createProjectRoutes(
 
   async function view(c: Context, s: Session, user: User, project: Project) {
     const estimate = project.scenario
-      ? { tiers: estimateCredits(project.scenario), balance: await s.credits.balance(user.id) }
+      ? {
+          tiers: projectEstimate({ ...project, scenario: project.scenario }),
+          balance: await s.credits.balance(user.id),
+        }
       : undefined;
     const latest = await s.generations.latestFor(project.id);
     return {
@@ -305,6 +358,98 @@ export function createProjectRoutes(
     });
   });
 
+  /*
+   * Task 1.12b: a scenario the user wrote themselves, free for them. Their words are checked
+   * first, for nothing; then the small model fills in the English and the draft comes back whole
+   * (a few seconds, so no stream). Its cost is added to the price of the video.
+   */
+  projects.post('/own', async (c) => {
+    const s = await session(c);
+    if ('error' in s) return s.error;
+    const body = await bodyOf(c);
+    const templateId = body.templateId ?? DEFAULT_TEMPLATE_ID;
+    if (!isTemplateId(templateId)) return c.json(fail('INVALID_TEMPLATE'), 400);
+    const template = TEMPLATES[templateId];
+    const read = readOwnBody(body);
+    if (!read) return c.json(fail('INVALID_INPUT'), 400);
+
+    const castIds = read.people.flatMap((p) => ('castId' in p ? [p.castId] : []));
+    const cast = await s.characters.cast(s.user.id, castIds);
+    if (!cast) return c.json(fail('INVALID_CAST'), 400);
+    const saved: Array<Cast | undefined> = [];
+    const members: CastMember[] = read.people.map((p) => {
+      if ('castId' in p) {
+        const found = cast.find((member) => member.id === p.castId)!;
+        saved.push(found);
+        return found.member;
+      }
+      saved.push(undefined);
+      return { name: p.name, description: p.description, style: 'realistic' };
+    });
+    const own = cleanOwnInput({ place: read.place, characters: members, lines: read.lines });
+    const problems = ownProblems(template, own);
+    if (problems.length > 0) {
+      return c.json<InvalidOwnError>({ error: { code: 'INVALID_OWN', problems } }, 400);
+    }
+    // Nothing of theirs goes to an AI provider before they agree (plan section 10).
+    if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
+    const structure = structurerFor(s.env);
+    if (!structure) return c.json(fail('NOT_CONFIGURED'), 503);
+    if ((await s.projects.writtenToday(s.user.id)) >= PRICING.scenarioDailyLimit) {
+      return c.json(fail('TOO_MANY_SCENARIOS'), 429);
+    }
+
+    const id = await s.projects.start({
+      userId: s.user.id,
+      idea: own.place,
+      templateId: template.id,
+      dialectId: DIALECT.id,
+      source: 'own',
+    });
+    const started = Date.now();
+    let outcome;
+    try {
+      outcome = await structureScenario(own, structure, {
+        dialect: DIALECT,
+        template,
+        experiment: OWN_EXPERIMENT,
+      });
+    } catch (err) {
+      console.error('Preparing a scenario broke', err);
+      await s.projects.finish(id, { status: 'failed' }, { costUsd: 0, ms: Date.now() - started });
+      return c.json(fail('SCENARIO_FAILED'), 502);
+    }
+    if (outcome.kind === 'invalid') {
+      // Checked above already: only a change between the two checks gets here.
+      await s.projects.finish(id, { status: 'failed' }, { costUsd: 0, ms: Date.now() - started });
+      return c.json<InvalidOwnError>(
+        { error: { code: 'INVALID_OWN', problems: outcome.problems } },
+        400,
+      );
+    }
+    const spend = { costUsd: outcome.costUsd, ms: Date.now() - started };
+    if (outcome.kind === 'scenario') {
+      await s.projects.finish(id, { status: 'draft', scenario: outcome.scenario }, spend);
+      // The first video of a saved character sets how it looks in every later one.
+      for (const [i, member] of saved.entries()) {
+        const drawn = outcome.scenario.characters.find((ch) => ch.id === CHARACTER_IDS[i]);
+        if (member && drawn) await s.characters.keepLook(s.user.id, member, drawn.look);
+      }
+    } else if (outcome.kind === 'refused') {
+      await s.projects.finish(id, { status: 'refused', reason: outcome.reason }, spend);
+    } else {
+      console.error('Preparing a scenario failed', outcome.reason, outcome.issues);
+      await s.projects.finish(id, { status: 'failed' }, spend);
+    }
+    const project = await s.projects.get(s.user.id, id);
+    if (!project) throw new Error('The project went missing while it was prepared');
+    const shown = await view(c, s, s.user, project);
+    if (outcome.kind === 'scenario') return c.json<ProjectResponse>({ project: shown }, 201);
+    return outcome.kind === 'refused'
+      ? c.json({ error: { code: 'SCENARIO_REFUSED', project: shown } }, 422)
+      : c.json({ error: { code: 'SCENARIO_FAILED', project: shown } }, 502);
+  });
+
   projects.get('/', async (c) => {
     const s = await session(c);
     if ('error' in s) return s.error;
@@ -376,7 +521,9 @@ export function createProjectRoutes(
 
     const dialect = DIALECTS[project.dialectId as keyof typeof DIALECTS] ?? DIALECT;
     const plan = planGeneration(project.scenario, dialect, tier);
-    const credits = estimateCredits(project.scenario).find((t) => t.id === tier)!.credits;
+    const credits = projectEstimate({ ...project, scenario: project.scenario }).find(
+      (t) => t.id === tier,
+    )!.credits;
     let generation;
     try {
       generation = await s.generations.start({
