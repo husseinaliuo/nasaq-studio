@@ -69,6 +69,12 @@ export default function SignInScreen() {
           testID="phone-input"
         />
         <Button label={t('auth.sendCode')} busy={busy} onPress={() => void send()} />
+        <Button
+          label={t('auth.needHelp')}
+          variant="quiet"
+          disabled={busy}
+          onPress={() => router.push('/help')}
+        />
       </View>
     </Screen>
   );

@@ -75,6 +75,17 @@ export default function AccountScreen() {
 
       <View style={styles.section}>
         <AppText variant="label" accessibilityRole="header">
+          {t('account.helpTitle')}
+        </AppText>
+        <Panel padded={false}>
+          <Link href="/help" asChild>
+            <LinkRow label={t('account.help')} />
+          </Link>
+        </Panel>
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="label" accessibilityRole="header">
           {t('account.sessionsTitle')}
         </AppText>
         <Button
