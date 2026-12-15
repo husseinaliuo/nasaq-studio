@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
@@ -18,6 +18,15 @@ const STAGING_API = 'https://nasaq-studio-staging.husseinalih2233.workers.dev';
  * and agreed with the owner before the first store upload.
  */
 const BUNDLE_ID = 'com.nasaq.studio';
+
+/*
+ * The EAS project on the owner's Expo account. The build workflow
+ * (.github/workflows/mobile-build.yml) links it and leaves its id in .eas-project-id.
+ */
+const projectIdFile = join(__dirname, '.eas-project-id');
+const EAS_PROJECT_ID =
+  process.env.EAS_PROJECT_ID ??
+  (existsSync(projectIdFile) ? readFileSync(projectIdFile, 'utf8').trim() : undefined);
 
 const BRAND = { lapis: '#1f4e9e', surface: '#f5f7fb' } as const;
 
@@ -105,5 +114,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config.extra,
     variant,
     apiUrl: apiUrl(),
+    ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}),
   },
 });
