@@ -24,6 +24,7 @@ export const NEW_ACCOUNT_CREDITS: CreditsResponse = {
       id: 'l1',
       delta: 16,
       reason: 'trial',
+      item: 'video',
       balanceAfter: 16,
       createdAt: '2026-12-15T09:00:00.000Z',
     },

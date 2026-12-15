@@ -123,6 +123,45 @@ async function events(res: Response): Promise<ProjectStreamEvent[]> {
     .map((line) => JSON.parse(line) as ProjectStreamEvent);
 }
 
+/** The credit lines so far, oldest first. */
+async function ledger() {
+  const { results } = await db
+    .prepare('SELECT reason, delta FROM credit_ledger ORDER BY seq')
+    .all<{ reason: string; delta: number }>();
+  return results;
+}
+
+async function balance() {
+  const row = await db
+    .prepare('SELECT balance_after FROM credit_ledger ORDER BY seq DESC LIMIT 1')
+    .first<{ balance_after: number }>();
+  return row?.balance_after ?? 0;
+}
+
+/**
+ * Moves the signed-in user's balance to `credits` with one appended line (the ledger takes no
+ * edits): a hold to lower it, or a settle line to raise it, standing in for a top-up.
+ */
+async function setBalance(credits: number) {
+  const user = await db.prepare('SELECT id FROM users').first<{ id: string }>();
+  const delta = credits - (await balance());
+  await db
+    .prepare(
+      `INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+       VALUES (?1, ?2, ?3, ?4, 'hold', ?5, ?6, ?7)`,
+    )
+    .bind(
+      crypto.randomUUID(),
+      user!.id,
+      delta,
+      delta < 0 ? 'hold' : 'settle',
+      `test:${crypto.randomUUID()}`,
+      credits,
+      new Date(now).toISOString(),
+    )
+    .run();
+}
+
 describe('writing a scenario', () => {
   it('streams the lines as they are written, then the saved draft with its cost', async () => {
     const writer = fakeWriter([{ text: GOOD }]);
@@ -155,9 +194,15 @@ describe('writing a scenario', () => {
         { id: 'fast', credits: expect.any(Number) },
         { id: 'best', credits: expect.any(Number) },
       ],
-      balance: PRICING.trialCredits,
+      // The ready-made scenario cost $0.0105, × markup 2 = $0.021: one credit (the least).
+      balance: PRICING.trialCredits - 1,
     });
     expect(writer.requests[0]!.experiment).toBe('scenario');
+    expect(await ledger()).toEqual([
+      { reason: 'trial', delta: PRICING.trialCredits },
+      { reason: 'hold', delta: -PRICING.scenarioHoldCredits },
+      { reason: 'settle', delta: PRICING.scenarioHoldCredits - 1 },
+    ]);
 
     const row = await db
       .prepare('SELECT status, writer_cost_usd, writer_ms FROM projects')
@@ -193,6 +238,32 @@ describe('writing a scenario', () => {
       code: 'SCENARIO_REFUSED',
       project: { status: 'refused', refusalReason: 'real_person', shots: [] },
     });
+    // Nothing was written, so nothing is charged.
+    expect((await ledger()).at(-1)).toEqual({
+      reason: 'release',
+      delta: PRICING.scenarioHoldCredits,
+    });
+    expect(await balance()).toBe(PRICING.trialCredits);
+  });
+
+  it('writes nothing without the credits for it, and charges nothing', async () => {
+    const writer = fakeWriter([]);
+    const a = app(writer.write);
+    const token = await signIn(a);
+    await setBalance(PRICING.scenarioHoldCredits - 1);
+    const res = await call(a, token, '', 'POST', { idea: IDEA });
+    expect(res.status).toBe(402);
+    expect(await res.json()).toEqual({ error: { code: 'INSUFFICIENT_CREDITS' } });
+    expect(writer.requests).toHaveLength(0);
+    expect(await db.prepare('SELECT id FROM projects').first()).toBeNull();
+  });
+
+  it('charges the real cost × markup, up to the credits it held', async () => {
+    const pricey = fakeWriter([{ text: GOOD }]);
+    const write: TextClient = async (request) => ({ ...(await pricey.write(request)), costUsd: 1 });
+    const a = app(write);
+    await events(await call(a, await signIn(a), '', 'POST', { idea: IDEA }));
+    expect(await balance()).toBe(PRICING.trialCredits - PRICING.scenarioHoldCredits);
   });
 
   it('fails cleanly when the writer breaks', async () => {
@@ -204,6 +275,7 @@ describe('writing a scenario', () => {
     expect(all.at(-1)).toEqual({ type: 'error', code: 'SCENARIO_FAILED' });
     const row = await db.prepare('SELECT status FROM projects').first<{ status: string }>();
     expect(row!.status).toBe('failed');
+    expect(await balance()).toBe(PRICING.trialCredits);
   });
 
   it('writes one person talking to the camera when asked for that template', async () => {
@@ -268,6 +340,7 @@ describe('writing a scenario', () => {
     const answers = Array.from({ length: PRICING.scenarioDailyLimit }, () => ({ text: GOOD }));
     const a = app(fakeWriter(answers).write);
     const token = await signIn(a);
+    await setBalance(100);
     for (let i = 0; i < PRICING.scenarioDailyLimit; i += 1) {
       await events(await call(a, token, '', 'POST', { idea: IDEA }));
     }

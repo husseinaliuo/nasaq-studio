@@ -32,8 +32,12 @@ export interface Hold {
 
 const BALANCE = `COALESCE((SELECT balance_after FROM credit_ledger WHERE user_id = ?2 ORDER BY seq DESC LIMIT 1), 0)`;
 
+/** Holds for a scenario carry this prefix in their id, so the history can name them. */
+export const SCENARIO_HOLD_PREFIX = 'scenario:';
+
 interface LedgerRow {
   id: string;
+  ref_id: string | null;
   delta: number;
   reason: LedgerReason;
   balance_after: number;
@@ -64,7 +68,7 @@ export class CreditService {
   async history(userId: string, limit = HISTORY_LIMIT): Promise<LedgerEntry[]> {
     const { results } = await this.d.db
       .prepare(
-        'SELECT id, delta, reason, balance_after, created_at FROM credit_ledger WHERE user_id = ?1 ORDER BY seq DESC LIMIT ?2',
+        'SELECT id, ref_id, delta, reason, balance_after, created_at FROM credit_ledger WHERE user_id = ?1 ORDER BY seq DESC LIMIT ?2',
       )
       .bind(userId, limit)
       .all<LedgerRow>();
@@ -72,6 +76,7 @@ export class CreditService {
       id: r.id,
       delta: r.delta,
       reason: r.reason,
+      item: r.ref_id?.startsWith(SCENARIO_HOLD_PREFIX) ? 'scenario' : 'video',
       balanceAfter: r.balance_after,
       createdAt: r.created_at,
     }));

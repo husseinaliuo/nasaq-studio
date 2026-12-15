@@ -30,5 +30,6 @@
     }
   ],
   "imageModel": "hf-soul-2",
-  "scenarioDailyLimit": 20
+  "scenarioDailyLimit": 20,
+  "scenarioHoldCredits": 3
 }

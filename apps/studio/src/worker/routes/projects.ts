@@ -4,6 +4,7 @@ import {
   isTemplateId,
   PRICING,
   PROJECT_LIST_LIMIT,
+  scenarioCredits,
   type GenerationErrorCode,
   type GenerationResponse,
   type InvalidLinesError,
@@ -29,7 +30,7 @@ import { AuthService, type User } from '../auth/service';
 import { CharacterService } from '../characters/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { ConsentService } from '../consents/service';
-import { CreditService } from '../credits/service';
+import { CreditError, CreditService, SCENARIO_HOLD_PREFIX } from '../credits/service';
 import { planGeneration } from '../generations/plan';
 import { GenerationError, GenerationService, generationView } from '../generations/service';
 import { estimateCredits } from '../projects/estimate';
@@ -175,6 +176,26 @@ export function createProjectRoutes(
     if ((await s.projects.writtenToday(s.user.id)) >= PRICING.scenarioDailyLimit) {
       return c.json(fail('TOO_MANY_SCENARIOS'), 429);
     }
+    // A ready-made scenario is paid for (his decision, 15 Dec 2026): hold the most it can cost,
+    // charge its real cost × markup once written, and give it all back if nothing was written.
+    const holdId = `${SCENARIO_HOLD_PREFIX}${crypto.randomUUID()}`;
+    try {
+      await s.credits.hold(s.user.id, PRICING.scenarioHoldCredits, holdId);
+    } catch (err) {
+      if (err instanceof CreditError && err.code === 'INSUFFICIENT_CREDITS') {
+        return c.json(fail('INSUFFICIENT_CREDITS'), 402);
+      }
+      throw err;
+    }
+    const settleHold = async (written: boolean, costUsd: number) => {
+      try {
+        if (written) await s.credits.settle(holdId, scenarioCredits(costUsd));
+        else await s.credits.release(holdId);
+      } catch (err) {
+        // Closed already (a retry): the ledger stays as it is.
+        if (!(err instanceof CreditError && err.code === 'HOLD_CLOSED')) throw err;
+      }
+    };
 
     const id = await s.projects.start({
       userId: s.user.id,
@@ -234,6 +255,7 @@ export function createProjectRoutes(
         await pending;
         await showPreview(true);
         const spend = { costUsd: outcome.costUsd, ms: Date.now() - started };
+        await settleHold(outcome.kind === 'scenario', outcome.costUsd);
         if (outcome.kind === 'scenario') {
           await s.projects.finish(id, { status: 'draft', scenario: outcome.scenario }, spend);
           // The first video of a saved character sets how it looks in every later one.
@@ -260,6 +282,7 @@ export function createProjectRoutes(
         }
       } catch (err) {
         console.error('Scenario writing broke', err);
+        await settleHold(false, 0).catch((e) => console.error('Scenario hold not released', e));
         await s.projects.finish(id, { status: 'failed' }, { costUsd: 0, ms: Date.now() - started });
         await send({ type: 'error', code: 'SCENARIO_FAILED' });
       } finally {

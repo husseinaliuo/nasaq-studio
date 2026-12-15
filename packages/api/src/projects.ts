@@ -5,7 +5,7 @@ export const PROJECT_ERROR_CODES = [
   'INVALID_IDEA',
   /** The writer would not write this idea (a real person, politics, and so on). */
   'SCENARIO_REFUSED',
-  /** The writer's answers broke the rules twice, or stopped early. Nothing is charged. */
+  /** The writer's answers broke the rules twice, or stopped early. The held credits go back. */
   'SCENARIO_FAILED',
   'TOO_MANY_SCENARIOS',
   'INVALID_LINES',
@@ -15,6 +15,8 @@ export const PROJECT_ERROR_CODES = [
   /** The user has not agreed to send their words to the AI providers (the consent screen). */
   'CONSENT_REQUIRED',
   'INVALID_TEMPLATE',
+  /** Not enough credits for a ready-made scenario. Nothing was sent to the writer. */
+  'INSUFFICIENT_CREDITS',
 ] as const;
 export type ProjectErrorCode = (typeof PROJECT_ERROR_CODES)[number];
 
