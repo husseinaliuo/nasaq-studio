@@ -74,6 +74,26 @@ describe('a scenario the user writes', () => {
     });
   });
 
+  it('sends the voice picked for a new character, and none when left automatic', async () => {
+    await renderRouter(app, { initialUrl: '/new' });
+    await fireEvent.changeText(await screen.findByLabelText(t('own.nameFirst')), 'أم علي');
+    await fireEvent.changeText(screen.getByLabelText(t('own.nameSecond')), 'علي');
+    await fireEvent.press(
+      screen.getAllByRole('radio', { name: t('voices.items.woman-sharp') })[0]!,
+    );
+    await fireEvent.changeText(screen.getByLabelText(t('own.placeLabel')), 'مطبخ ببغداد');
+    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'وين الغاز؟');
+    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 2 })), 'خلص يمة!');
+    await write();
+    expect(await screen.findByText(DRAFT.title!)).toBeTruthy();
+    expect(ownCall()?.body).toMatchObject({
+      characters: [{ name: 'أم علي', voiceId: 'woman-sharp' }, { name: 'علي' }],
+    });
+    expect((ownCall()?.body as { characters: object[] }).characters[1]).not.toHaveProperty(
+      'voiceId',
+    );
+  });
+
   it('points at what is missing before asking the server', async () => {
     await renderRouter(app, { initialUrl: '/new' });
     await screen.findByLabelText(t('own.placeLabel'));

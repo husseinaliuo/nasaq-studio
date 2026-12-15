@@ -8,6 +8,7 @@ import {
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { StyleSheet, View } from 'react-native';
+import { VoicePicker } from '@/characters';
 import { AppText, Button, Choices, Notice, Panel, TextField } from '@/components';
 import { space } from '@/theme';
 import { type DraftLine, type OwnDraft, type ProblemPlace } from './own';
@@ -94,6 +95,11 @@ export function OwnFields({
             onChangeText={(description) => setFresh(slot, { description })}
             maxLength={OWN_DESCRIPTION_MAX + 20}
             editable={!busy}
+          />
+          <VoicePicker
+            value={c.voiceId}
+            onChange={(voiceId) => setFresh(slot, { voiceId })}
+            disabled={busy}
           />
         </View>
       ))}

@@ -70,6 +70,7 @@ A <cast> block may follow the idea, with characters the user saved. Each one is 
 - ${t.characters.max === 1 ? 'The video has one person: the character given is "a".' : 'Use them in the order given: the first is "a", the second is "b". When there is only one, invent the other.'}
 - Keep each name exactly as given.
 - look: when the character has a saved look, copy it word for word, so they look the same in every video. Otherwise write one from the description, in English, starting with the style given (${CAST_STYLE_LIST}).
+- voice: when the character has a voice, copy it word for word. Otherwise write one that fits the person.
 - Refuse the idea, with the matching reason, when a description needs something the rules above forbid (a real person, a child in a harmful scene, and so on).`;
 }
 
@@ -92,6 +93,8 @@ export interface CastMember {
   style: CastStyle;
   /** The English look written the first time, so later videos draw the same person. */
   look?: string;
+  /** The voice the user picked, in English: kept word for word. */
+  voice?: string;
 }
 
 /** A saved name or look as the writer sees it: no brackets or quotes that could break the block. */
@@ -104,7 +107,7 @@ export function ideaPrompt(idea: string, cast: readonly CastMember[] = []): stri
     ? `\n<cast>\n${cast
         .map(
           (c, i) =>
-            `<character id="${i === 0 ? 'a' : 'b'}" name="${fence(c.name)}" style="${CAST_STYLES[c.style]}">${fence(c.description)}${c.look ? `<saved_look>${fence(c.look)}</saved_look>` : ''}</character>`,
+            `<character id="${i === 0 ? 'a' : 'b'}" name="${fence(c.name)}" style="${CAST_STYLES[c.style]}">${fence(c.description)}${c.look ? `<saved_look>${fence(c.look)}</saved_look>` : ''}${c.voice ? `<voice>${fence(c.voice)}</voice>` : ''}</character>`,
         )
         .join('\n')}\n</cast>`
     : '';

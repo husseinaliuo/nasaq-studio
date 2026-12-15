@@ -303,7 +303,7 @@ Judge the sketch as written: you cannot change it, so refuse when it breaks a ru
 - setting: the place and time in English, from the user's place, shared by every shot.
 - characters: one entry per character given, with the same id.
   look: when the character has a saved look, copy it word for word. Otherwise write a short English description an image model can draw the same way every time (age, build, hair, clothes), starting with the style given (${CAST_STYLE_LIST}), from the name and the user's description. An ordinary Iraqi person when there is no description.
-  voice: a short English noun phrase that fits the person ("a deep, hoarse voice").
+  voice: when the character has a voice, copy it word for word. Otherwise a short English noun phrase that fits the person ("a deep, hoarse voice").
 - shots: one entry per shot given, in order, with the same n.
   cast: the characters in the frame. A talk shot's cast includes its speaker.
   visual: the first frame in English: who is in it, where, what they are doing, their expression, as the line or the moment needs. The frame works without any text on screen.
@@ -319,7 +319,7 @@ export function ownPrompt(input: OwnInput, shots: readonly PlannedShot[]): strin
   const characters = input.characters
     .map(
       (c, i) =>
-        `<character id="${idOf(i)}" name="${attr(c.name)}" style="${CAST_STYLES[c.style]}">${fence(c.description)}${c.look ? `<saved_look>${fence(c.look)}</saved_look>` : ''}</character>`,
+        `<character id="${idOf(i)}" name="${attr(c.name)}" style="${CAST_STYLES[c.style]}">${fence(c.description)}${c.look ? `<saved_look>${fence(c.look)}</saved_look>` : ''}${c.voice ? `<voice>${fence(c.voice)}</voice>` : ''}</character>`,
     )
     .join('\n');
   const planned = shots
@@ -387,7 +387,7 @@ export function assembleOwn(
       id,
       name: c.name,
       look: c.look ?? text(model.look),
-      voice: text(model.voice),
+      voice: c.voice ?? text(model.voice),
     };
   });
   const planned = shots.map((s, i) => {

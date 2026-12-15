@@ -119,11 +119,12 @@ export async function writeScenario(
     } else {
       const reading = castChecked(readScenario(json, template), cast);
       if (reading.kind === 'scenario') {
+        const scenario = withVoices(reading.scenario, cast);
         return {
           ...spend,
           kind: 'scenario',
-          scenario: reading.scenario,
-          prompts: shotPrompts(reading.scenario, dialect, template),
+          scenario,
+          prompts: shotPrompts(scenario, dialect, template),
         };
       }
       if (reading.kind === 'refused') return { ...spend, kind: 'refused', reason: reading.reason };
@@ -140,6 +141,18 @@ export async function writeScenario(
     }
     prompt = repairPrompt(clean, result.text, issues, cast);
   }
+}
+
+/** A voice the user picked is used as is, whatever the writer wrote for it. */
+function withVoices(scenario: Scenario, cast: readonly CastMember[]): Scenario {
+  if (!cast.some((member) => member.voice)) return scenario;
+  return {
+    ...scenario,
+    characters: scenario.characters.map((character) => {
+      const voice = cast[character.id === 'a' ? 0 : 1]?.voice;
+      return voice ? { ...character, voice } : character;
+    }),
+  };
 }
 
 /** The saved characters must come back as given: same id, same name, and a saved look kept. */

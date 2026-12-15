@@ -256,7 +256,10 @@ export function installFakeServer(): FakeServer {
           }
           const changed = body as Pick<CharacterView, 'name' | 'description' | 'style'>;
           const redraw = changed.description !== found.description || changed.style !== found.style;
-          const character = { ...found, ...changed, hasLook: found.hasLook && !redraw };
+          // A voice left out of the change is taken off, as the server does.
+          const kept: CharacterView = { ...found };
+          delete kept.voiceId;
+          const character = { ...kept, ...changed, hasLook: found.hasLook && !redraw };
           server.characters = server.characters.map((c) => (c.id === id ? character : c));
           return json({ character });
         }
