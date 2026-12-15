@@ -89,6 +89,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // The phone's own video player, for finished videos.
+    'expo-video',
     [
       'expo-localization',
       {

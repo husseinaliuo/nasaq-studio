@@ -1,0 +1,178 @@
+import { isActiveGeneration, type GenerationStatus, type GenerationView } from '@nasaq/api';
+import { t } from '@nasaq/i18n';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AppText, Button, Notice, Panel, Screen } from '@/components';
+import { api, projectErrorMessage, useSession } from '@/session';
+import { colors, radius, space } from '@/theme';
+
+/** How often the screen asks where the video is, while it is being made. */
+export const POLL_MS = 4000;
+
+const STEPS = ['queued', 'image', 'video', 'saving'] as const;
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'ready'; generation: GenerationView }
+  | { status: 'error'; message: string };
+
+/** One video: its progress while it is made, then the video itself, or why it failed. */
+export default function GenerationScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { expire } = useSession();
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      const r = await api.generations.get(String(id));
+      if (!live) return;
+      if (r.ok) {
+        setLoad({ status: 'ready', generation: r.data.generation });
+        if (isActiveGeneration(r.data.generation.status)) timer = setTimeout(ask, POLL_MS);
+      } else if (r.code === 'SIGNED_OUT') {
+        await expire();
+      } else {
+        setLoad({ status: 'error', message: projectErrorMessage(r.code) });
+      }
+    };
+    void ask();
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [attempt, expire, id]);
+
+  if (load.status !== 'ready') {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: t('generation.title') }} />
+        {load.status === 'loading' ? (
+          <ActivityIndicator color={colors.inkMuted} accessibilityLabel={t('generation.loading')} />
+        ) : (
+          <>
+            <Notice tone="danger">{load.message}</Notice>
+            <Button
+              label={t('generation.retry')}
+              variant="secondary"
+              onPress={() => {
+                setLoad({ status: 'loading' });
+                setAttempt((a) => a + 1);
+              }}
+            />
+          </>
+        )}
+      </Screen>
+    );
+  }
+
+  const g = load.generation;
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace(`/project/${g.projectId}`);
+
+  if (g.status === 'done' && g.videoUrl) {
+    return (
+      <Screen
+        footer={<Button label={t('generation.backToScript')} variant="secondary" onPress={back} />}
+      >
+        <Stack.Screen options={{ title: t('generation.title') }} />
+        <AppText variant="title" accessibilityRole="header">
+          {t('generation.done')}
+        </AppText>
+        <Player url={g.videoUrl} />
+        <AppText variant="small">{t('generation.charged', { count: g.credits })}</AppText>
+      </Screen>
+    );
+  }
+
+  if (g.status === 'failed') {
+    return (
+      <Screen footer={<Button label={t('generation.backToScript')} onPress={back} />}>
+        <Stack.Screen options={{ title: t('generation.title') }} />
+        <Notice tone="danger">{t(`generation.failed.${g.failure ?? 'internal'}`)}</Notice>
+        <AppText>{t('generation.refunded', { count: g.credits })}</AppText>
+      </Screen>
+    );
+  }
+
+  const now = (STEPS as readonly GenerationStatus[]).indexOf(g.status);
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: t('generation.title') }} />
+      <Panel>
+        {STEPS.map((step, i) => {
+          const state = i < now ? 'done' : i === now ? 'now' : 'next';
+          return (
+            <View
+              key={step}
+              style={styles.step}
+              accessible
+              accessibilityLabel={t('common.pair', {
+                first: t(`generation.steps.${step}`),
+                second: t(`generation.stepState.${state}`),
+              })}
+            >
+              <View style={[styles.dot, state === 'done' && styles.dotDone]}>
+                {state === 'now' && <ActivityIndicator size="small" color={colors.accent} />}
+              </View>
+              <AppText tone={state === 'next' ? 'muted' : undefined}>
+                {t(`generation.steps.${step}`)}
+              </AppText>
+            </View>
+          );
+        })}
+      </Panel>
+      <AppText variant="small">{t('generation.working')}</AppText>
+      <AppText variant="small">{t('generation.held', { count: g.credits })}</AppText>
+    </Screen>
+  );
+}
+
+/** The finished video, played by the phone's own player, vertical. */
+function Player({ url }: { url: string }) {
+  const player = useVideoPlayer(url, (p) => {
+    p.loop = false;
+  });
+  return (
+    <View style={styles.frame}>
+      <VideoView
+        player={player}
+        style={styles.video}
+        nativeControls
+        contentFit="contain"
+        accessibilityLabel={t('generation.title')}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  step: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  dot: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotDone: { backgroundColor: colors.success, borderColor: colors.success },
+  frame: {
+    width: '100%',
+    aspectRatio: 9 / 16,
+    maxHeight: 560,
+    alignSelf: 'center',
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+    overflow: 'hidden',
+  },
+  video: { flex: 1 },
+});

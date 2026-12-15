@@ -1,0 +1,137 @@
+import { t } from '@nasaq/i18n';
+import * as SecureStore from 'expo-secure-store';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import {
+  DRAFT,
+  GENERATION,
+  installFakeServer,
+  TOKEN,
+  USER,
+  type FakeServer,
+} from '@/test/fakeServer';
+import TabsLayout from '@/app/(tabs)/_layout';
+import StartScreen from '@/app/(tabs)/index';
+import RootLayout from '@/app/_layout';
+import GenerationScreen, { POLL_MS } from '@/app/generation/[id]';
+import ProjectScreen from '@/app/project/[id]';
+import SignInScreen from '@/app/sign-in';
+
+const app = {
+  _layout: RootLayout,
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/index': StartScreen,
+  'sign-in': SignInScreen,
+  'project/[id]': ProjectScreen,
+  'generation/[id]': GenerationScreen,
+};
+
+const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
+let server: FakeServer;
+
+beforeEach(() => {
+  store.clear();
+  server = installFakeServer();
+  store.set('nasaq.session.token', TOKEN);
+  store.set('nasaq.session.user', JSON.stringify(USER));
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+const generateButton = (count: number) =>
+  screen.findByRole('button', { name: t('project.generateFor', { count }) });
+
+describe('making the video of a draft', () => {
+  it('picks the quality the balance covers, holds it and shows the progress', async () => {
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    // 14 for fast fits the 16 the user has; 20 for best does not.
+    const fast = await screen.findByRole('radio', {
+      name: t('common.pair', {
+        first: t('project.tiers.fast'),
+        second: t('credits.balanceValue', { count: 14 }),
+      }),
+    });
+    expect(fast.props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(await generateButton(14));
+
+    expect(server.calls.find((c) => c.path.endsWith('/generate'))).toMatchObject({
+      method: 'POST',
+      body: { tier: 'fast' },
+    });
+    expect(await screen.findByText(t('generation.steps.image'))).toBeTruthy();
+    expect(screen.getByText(t('generation.held', { count: 14 }))).toBeTruthy();
+  });
+
+  it('does not start a quality the balance does not cover', async () => {
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    await fireEvent.press(
+      await screen.findByRole('radio', {
+        name: t('common.pair', {
+          first: t('project.tiers.best'),
+          second: t('credits.balanceValue', { count: 20 }),
+        }),
+      }),
+    );
+    const button = await generateButton(20);
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(button);
+    expect(server.calls.some((c) => c.path.endsWith('/generate'))).toBe(false);
+  });
+
+  it('explains when making videos is switched off', async () => {
+    server.paused = true;
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    await fireEvent.press(await generateButton(14));
+    expect(await screen.findByText(t('generation.errors.GENERATION_PAUSED'))).toBeTruthy();
+  });
+
+  it('sends a project whose video is being made to its progress', async () => {
+    server.project = { ...DRAFT, generation: { ...GENERATION, status: 'video' } };
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    expect(await screen.findByText(t('project.videoRunning'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('project.openVideo') }));
+    expect(await screen.findByText(t('generation.steps.video'))).toBeTruthy();
+  });
+});
+
+describe('the video screen', () => {
+  it('follows the video until it is done, then plays it', async () => {
+    jest.useFakeTimers();
+    server.generations = [
+      { ...GENERATION, status: 'video' },
+      {
+        ...GENERATION,
+        status: 'done',
+        videoUrl: 'https://api.test/api/media/videos/g1.mp4?e=1&s=x',
+        finishedAt: '2026-12-15T10:09:00.000Z',
+      },
+    ];
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    expect(await screen.findByText(t('generation.steps.video'))).toBeTruthy();
+    await act(async () => {
+      jest.advanceTimersByTime(POLL_MS);
+    });
+    expect(await screen.findByText(t('generation.done'))).toBeTruthy();
+    expect(screen.getByTestId('video').props.accessibilityHint).toBe(
+      'https://api.test/api/media/videos/g1.mp4?e=1&s=x',
+    );
+    expect(screen.getByText(t('generation.charged', { count: 14 }))).toBeTruthy();
+  });
+
+  it('says why it failed and that the credits came back', async () => {
+    server.generations = [{ ...GENERATION, status: 'failed', failure: 'blocked' }];
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    expect(await screen.findByText(t('generation.failed.blocked'))).toBeTruthy();
+    expect(screen.getByText(t('generation.refunded', { count: 14 }))).toBeTruthy();
+  });
+
+  it('offers to try again when it cannot be reached', async () => {
+    server.offline = true;
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    const retry = await screen.findByRole('button', { name: t('generation.retry') });
+    server.offline = false;
+    await fireEvent.press(retry);
+    expect(await screen.findByText(t('generation.steps.queued'))).toBeTruthy();
+  });
+});

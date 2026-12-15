@@ -27,3 +27,14 @@ jest.mock('expo-font', () => ({
 
 // The streaming fetch goes through the same fake server as every other call.
 jest.mock('expo/fetch', () => ({ fetch: (...args) => global.fetch(...args) }));
+
+// The phone's video player: a plain view that says what it plays.
+jest.mock('expo-video', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    useVideoPlayer: jest.fn((source) => ({ source, play: jest.fn(), pause: jest.fn() })),
+    VideoView: ({ player, ...rest }) =>
+      React.createElement(View, { testID: 'video', accessibilityHint: player.source, ...rest }),
+  };
+});
