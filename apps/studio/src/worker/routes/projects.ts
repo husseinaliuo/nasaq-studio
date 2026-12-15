@@ -2,8 +2,11 @@ import {
   IDEA_MAX_CHARS,
   PRICING,
   PROJECT_LIST_LIMIT,
+  type GenerationErrorCode,
+  type GenerationResponse,
   type InvalidLinesError,
   type LineEdit,
+  type TierId,
   type ProjectErrorCode,
   type ProjectListResponse,
   type ProjectResponse,
@@ -23,10 +26,13 @@ import { sql, stagingGateway } from '../budget';
 import { AuthService, type User } from '../auth/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { CreditService } from '../credits/service';
+import { planGeneration } from '../generations/plan';
+import { GenerationError, GenerationService, generationView } from '../generations/service';
 import { estimateCredits } from '../projects/estimate';
 import { ProjectService, projectView, type Project } from '../projects/service';
 import type { Secrets } from '../security';
 import { sessionToken, type AuthSecrets } from './auth';
+import { VIDEO_LINK_HOURS, mediaLink } from './media';
 
 /*
  * /api/projects (task 1.3): the user's idea becomes a scenario that shows up while it is written,
@@ -51,9 +57,38 @@ export function defaultWriter(env: Env_): TextClient | null {
   return (request) => gateway.text(SCENARIO_MODEL_ID, request);
 }
 
-const fail = (code: ProjectErrorCode | 'NOT_CONFIGURED' | 'SIGNED_OUT' | 'INVALID_INPUT') => ({
+const fail = (
+  code:
+    | ProjectErrorCode
+    | GenerationErrorCode
+    | 'NOT_CONFIGURED'
+    | 'SIGNED_OUT'
+    | 'INVALID_INPUT'
+    | 'INTERNAL',
+) => ({
   error: { code },
 });
+
+/** Making videos spends real money, so it stays off until the owner sets GENERATION to "live". */
+export const generationLive = (env: Env) => (env.GENERATION as string) === 'live';
+
+/** Starts the run that makes one video (the Cloudflare Workflow). */
+export async function launchWorkflow(env: Env, id: string): Promise<void> {
+  await env.GENERATION_WORKFLOW.create({ id, params: { id } });
+}
+
+/** A generation as the app sees it, with a fresh link to the video once it is done. */
+export async function shownGeneration(
+  c: Context,
+  secret: string,
+  g: Parameters<typeof generationView>[0],
+  now: number,
+) {
+  const link = g.videoKey
+    ? await mediaLink(new URL(c.req.url).origin, g.videoKey, secret, now, VIDEO_LINK_HOURS)
+    : undefined;
+  return generationView(g, link);
+}
 
 async function bodyOf(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => null);
@@ -64,8 +99,9 @@ async function bodyOf(c: Context): Promise<Record<string, unknown>> {
 
 export function createProjectRoutes(
   writerFor: (env: Env_) => TextClient | null = defaultWriter,
-  options: { now?: () => number } = {},
+  options: { now?: () => number; launch?: (env: Env, id: string) => Promise<void> } = {},
 ) {
+  const launch = options.launch ?? launchWorkflow;
   const projects = new Hono<{ Bindings: Env }>();
 
   /** The signed-in user and the services, or the error answer to send. */
@@ -83,14 +119,24 @@ export function createProjectRoutes(
       user,
       projects: new ProjectService({ db, now }),
       credits: new CreditService({ db, secret: env.AUTH_SECRET, now }),
+      generations: new GenerationService({ db, secret: env.AUTH_SECRET, now }),
+      now,
     } as const;
   }
 
-  async function view(credits: CreditService, user: User, project: Project) {
+  type Session = Exclude<Awaited<ReturnType<typeof session>>, { error: unknown }>;
+
+  async function view(c: Context, s: Session, user: User, project: Project) {
     const estimate = project.scenario
-      ? { tiers: estimateCredits(project.scenario), balance: await credits.balance(user.id) }
+      ? { tiers: estimateCredits(project.scenario), balance: await s.credits.balance(user.id) }
       : undefined;
-    return projectView(project, TEMPLATE, estimate);
+    const latest = await s.generations.latestFor(project.id);
+    return {
+      ...projectView(project, TEMPLATE, estimate),
+      ...(latest
+        ? { generation: await shownGeneration(c, s.env.AUTH_SECRET!, latest, s.now()) }
+        : {}),
+    };
   }
 
   projects.post('/', async (c) => {
@@ -172,7 +218,7 @@ export function createProjectRoutes(
         }
         const project = await s.projects.get(s.user.id, id);
         if (!project) throw new Error('The project went missing while it was written');
-        const shown = await view(s.credits, s.user, project);
+        const shown = await view(c, s, s.user, project);
         if (outcome.kind === 'scenario') await send({ type: 'done', project: shown });
         else {
           await send({
@@ -218,7 +264,7 @@ export function createProjectRoutes(
     if ('error' in s) return s.error;
     const project = await s.projects.get(s.user.id, c.req.param('id'));
     if (!project) return c.json(fail('PROJECT_NOT_FOUND'), 404);
-    return c.json<ProjectResponse>({ project: await view(s.credits, s.user, project) });
+    return c.json<ProjectResponse>({ project: await view(c, s, s.user, project) });
   });
 
   projects.patch('/:id/lines', async (c) => {
@@ -254,8 +300,55 @@ export function createProjectRoutes(
       if (!saved) return c.json(fail('NOT_EDITABLE'), 409);
     }
     return c.json<ProjectResponse>({
-      project: await view(s.credits, s.user, { ...project, scenario: result.scenario }),
+      project: await view(c, s, s.user, { ...project, scenario: result.scenario }),
     });
+  });
+
+  /*
+   * Task 1.4: holds the tier's credits and starts the run that makes the video. The credits are
+   * charged when the video is saved and all given back if it fails.
+   */
+  projects.post('/:id/generate', async (c) => {
+    const s = await session(c);
+    if ('error' in s) return s.error;
+    if (!generationLive(s.env)) return c.json(fail('GENERATION_PAUSED'), 503);
+    const body = await bodyOf(c);
+    const tier = PRICING.tiers.find((t) => t.id === body.tier)?.id as TierId | undefined;
+    if (!tier) return c.json(fail('INVALID_TIER'), 400);
+    const project = await s.projects.get(s.user.id, c.req.param('id'));
+    if (!project) return c.json(fail('PROJECT_NOT_FOUND'), 404);
+    if (project.status !== 'draft' || !project.scenario) return c.json(fail('NOT_READY'), 409);
+
+    const dialect = DIALECTS[project.dialectId as keyof typeof DIALECTS] ?? DIALECT;
+    const plan = planGeneration(project.scenario, dialect, tier);
+    const credits = estimateCredits(project.scenario).find((t) => t.id === tier)!.credits;
+    let generation;
+    try {
+      generation = await s.generations.start({
+        userId: s.user.id,
+        projectId: project.id,
+        credits,
+        plan,
+      });
+    } catch (err) {
+      if (err instanceof GenerationError) {
+        return err.code === 'INSUFFICIENT_CREDITS'
+          ? c.json(fail('INSUFFICIENT_CREDITS'), 402)
+          : c.json(fail('ALREADY_RUNNING'), 409);
+      }
+      throw err;
+    }
+    try {
+      await launch(s.env, generation.id);
+    } catch (err) {
+      console.error('Starting a generation failed', err);
+      await s.generations.fail(generation.id, 'internal');
+      return c.json(fail('INTERNAL'), 500);
+    }
+    return c.json<GenerationResponse>(
+      { generation: await shownGeneration(c, s.env.AUTH_SECRET!, generation, s.now()) },
+      202,
+    );
   });
 
   return projects;

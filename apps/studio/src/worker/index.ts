@@ -5,3 +5,6 @@ import { app } from './app';
 export default {
   fetch: app.fetch,
 } satisfies ExportedHandler<Env>;
+
+// The run that makes one video (bound as GENERATION_WORKFLOW in wrangler.jsonc).
+export { GenerationWorkflow } from './generations/entry';

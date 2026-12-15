@@ -1,14 +1,18 @@
 import { Hono } from 'hono';
 import { safeEqual, type Secrets } from '../security';
+import type { AuthSecrets } from './auth';
 
 /*
- * Links to the test files in R2, so the owner can watch them on a phone. Staging only. A link
- * holds an HMAC signature (keyed with STAGING_RUN_TOKEN) of the file and an expiry time, so it
- * opens without logging in, for a few days, and only for that file. Range requests are served,
- * which phones need to play video.
+ * Links to files in R2, so a phone can play them without logging in. A link holds an HMAC
+ * signature of the file and an expiry time, so it opens only that file, for a while. Two kinds:
+ * - tests/: the owner's test files, staging only, keyed with STAGING_RUN_TOKEN, for a few days;
+ * - videos/: users' videos (task 1.4), every server, keyed with AUTH_SECRET, for a day. The app
+ *   asks for a fresh link each time it shows a video, and only the video's owner gets one.
+ * Range requests are served, which phones need to play video.
  */
 
 export const LINK_HOURS = 72;
+export const VIDEO_LINK_HOURS = 24;
 
 const encoder = new TextEncoder();
 
@@ -29,14 +33,15 @@ async function signature(secret: string, key: string, expires: number): Promise<
     .replace(/=+$/, '');
 }
 
-/** A link that opens one stored test file for LINK_HOURS hours. */
+/** A link that opens one stored file for some hours (LINK_HOURS unless given). */
 export async function mediaLink(
   origin: string,
   key: string,
   secret: string,
   nowMs = Date.now(),
+  hours = LINK_HOURS,
 ): Promise<string> {
-  const expires = Math.floor(nowMs / 1000) + LINK_HOURS * 3600;
+  const expires = Math.floor(nowMs / 1000) + hours * 3600;
   const path = key.split('/').map(encodeURIComponent).join('/');
   return `${origin}/api/media/${path}?e=${expires}&s=${await signature(secret, key, expires)}`;
 }
@@ -62,22 +67,30 @@ export function contentRange(range: R2Range, size: number) {
 
 export const media = new Hono<{ Bindings: Env }>();
 
+/** The key that signs links to this file, or none when it is not served here. */
+function secretFor(env: Env & Secrets & AuthSecrets, key: string): string | undefined {
+  if (key.startsWith('videos/')) return env.AUTH_SECRET;
+  if (key.startsWith('tests/') && env.APP_ENV !== 'production') return env.STAGING_RUN_TOKEN;
+  return undefined;
+}
+
 media.get('/*', async (c) => {
-  const env = c.env as Env & Secrets;
+  const env = c.env as Env & Secrets & AuthSecrets;
   const notFound = () => c.json({ error: { code: 'NOT_FOUND' } }, 404);
-  if (env.APP_ENV === 'production' || !env.STAGING_RUN_TOKEN) return notFound();
   const key = c.req.path
     .replace(/^\/api\/media\//, '')
     .split('/')
     .map(decodeURIComponent)
     .join('/');
-  if (!key.startsWith('tests/')) return notFound();
+  if (key.split('/').some((part) => part === '..' || part === '')) return notFound();
+  const secret = secretFor(env, key);
+  if (!secret) return notFound();
   const expires = Number(c.req.query('e'));
   const given = c.req.query('s') ?? '';
   if (!Number.isInteger(expires) || expires * 1000 < Date.now()) {
     return c.json({ error: { code: 'LINK_EXPIRED' } }, 403);
   }
-  if (!safeEqual(given, await signature(env.STAGING_RUN_TOKEN, key, expires))) {
+  if (!safeEqual(given, await signature(secret, key, expires))) {
     return c.json({ error: { code: 'UNAUTHORIZED' } }, 403);
   }
 

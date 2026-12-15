@@ -16,7 +16,17 @@
   },
   "vars": {
     "APP_ENV": "development",
+    // Making videos spends real money: "off" until the owner says otherwise (see README).
+    "GENERATION": "off",
   },
+  // One run per video: image, then video, then saved (src/worker/generations).
+  "workflows": [
+    {
+      "name": "nasaq-generation-local",
+      "binding": "GENERATION_WORKFLOW",
+      "class_name": "GenerationWorkflow",
+    },
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -36,7 +46,15 @@
       "name": "nasaq-studio-staging",
       "vars": {
         "APP_ENV": "staging",
+        "GENERATION": "off",
       },
+      "workflows": [
+        {
+          "name": "nasaq-generation-staging",
+          "binding": "GENERATION_WORKFLOW",
+          "class_name": "GenerationWorkflow",
+        },
+      ],
       "d1_databases": [
         {
           "binding": "DB",
@@ -56,7 +74,15 @@
       "name": "nasaq-studio-production",
       "vars": {
         "APP_ENV": "production",
+        "GENERATION": "off",
       },
+      "workflows": [
+        {
+          "name": "nasaq-generation-production",
+          "binding": "GENERATION_WORKFLOW",
+          "class_name": "GenerationWorkflow",
+        },
+      ],
       "d1_databases": [
         {
           "binding": "DB",

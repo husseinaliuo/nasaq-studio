@@ -1,5 +1,6 @@
 import {
   IDEA_MAX_CHARS,
+  isGenerationErrorCode,
   isProjectErrorCode,
   type FailureCode,
   type ProjectFailureCode,
@@ -17,5 +18,6 @@ export function projectErrorMessage(code: ProjectFailureCode): string {
   if (isProjectErrorCode(code)) {
     return t(`project.errors.${code}` as MessageKey, { max: IDEA_MAX_CHARS });
   }
+  if (isGenerationErrorCode(code)) return t(`generation.errors.${code}` as MessageKey);
   return errorMessage(code);
 }
