@@ -291,8 +291,15 @@ export function createApiClient(options: ApiClientOptions) {
     auth: {
       requestCode: (phone: string) =>
         call<RequestCodeResponse>('/auth/code', { method: 'POST', body: { phone } }),
-      verifyCode: (phone: string, code: string) =>
-        call<VerifyResponse>('/auth/verify', { method: 'POST', body: { phone, code } }),
+      /**
+       * Signs in with the code. `aiConsentVersion` records, in the same step, the consent the
+       * user ticked on the sign-in screen (Apple rule 5.1.2(i)).
+       */
+      verifyCode: (phone: string, code: string, aiConsentVersion?: number) =>
+        call<VerifyResponse>('/auth/verify', {
+          method: 'POST',
+          body: aiConsentVersion ? { phone, code, aiConsentVersion } : { phone, code },
+        }),
       me: () => call<MeResponse>('/auth/me', { method: 'GET' }),
       signOut: () => call<{ signedOut: true }>('/auth/sign-out', { method: 'POST', body: {} }),
       signOutEverywhere: () =>

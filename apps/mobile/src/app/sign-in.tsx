@@ -3,7 +3,7 @@ import { t } from '@nasaq/i18n';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Screen, TextField } from '@/components';
+import { AppText, Button, Notice, Panel, RadioRow, Screen, TextField } from '@/components';
 import { errorMessage, useSession, type ExitReason } from '@/session';
 import { space } from '@/theme';
 
@@ -19,17 +19,22 @@ export default function SignInScreen() {
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The AI consent (Apple rule 5.1.2(i)), asked here once instead of on a screen of its own.
+  const [agreed, setAgreed] = useState(false);
+  const [agreeError, setAgreeError] = useState(false);
+  const [details, setDetails] = useState(false);
 
   async function send() {
     if (busy) return;
     // Check the number here first: no round trip, and no SMS credit spent on a typo.
     if (!normalizeIraqiMobile(phone)) return setError(t('auth.errors.INVALID_PHONE'));
+    if (!agreed) return setAgreeError(true);
     setBusy(true);
     setError(null);
     const r = await requestCode(phone);
     setBusy(false);
     if (!r.ok) return setError(errorMessage(r.code));
-    router.push({ pathname: '/verify', params: { phone, shown: r.data.phone } });
+    router.push({ pathname: '/verify', params: { phone, shown: r.data.phone, agreed: '1' } });
   }
 
   return (
@@ -68,6 +73,37 @@ export default function SignInScreen() {
           autoFocus
           testID="phone-input"
         />
+        <Panel padded={false}>
+          <RadioRow
+            multiple
+            divider={false}
+            label={t('auth.agreeLabel')}
+            selected={agreed}
+            onPress={() => {
+              setAgreed((a) => !a);
+              setAgreeError(false);
+            }}
+          />
+        </Panel>
+        <Button
+          label={details ? t('auth.agreeDetailsHide') : t('auth.agreeDetails')}
+          variant="quiet"
+          onPress={() => setDetails((d) => !d)}
+        />
+        {details && (
+          <View style={styles.details}>
+            {(['what', 'who', 'why', 'kept'] as const).map((part) => (
+              <View key={part} style={styles.item}>
+                <AppText variant="label">{t(`consent.${part}.title`)}</AppText>
+                <AppText variant="small">{t(`consent.${part}.body`)}</AppText>
+              </View>
+            ))}
+            <AppText variant="small" tone="muted">
+              {t('consent.later')}
+            </AppText>
+          </View>
+        )}
+        {agreeError && <Notice tone="danger">{t('auth.agreeFirst')}</Notice>}
         <Button label={t('auth.sendCode')} busy={busy} onPress={() => void send()} />
         <Button
           label={t('auth.needHelp')}
@@ -83,4 +119,6 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   brand: { gap: space[1], paddingTop: space[6], paddingBottom: space[2] },
   form: { gap: space[4] },
+  details: { gap: space[3] },
+  item: { gap: space[1] },
 });

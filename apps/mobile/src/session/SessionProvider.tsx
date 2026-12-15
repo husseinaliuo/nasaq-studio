@@ -1,4 +1,5 @@
 import type { AuthUser, FailureCode, Result } from '@nasaq/api';
+import { AI_CONSENT_VERSION } from '@nasaq/api';
 import {
   createContext,
   useCallback,
@@ -21,7 +22,12 @@ interface SessionContextValue {
   state: SessionState;
   exitReason: ExitReason | null;
   requestCode: (phone: string) => ReturnType<typeof api.auth.requestCode>;
-  verifyCode: (phone: string, code: string) => Promise<Result<{ isNew: boolean }>>;
+  /** `agreed`: the user ticked the AI consent on the sign-in screen; it is kept with the sign-in. */
+  verifyCode: (
+    phone: string,
+    code: string,
+    agreed?: boolean,
+  ) => Promise<Result<{ isNew: boolean }>>;
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<Result<unknown>>;
   deleteAccount: () => Promise<Result<unknown>>;
@@ -64,8 +70,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [end]);
 
-  const verifyCode = useCallback(async (phone: string, code: string) => {
-    const r = await api.auth.verifyCode(phone, code);
+  const verifyCode = useCallback(async (phone: string, code: string, agreed = false) => {
+    const r = await api.auth.verifyCode(phone, code, agreed ? AI_CONSENT_VERSION : undefined);
     if (!r.ok) return r;
     if (!r.data.token) return { ok: false as const, code: 'server' as FailureCode };
     await saveSession({ token: r.data.token, user: r.data.user });

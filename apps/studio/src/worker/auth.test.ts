@@ -1,3 +1,4 @@
+import { AI_CONSENT_VERSION } from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 import { appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
 import { Hono } from 'hono';
@@ -221,18 +222,40 @@ describe('the sign-in routes', () => {
     ).toBe(503);
   });
 
-  const nativeVerify = async () => {
+  const nativeVerify = async (extra: Record<string, unknown> = {}) => {
     await post('/code', { phone: '07701234567' });
     return app().request(
       'https://x/api/auth/verify',
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-nasaq-client': 'native' },
-        body: JSON.stringify({ phone: '07701234567', code: sender.sent.get('9647701234567') }),
+        body: JSON.stringify({
+          phone: '07701234567',
+          code: sender.sent.get('9647701234567'),
+          ...extra,
+        }),
       },
       env(),
     );
   };
+  const aiConsents = async () =>
+    (
+      await db
+        .prepare("SELECT version FROM consents WHERE kind = 'ai_processing' AND revoked_at IS NULL")
+        .all<{ version: number }>()
+    ).results;
+
+  it('keeps the AI consent ticked on the sign-in screen, only for the current text', async () => {
+    expect((await nativeVerify({ aiConsentVersion: AI_CONSENT_VERSION - 1 })).status).toBe(200);
+    expect(await aiConsents()).toEqual([]);
+    now += 60_000;
+    expect((await nativeVerify({ aiConsentVersion: AI_CONSENT_VERSION })).status).toBe(200);
+    expect(await aiConsents()).toEqual([{ version: AI_CONSENT_VERSION }]);
+    // Signing in again changes nothing.
+    now += 60_000;
+    await nativeVerify({ aiConsentVersion: AI_CONSENT_VERSION });
+    expect(await aiConsents()).toHaveLength(1);
+  });
   const withBearer = (path: string, token: string, method = 'GET') =>
     app().request(
       `https://x/api/auth${path}`,

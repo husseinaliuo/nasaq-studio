@@ -1,3 +1,4 @@
+import { AI_CONSENT_VERSION } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import * as SecureStore from 'expo-secure-store';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -33,6 +34,7 @@ beforeEach(() => {
 
 async function signInAs(phone = '07701234567') {
   await fireEvent.changeText(await screen.findByTestId('phone-input'), phone);
+  await fireEvent.press(screen.getByRole('checkbox', { name: t('auth.agreeLabel') }));
   await fireEvent.press(screen.getByText(t('auth.sendCode')));
   return screen.findByTestId('code-input');
 }
@@ -47,6 +49,30 @@ describe('signing in', () => {
     const router = await renderRouter(app);
     expect(await screen.findByText(t('auth.title'))).toBeTruthy();
     expect(router.getPathname()).toBe('/sign-in');
+  });
+
+  it('asks for the AI consent on the same screen, and keeps it with the sign-in', async () => {
+    server.consented = false;
+    await renderRouter(app);
+    await fireEvent.changeText(await screen.findByTestId('phone-input'), '07701234567');
+    await fireEvent.press(screen.getByText(t('auth.sendCode')));
+    expect(await screen.findByText(t('auth.agreeFirst'))).toBeTruthy();
+    expect(server.calls).toHaveLength(0);
+
+    // What is sent, and to whom, opens under the tick.
+    await fireEvent.press(screen.getByRole('button', { name: t('auth.agreeDetails') }));
+    expect(screen.getByText(t('consent.who.body'))).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: t('auth.agreeLabel') }));
+    expect(screen.queryByText(t('auth.agreeFirst'))).toBeNull();
+    await fireEvent.press(screen.getByText(t('auth.sendCode')));
+    await fireEvent.changeText(await screen.findByTestId('code-input'), GOOD_CODE);
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === '/api/auth/verify')?.body).toMatchObject({
+        aiConsentVersion: AI_CONSENT_VERSION,
+      }),
+    );
+    expect(server.consented).toBe(true);
   });
 
   it('refuses a number that is not an Iraqi mobile, before asking the server', async () => {
@@ -95,6 +121,7 @@ describe('signing in', () => {
     await renderRouter(app);
     server.offline = true;
     await fireEvent.changeText(await screen.findByTestId('phone-input'), '07701234567');
+    await fireEvent.press(screen.getByRole('checkbox', { name: t('auth.agreeLabel') }));
     await fireEvent.press(screen.getByText(t('auth.sendCode')));
     expect(await screen.findByText(t('auth.errors.network'))).toBeTruthy();
   });

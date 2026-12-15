@@ -1,4 +1,4 @@
-import { CLIENT_HEADER, NATIVE_CLIENT, toWesternDigits } from '@nasaq/api';
+import { AI_CONSENT_VERSION, CLIENT_HEADER, NATIVE_CLIENT, toWesternDigits } from '@nasaq/api';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { sql } from '../budget';
@@ -6,6 +6,7 @@ import { GenerationService } from '../generations/service';
 import { MemoryOtpSender, otpiqSender, type OtpSender } from '../auth/otp-sender';
 import { displayPhone, normalizeIraqiMobile } from '../auth/phone';
 import { AuthError, AuthService, SESSION_DAYS, type User } from '../auth/service';
+import { ConsentService } from '../consents/service';
 import { CreditService } from '../credits/service';
 
 /** Secrets for sign-in, set by the owner in Cloudflare. */
@@ -76,6 +77,7 @@ export function createAuthRoutes(
     const body = (await c.req.json().catch(() => null)) as {
       phone?: unknown;
       code?: unknown;
+      aiConsentVersion?: unknown;
     } | null;
     const phone = typeof body?.phone === 'string' ? normalizeIraqiMobile(body.phone) : null;
     const code =
@@ -88,6 +90,13 @@ export function createAuthRoutes(
     await new CreditService({ db: sql(env), secret: env.AUTH_SECRET! })
       .grantTrial(user)
       .catch((err: unknown) => console.error('Trial credit failed', err));
+    // The consent ticked on the sign-in screen, kept like one given from the account screen. Only
+    // the current text counts; an app showing an older one asks again before the first scenario.
+    if (body?.aiConsentVersion === AI_CONSENT_VERSION) {
+      await new ConsentService({ db: sql(env) })
+        .agreeToAi(user.id)
+        .catch((err: unknown) => console.error('Consent at sign-in failed', err));
+    }
     c.header('Cache-Control', 'no-store');
     // Native apps keep the token in the device's secure store; no cookie for them.
     if (isNative(c)) return c.json({ user: userView(user), isNew, token });
