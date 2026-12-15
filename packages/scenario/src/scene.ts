@@ -66,10 +66,26 @@ const accent = (scenario: Scenario, dialect: DialectProfile) =>
     .filter(Boolean)
     .join(' ');
 
-export function scenePrompt(scenario: Scenario, dialect: DialectProfile): string {
+/** What the video sounds like besides the voices. */
+export interface SceneOptions {
+  /** Quiet music under the talk, only when the user asks for it. Off by default. */
+  music?: boolean;
+}
+
+/** The closing line: who speaks, whether music plays, and never subtitles or text on screen. */
+const closing = (who: string, options: SceneOptions) =>
+  options.music
+    ? `${who} Soft background music plays quietly under the voices, never louder than them. No subtitles, no text on screen.`
+    : `${who} No music, no subtitles, no text on screen.`;
+
+export function scenePrompt(
+  scenario: Scenario,
+  dialect: DialectProfile,
+  options: SceneOptions = {},
+): string {
   const [a, b] = scenario.characters;
   if (!a) throw new RangeError('A scene needs a character');
-  if (!b) return soloPrompt(scenario, dialect, a);
+  if (!b) return soloPrompt(scenario, dialect, a, options);
   const lines = [
     `One continuous comedy scene, two people talking to each other in the same place. ${sentence(scenario.setting)}`,
     `Person A: ${a.look}, always with ${a.voice}. Person B: ${b.look}, always with ${b.voice}.`,
@@ -91,12 +107,17 @@ export function scenePrompt(scenario: Scenario, dialect: DialectProfile): string
     }
     t += shot.seconds;
   }
-  lines.push('Only the person in each shot speaks. No music, no subtitles, no text on screen.');
+  lines.push(closing('Only the person in each shot speaks.', options));
   return lines.join('\n');
 }
 
 /** One person talking straight to the camera, as in a phone selfie video. */
-function soloPrompt(scenario: Scenario, dialect: DialectProfile, person: Character): string {
+function soloPrompt(
+  scenario: Scenario,
+  dialect: DialectProfile,
+  person: Character,
+  options: SceneOptions,
+): string {
   const lines = [
     `One continuous comedy video of one person talking straight to the camera, like a phone selfie video, in one place. ${sentence(scenario.setting)}`,
     `The person: ${person.look}, always with ${person.voice}.`,
@@ -113,6 +134,6 @@ function soloPrompt(scenario: Scenario, dialect: DialectProfile, person: Charact
     );
     t += shot.seconds;
   }
-  lines.push('Only this person speaks. No music, no subtitles, no text on screen.');
+  lines.push(closing('Only this person speaks.', options));
   return lines.join('\n');
 }

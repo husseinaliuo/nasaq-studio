@@ -529,13 +529,18 @@ export function createProjectRoutes(
     const body = await bodyOf(c);
     const tier = PRICING.tiers.find((t) => t.id === body.tier)?.id as TierId | undefined;
     if (!tier) return c.json(fail('INVALID_TIER'), 400);
+    // Music only when the user asks for it (the owner's decision); it costs the same.
+    if (body.music !== undefined && typeof body.music !== 'boolean') {
+      return c.json(fail('INVALID_INPUT'), 400);
+    }
+    const music = body.music === true;
     if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
     const project = await s.projects.get(s.user.id, c.req.param('id'));
     if (!project) return c.json(fail('PROJECT_NOT_FOUND'), 404);
     if (project.status !== 'draft' || !project.scenario) return c.json(fail('NOT_READY'), 409);
 
     const dialect = DIALECTS[project.dialectId as keyof typeof DIALECTS] ?? DIALECT;
-    const plan = planGeneration(project.scenario, dialect, tier);
+    const plan = planGeneration(project.scenario, dialect, tier, { music });
     const credits = projectEstimate({ ...project, scenario: project.scenario }).find(
       (t) => t.id === tier,
     )!.credits;

@@ -294,6 +294,36 @@ describe('starting a video', () => {
     expect(shown.project.generation).toMatchObject({ id: generation.id, status: 'queued' });
   });
 
+  const promptOf = async (projectId: string) =>
+    (await db
+      .prepare('SELECT video_prompt FROM generations WHERE project_id = ?1')
+      .bind(projectId)
+      .first<{ video_prompt: string }>())!.video_prompt;
+
+  it('makes the video without music by default', async () => {
+    const a = app([]);
+    const { token, project } = await draft(a);
+    const path = `/projects/${project.id}/generate`;
+    expect((await ask(a, token, path, 'POST', { tier: 'fast' }, live())).status).toBe(202);
+    expect(await promptOf(project.id)).toContain('No music, no subtitles');
+  });
+
+  it('adds quiet music when the user asks for it, still with no subtitles', async () => {
+    const a = app([]);
+    const { token, project } = await draft(a);
+    const path = `/projects/${project.id}/generate`;
+    const bad = await ask(a, token, path, 'POST', { tier: 'fast', music: 'yes' }, live());
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: { code: 'INVALID_INPUT' } });
+
+    const res = await ask(a, token, path, 'POST', { tier: 'fast', music: true }, live());
+    expect(res.status).toBe(202);
+    const prompt = await promptOf(project.id);
+    expect(prompt).toContain('Soft background music');
+    expect(prompt).not.toContain('No music');
+    expect(prompt).toContain('No subtitles');
+  });
+
   it('refuses a second video of the same project while one is made', async () => {
     const a = app([]);
     const { token, project } = await draft(a);

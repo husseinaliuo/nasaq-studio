@@ -1,5 +1,5 @@
 import { PRICING, type Pricing, type TierId } from '@nasaq/api';
-import type { DialectProfile, Scenario } from '@nasaq/scenario';
+import type { DialectProfile, Scenario, SceneOptions } from '@nasaq/scenario';
 import { sceneImagePrompt, scenePrompt, sceneSeconds } from '@nasaq/scenario';
 
 /*
@@ -49,6 +49,7 @@ export function planGeneration(
   scenario: Scenario,
   dialect: DialectProfile,
   tierId: TierId,
+  options: SceneOptions = {},
   pricing: Pricing = PRICING,
 ): GenerationPlan {
   const tier = tierOf(tierId, pricing);
@@ -59,6 +60,6 @@ export function planGeneration(
     resolution: tier.resolution,
     seconds: videoSeconds(tier.videoModel, scenario),
     imagePrompt: sceneImagePrompt(scenario),
-    videoPrompt: scenePrompt(scenario, dialect),
+    videoPrompt: scenePrompt(scenario, dialect, options),
   };
 }

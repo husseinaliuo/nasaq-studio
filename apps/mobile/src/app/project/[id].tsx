@@ -13,6 +13,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import {
   AppText,
   Button,
+  Choices,
   LinkRow,
   Notice,
   Panel,
@@ -53,6 +54,7 @@ export default function ProjectScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [tier, setTier] = useState<TierId | null>(null);
+  const [music, setMusic] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
@@ -108,7 +110,7 @@ export default function ProjectScreen() {
     if (!project || starting) return;
     setStarting(true);
     setStartError(null);
-    const r = await api.projects.generate(project.id, chosen.id);
+    const r = await api.projects.generate(project.id, chosen.id, { music });
     setStarting(false);
     if (r.ok) router.push(`/generation/${r.data.generation.id}`);
     else if (r.code === 'SIGNED_OUT') await expire();
@@ -255,6 +257,19 @@ export default function ProjectScreen() {
             ))}
           </Panel>
           <AppText variant="small">{t('project.balance', { count: balance })}</AppText>
+          <View style={styles.music}>
+            <AppText variant="label">{t('project.music.label')}</AppText>
+            <AppText variant="small" tone="muted">
+              {t('project.music.hint')}
+            </AppText>
+            <Choices
+              label={t('project.music.label')}
+              options={[t('project.music.off'), t('project.music.on')]}
+              selected={music ? 1 : 0}
+              onSelect={(i) => setMusic(i === 1)}
+              disabled={starting}
+            />
+          </View>
           {changed.length > 0 && <AppText variant="small">{t('project.saveFirst')}</AppText>}
           {startError && <Notice tone="danger">{startError}</Notice>}
           <AppText variant="small">{t('project.costNote')}</AppText>
@@ -354,6 +369,7 @@ const styles = StyleSheet.create({
   shot: { gap: space[1] },
   flex: { flex: 1 },
   section: { gap: space[3] },
+  music: { gap: space[2] },
   tier: {
     minHeight: touchTarget + 16,
     flexDirection: 'row',

@@ -57,10 +57,22 @@ describe('making the video of a draft', () => {
 
     expect(server.calls.find((c) => c.path.endsWith('/generate'))).toMatchObject({
       method: 'POST',
-      body: { tier: 'fast' },
     });
+    expect(server.calls.find((c) => c.path.endsWith('/generate'))?.body).toEqual({ tier: 'fast' });
     expect(await screen.findByText(t('generation.steps.image'))).toBeTruthy();
     expect(screen.getByText(t('generation.held', { count: 14 }))).toBeTruthy();
+  });
+
+  it('sends no music by default, and quiet music when the user picks it', async () => {
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    const off = await screen.findByRole('radio', { name: t('project.music.off') });
+    expect(off.props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('radio', { name: t('project.music.on') }));
+    await fireEvent.press(await generateButton(14));
+    expect(server.calls.find((c) => c.path.endsWith('/generate'))?.body).toEqual({
+      tier: 'fast',
+      music: true,
+    });
   });
 
   it('does not start a quality the balance does not cover', async () => {

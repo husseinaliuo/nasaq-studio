@@ -28,6 +28,16 @@ describe('one connected scene', () => {
     const talk = scenario.shots.filter((s) => s.kind === 'talk').length;
     expect(prompt.split('"').length - 1).toBe(talk * 2);
   });
+
+  it('has no music unless the user asks for it, and never subtitles', () => {
+    const plain = scenePrompt(scenario, DIALECTS['ar-IQ-baghdad']);
+    expect(plain).toContain('No music, no subtitles, no text on screen.');
+    const withMusic = scenePrompt(scenario, DIALECTS['ar-IQ-baghdad'], { music: true });
+    expect(withMusic).toContain('Soft background music plays quietly under the voices');
+    expect(withMusic).not.toContain('No music');
+    expect(withMusic).toContain('No subtitles, no text on screen.');
+    expect(withMusic).toContain('Only the person in each shot speaks.');
+  });
 });
 
 describe('one person talking to the camera', () => {
@@ -50,5 +60,12 @@ describe('one person talking to the camera', () => {
     expect(prompt).not.toContain('Person B');
     expect(prompt).toContain(DIALECTS['ar-IQ-baghdad'].accentCue);
     expect(prompt.split('"').length - 1).toBe(6);
+  });
+
+  it('adds quiet music only when the user asks for it', () => {
+    expect(scenePrompt(scenario, DIALECTS['ar-IQ-baghdad'])).toContain('No music');
+    const withMusic = scenePrompt(scenario, DIALECTS['ar-IQ-baghdad'], { music: true });
+    expect(withMusic).toContain('Only this person speaks. Soft background music');
+    expect(withMusic).toContain('No subtitles, no text on screen.');
   });
 });
