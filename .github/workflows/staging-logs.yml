@@ -33,7 +33,7 @@ jobs:
               -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' -d "$body" > obs.json
             jq -c '.errors // empty' obs.json
             echo "events: $(jq '[.result.events.events[]?] | length' obs.json)"
-            jq -r '.result.events.events[]? | "\(.timestamp) \(.["$metadata"].message // "" | tostring | .[0:400]) | \(.["$metadata"].error // "" | tostring | .[0:300]) | \(.["$workers"].event.request.path // .["$workers"].entrypoint // "")"' obs.json | head -100
+            jq -c '.result.events.events[]? | {t: .timestamp, outcome: .["$workers"].outcome, status: .["$workers"].event.response.status, msg: (.["$metadata"].message // "" | tostring | .[0:300]), err: (.["$metadata"].error // null), logs: ((.source // null) | tostring | .[0:600])}' obs.json | head -100
           done
           echo "== keys of one event"
           body=$(jq -nc --argjson f "$from" --argjson t "$now" '{queryId: "adhoc-logs", timeframe: {from: $f, to: $t}, view: "events", limit: 1, parameters: {filters: [{key: "$metadata.service", operation: "eq", type: "string", value: "nasaq-studio-staging"}]}}')
