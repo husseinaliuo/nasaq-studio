@@ -189,4 +189,5 @@ pnpm --filter @nasaq/studio exec wrangler d1 execute nasaq-db-staging --remote -
   --command "UPDATE users SET role = 'admin' WHERE phone = '9647XXXXXXXXX'"
 ```
 
+- الصفحة `/admin` بالموقع: بعد تسجيل الدخول، كل دور يشوف قسمه بس (الأرقام، البلاغات، الحسابات، السجل).
 - قرار «إخفاء» يخفي الفيديو عن صاحبه فوراً (حتى الروابط القديمة توگف)، ويسكّر كل البلاغات المفتوحة عليه. كل قرار ينكتب بجدول `audit_log` (migration 0011).
