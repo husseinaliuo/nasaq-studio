@@ -119,6 +119,19 @@ describe('the video screen', () => {
     expect(screen.getByText(t('generation.charged', { count: 14 }))).toBeTruthy();
   });
 
+  it('says plainly when a video was removed after a report, with nothing to play', async () => {
+    server.generations = [{ ...GENERATION, status: 'done', removed: true }];
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    expect(await screen.findByText(t('generation.removed'))).toBeTruthy();
+    expect(screen.queryByTestId('video')).toBeNull();
+  });
+
+  it('marks a removed video on its project', async () => {
+    server.project = { ...DRAFT, generation: { ...GENERATION, status: 'done', removed: true } };
+    await renderRouter(app, { initialUrl: `/project/${DRAFT.id}` });
+    expect(await screen.findByText(t('project.videoRemoved'))).toBeTruthy();
+  });
+
   it('says why it failed and that the credits came back', async () => {
     server.generations = [{ ...GENERATION, status: 'failed', failure: 'blocked' }];
     await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });

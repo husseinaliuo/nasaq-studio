@@ -199,9 +199,11 @@ export default function ProjectScreen() {
             label={
               running
                 ? t('project.videoRunning')
-                : p.generation.status === 'done'
-                  ? t('project.videoDone')
-                  : t('project.videoFailed')
+                : p.generation.removed
+                  ? t('project.videoRemoved')
+                  : p.generation.status === 'done'
+                    ? t('project.videoDone')
+                    : t('project.videoFailed')
             }
             onPress={() => router.push(`/generation/${p.generation!.id}`)}
           />

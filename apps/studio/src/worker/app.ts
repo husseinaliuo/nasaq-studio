@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import type { ApiError } from '../shared/health';
 import { health } from './routes/health';
+import { createAdminRoutes } from './routes/admin';
 import { createAuthRoutes } from './routes/auth';
 import { createConsentRoutes } from './routes/consents';
 import { createCreditRoutes } from './routes/credits';
@@ -22,6 +23,7 @@ app.route('/credits', createCreditRoutes());
 app.route('/consents', createConsentRoutes());
 app.route('/projects', createProjectRoutes());
 app.route('/generations', createGenerationRoutes());
+app.route('/admin', createAdminRoutes());
 app.route('/internal', internal);
 // Signed links to the test files (staging only).
 app.route('/media', media);

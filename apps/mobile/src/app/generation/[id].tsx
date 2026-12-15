@@ -77,6 +77,15 @@ export default function GenerationScreen() {
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(`/project/${g.projectId}`);
 
+  if (g.removed) {
+    return (
+      <Screen footer={<Button label={t('generation.backToScript')} onPress={back} />}>
+        <Stack.Screen options={{ title: t('generation.title') }} />
+        <Notice tone="warning">{t('generation.removed')}</Notice>
+      </Screen>
+    );
+  }
+
   if (g.status === 'done' && g.videoUrl) {
     return (
       <Screen

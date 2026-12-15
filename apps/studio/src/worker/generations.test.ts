@@ -25,6 +25,7 @@ import { CreditService } from './credits/service';
 import { planGeneration } from './generations/plan';
 import { GenerationRunner, experimentOf, videoKeyOf } from './generations/service';
 import { runGeneration, type RunOptions, type Steps } from './generations/workflow';
+import { createAdminRoutes } from './routes/admin';
 import { createAuthRoutes } from './routes/auth';
 import { createConsentRoutes } from './routes/consents';
 import { createCreditRoutes } from './routes/credits';
@@ -196,6 +197,7 @@ function app(launched: string[], launch?: (id: string) => Promise<void>) {
     .route('/api/credits', createCreditRoutes())
     .route('/api/consents', createConsentRoutes())
     .route('/api/generations', createGenerationRoutes({ now: () => now }))
+    .route('/api/admin', createAdminRoutes({ now: () => now }))
     .route('/api/media', media);
 }
 
@@ -642,5 +644,150 @@ describe('consent to the AI providers', () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: { code: 'CONSENT_REQUIRED' } });
     expect(await balanceOf(token, a)).toBe(before);
+  });
+});
+
+describe('the admin panel', () => {
+  /** A team member: signed in, then given a role by hand, as the README says. */
+  async function staff(a: Hono, role: string, phone: string) {
+    const token = await signIn(a, phone);
+    await db
+      .prepare('UPDATE users SET role = ?1 WHERE phone = ?2')
+      .bind(role, `964${phone.slice(1)}`)
+      .run();
+    return token;
+  }
+
+  /** A finished video with an open report on it. */
+  async function reported() {
+    const { a, token, project, generation } = await started();
+    await runGeneration(
+      generation.id,
+      runnerWith(fakeProvider().provider),
+      fakeSteps().steps,
+      FAST,
+    );
+    await ask(a, token, `/generations/${generation.id}/report`, 'POST', { reason: 'violence' });
+    return { a, token, project, generation };
+  }
+
+  it('lets each role see only its part, and nobody else in', async () => {
+    const { a, token } = await reported();
+    const support = await staff(a, 'support', '07801111111');
+    const moderator = await staff(a, 'moderator', '07802222222');
+    const admin = await staff(a, 'admin', '07803333333');
+
+    expect((await ask(a, 'nope', '/admin/overview')).status).toBe(401);
+    for (const path of ['/admin/overview', '/admin/users', '/admin/reports', '/admin/audit']) {
+      const res = await ask(a, token, path);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: { code: 'FORBIDDEN' } });
+    }
+
+    expect((await ask(a, support, '/admin/users')).status).toBe(200);
+    expect((await ask(a, support, '/admin/reports')).status).toBe(403);
+    expect((await ask(a, moderator, '/admin/reports')).status).toBe(200);
+    expect((await ask(a, moderator, '/admin/users')).status).toBe(403);
+    expect((await ask(a, moderator, '/admin/audit')).status).toBe(403);
+    for (const path of ['/admin/users', '/admin/reports', '/admin/audit']) {
+      expect((await ask(a, admin, path)).status).toBe(200);
+    }
+    expect(await (await ask(a, moderator, '/admin/me')).json()).toEqual({ role: 'moderator' });
+  });
+
+  it('shows the counts, the accounts and their credit history', async () => {
+    const { a } = await reported();
+    const admin = await staff(a, 'admin', '07803333333');
+    const { overview } = (await (await ask(a, admin, '/admin/overview')).json()) as {
+      overview: { users: { total: number }; videos: { done: number }; openReports: number };
+    };
+    expect(overview.users.total).toBe(2);
+    expect(overview.videos.done).toBe(1);
+    expect(overview.openReports).toBe(1);
+
+    const { users } = (await (await ask(a, admin, '/admin/users?q=4567')).json()) as {
+      users: { id: string; phone: string }[];
+    };
+    expect(users).toHaveLength(1);
+    const { user } = (await (await ask(a, admin, `/admin/users/${users[0]!.id}`)).json()) as {
+      user: { history: unknown[]; projects: number; generations: { status: string }[] };
+    };
+    expect(user.projects).toBe(1);
+    expect(user.history.length).toBeGreaterThan(0);
+    expect(user.generations[0]).toMatchObject({ status: 'done' });
+    expect((await ask(a, admin, '/admin/users/nope')).status).toBe(404);
+  });
+
+  it('hides a reported video from its owner at once, and writes it down', async () => {
+    const { a, token, project, generation } = await reported();
+    const owner = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    const oldLink = new URL(owner.generation.videoUrl!);
+
+    const moderator = await staff(a, 'moderator', '07802222222');
+    const { reports } = (await (await ask(a, moderator, '/admin/reports')).json()) as {
+      reports: { id: string; reason: string; generation: { videoUrl?: string; prompt: string } }[];
+    };
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ reason: 'violence' });
+    expect(reports[0]!.generation.videoUrl).toBeDefined();
+    expect(reports[0]!.generation.prompt.length).toBeGreaterThan(0);
+
+    const bad = await ask(a, moderator, `/admin/reports/${reports[0]!.id}/decision`, 'POST', {
+      decision: 'delete',
+    });
+    expect(bad.status).toBe(400);
+    const res = await ask(a, moderator, `/admin/reports/${reports[0]!.id}/decision`, 'POST', {
+      decision: 'hide',
+    });
+    expect(res.status).toBe(200);
+
+    // The owner sees that it was removed, with no link, and the old link stops working.
+    const after = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(after.generation).toMatchObject({ removed: true });
+    expect(after.generation.videoUrl).toBeUndefined();
+    expect((await a.request(`${oldLink.pathname}${oldLink.search}`, {}, env())).status).toBe(404);
+    const shown = (await (
+      await ask(a, token, `/projects/${project.id}`)
+    ).json()) as ProjectResponse;
+    expect(shown.project.generation).toMatchObject({ removed: true });
+
+    const open = (await (await ask(a, moderator, '/admin/reports')).json()) as {
+      reports: unknown[];
+    };
+    expect(open.reports).toHaveLength(0);
+    const admin = await staff(a, 'admin', '07803333333');
+    const { entries } = (await (await ask(a, admin, '/admin/audit')).json()) as {
+      entries: { action: string; actorPhone: string }[];
+    };
+    expect(entries.map((e) => e.action).sort()).toEqual(['generation.hide', 'report.hide']);
+    expect(entries[0]!.actorPhone).not.toBe('');
+    expect(
+      (await ask(a, moderator, '/admin/reports/nope/decision', 'POST', { decision: 'dismiss' }))
+        .status,
+    ).toBe(404);
+  });
+
+  it('keeps a video a moderator decided is fine', async () => {
+    const { a, token, generation } = await reported();
+    const moderator = await staff(a, 'moderator', '07802222222');
+    const { reports } = (await (await ask(a, moderator, '/admin/reports')).json()) as {
+      reports: { id: string }[];
+    };
+    await ask(a, moderator, `/admin/reports/${reports[0]!.id}/decision`, 'POST', {
+      decision: 'dismiss',
+    });
+    const after = (await (
+      await ask(a, token, `/generations/${generation.id}`)
+    ).json()) as GenerationResponse;
+    expect(after.generation.removed).toBeUndefined();
+    expect(after.generation.videoUrl).toBeDefined();
+    const reviewed = (await (await ask(a, moderator, '/admin/reports?status=reviewed')).json()) as {
+      reports: { status: string }[];
+    };
+    expect(reviewed.reports).toEqual([expect.objectContaining({ status: 'reviewed' })]);
   });
 });
