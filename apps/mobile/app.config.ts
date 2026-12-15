@@ -1,0 +1,109 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+/*
+ * One app, three builds (EAS profiles set APP_VARIANT):
+ * - development: a development build for this repo's developers, against staging.
+ * - preview: what testers get through TestFlight and Google Play's closed test, against staging.
+ * - production: the store app. Its API address must be given (EXPO_PUBLIC_API_URL in eas.json)
+ *   so a store build can never talk to staging by mistake.
+ */
+type Variant = 'development' | 'preview' | 'production';
+
+const STAGING_API = 'https://nasaq-studio-staging.husseinalih2233.workers.dev';
+
+/*
+ * The store identity. It can't change once the app is published, so it is set in one place
+ * and agreed with the owner before the first store upload.
+ */
+const BUNDLE_ID = 'com.nasaq.studio';
+
+const BRAND = { lapis: '#1f4e9e', surface: '#f5f7fb' } as const;
+
+const variant = (process.env.APP_VARIANT ?? 'development') as Variant;
+if (!['development', 'preview', 'production'].includes(variant)) {
+  throw new Error(`Unknown APP_VARIANT "${variant}"`);
+}
+
+function apiUrl(): string {
+  const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+  if (variant === 'production') {
+    if (!url) throw new Error('A production build needs EXPO_PUBLIC_API_URL (set in eas.json).');
+    if (!url.startsWith('https://')) throw new Error('The production API must use HTTPS.');
+    return url;
+  }
+  return url ?? STAGING_API;
+}
+
+// The app's name comes from the strings file, like every other word the user sees.
+const strings = JSON.parse(
+  readFileSync(join(__dirname, '../../packages/i18n/src/locales/ar-IQ.json'), 'utf8'),
+) as { app: { name: string; buildName: Record<'preview' | 'development', string> } };
+
+const suffix = variant === 'production' ? '' : `.${variant}`;
+const appName =
+  variant === 'production'
+    ? strings.app.name
+    : strings.app.buildName[variant].replace('{name}', strings.app.name);
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: appName,
+  slug: 'nasaq-studio',
+  scheme: variant === 'production' ? 'nasaq' : `nasaq-${variant}`,
+  version: '0.1.0',
+  platforms: ['ios', 'android'],
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  userInterfaceStyle: 'light',
+  backgroundColor: BRAND.surface,
+  ios: {
+    bundleIdentifier: BUNDLE_ID + suffix,
+    supportsTablet: false,
+    config: { usesNonExemptEncryption: false },
+    infoPlist: {
+      // Arabic is the app's language: system buttons and dialogs follow it.
+      CFBundleDevelopmentRegion: 'ar',
+    },
+  },
+  android: {
+    package: BUNDLE_ID + suffix,
+    adaptiveIcon: {
+      backgroundColor: BRAND.lapis,
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    [
+      'expo-localization',
+      {
+        // The whole app is right to left from the first launch, whatever the phone's language.
+        supportsRTL: true,
+        forcesRTL: true,
+        supportedLocales: { ios: ['ar'], android: ['ar'] },
+      },
+    ],
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: BRAND.lapis,
+        image: './assets/images/splash-icon.png',
+        imageWidth: 120,
+      },
+    ],
+  ],
+  experiments: {
+    typedRoutes: true,
+    reactCompiler: true,
+  },
+  extra: {
+    ...config.extra,
+    variant,
+    apiUrl: apiUrl(),
+  },
+});

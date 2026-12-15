@@ -111,7 +111,10 @@ const DIRECTIONAL_VALUE_KEYS = new Set(['textAlign', 'float', 'clear']);
 const noPhysicalStyle = {
   meta: {
     type: 'problem',
-    docs: { description: 'Inline styles use logical properties (start/end), not left/right.' },
+    docs: {
+      description:
+        'Inline styles and StyleSheet.create use logical properties (start/end), not left/right.',
+    },
     messages: {
       property: '«{{name}}» يعتمد على اليسار واليمين. استخدم الخاصية المنطقية (inline-start/end).',
       value: 'القيمة «{{value}}» تعتمد على الاتجاه. استخدم start أو end.',
@@ -119,29 +122,47 @@ const noPhysicalStyle = {
     schema: [],
   },
   create(context) {
+    const checkStyle = (expression) => {
+      if (!expression || expression.type !== 'ObjectExpression') return;
+      for (const prop of expression.properties) {
+        if (prop.type !== 'Property') continue;
+        const key =
+          prop.key.type === 'Identifier'
+            ? prop.key.name
+            : prop.key.type === 'Literal'
+              ? String(prop.key.value)
+              : '';
+        if (PHYSICAL_STYLE_KEYS.has(key)) {
+          context.report({ node: prop, messageId: 'property', data: { name: key } });
+        } else if (
+          DIRECTIONAL_VALUE_KEYS.has(key) &&
+          prop.value.type === 'Literal' &&
+          (prop.value.value === 'left' || prop.value.value === 'right')
+        ) {
+          context.report({ node: prop, messageId: 'value', data: { value: prop.value.value } });
+        }
+      }
+    };
     return {
       JSXAttribute(node) {
         if (node.name.name !== 'style') return;
-        const expression =
-          node.value?.type === 'JSXExpressionContainer' ? node.value.expression : null;
-        if (!expression || expression.type !== 'ObjectExpression') return;
-        for (const prop of expression.properties) {
-          if (prop.type !== 'Property') continue;
-          const key =
-            prop.key.type === 'Identifier'
-              ? prop.key.name
-              : prop.key.type === 'Literal'
-                ? String(prop.key.value)
-                : '';
-          if (PHYSICAL_STYLE_KEYS.has(key)) {
-            context.report({ node: prop, messageId: 'property', data: { name: key } });
-          } else if (
-            DIRECTIONAL_VALUE_KEYS.has(key) &&
-            prop.value.type === 'Literal' &&
-            (prop.value.value === 'left' || prop.value.value === 'right')
-          ) {
-            context.report({ node: prop, messageId: 'value', data: { value: prop.value.value } });
-          }
+        checkStyle(node.value?.type === 'JSXExpressionContainer' ? node.value.expression : null);
+      },
+      // React Native: every style in StyleSheet.create({ name: { ... } }).
+      CallExpression(node) {
+        const callee = node.callee;
+        if (
+          callee.type !== 'MemberExpression' ||
+          callee.object.type !== 'Identifier' ||
+          callee.object.name !== 'StyleSheet' ||
+          callee.property.type !== 'Identifier' ||
+          callee.property.name !== 'create'
+        )
+          return;
+        const styles = node.arguments[0];
+        if (styles?.type !== 'ObjectExpression') return;
+        for (const style of styles.properties) {
+          if (style.type === 'Property') checkStyle(style.value);
         }
       },
     };

@@ -14,12 +14,13 @@
     "lint": "eslint . && node scripts/check-logical-css.mjs && node scripts/check-contrast.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run && pnpm --filter @nasaq/mobile test",
     "test:watch": "vitest",
     "e2e": "pnpm --filter @nasaq/studio e2e",
     "secrets:scan": "secretlint --secretlintignore .secretlintignore \"**/*\"",
     "check": "pnpm secrets:scan && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "mobile": "pnpm --filter @nasaq/mobile start"
   },
   "simple-git-hooks": {
     "pre-commit": "node scripts/scan-staged-secrets.mjs"

@@ -1,4 +1,5 @@
-import { Hono } from 'hono';
+import { CLIENT_HEADER, NATIVE_CLIENT, toWesternDigits } from '@nasaq/api';
+import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { sql } from '../budget';
 import { MemoryOtpSender, otpiqSender, type OtpSender } from '../auth/otp-sender';
@@ -12,6 +13,18 @@ export interface AuthSecrets {
 }
 
 export const SESSION_COOKIE = '__Host-nasaq_session';
+
+/**
+ * The session token: the web app sends its HttpOnly cookie, the native apps send
+ * `Authorization: Bearer <token>` from the device's secure store.
+ */
+export function sessionToken(c: Context): string | undefined {
+  const header = c.req.header('authorization');
+  const bearer = header?.match(/^Bearer\s+([A-Za-z0-9_-]{20,200})$/)?.[1];
+  return bearer ?? getCookie(c, SESSION_COOKIE);
+}
+
+const isNative = (c: Context) => c.req.header(CLIENT_HEADER) === NATIVE_CLIENT;
 
 /** OTPIQ when its key is set. Without it, only a local run (development) may go on, by printing the code. */
 export function defaultSender(env: Env & AuthSecrets): OtpSender | null {
@@ -64,12 +77,13 @@ export function createAuthRoutes(
     } | null;
     const phone = typeof body?.phone === 'string' ? normalizeIraqiMobile(body.phone) : null;
     const code =
-      typeof body?.code === 'string'
-        ? body.code.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-        : '';
+      typeof body?.code === 'string' ? toWesternDigits(body.code).replace(/\s/g, '') : '';
     if (!phone) return c.json(fail('INVALID_PHONE'), 400);
-    if (!/^\d{6}$/.test(code.trim())) return c.json(fail('WRONG_CODE'), 400);
+    if (!/^\d{6}$/.test(code)) return c.json(fail('WRONG_CODE'), 400);
     const { user, token, isNew } = await s.verifyCode(phone, code);
+    c.header('Cache-Control', 'no-store');
+    // Native apps keep the token in the device's secure store; no cookie for them.
+    if (isNative(c)) return c.json({ user: userView(user), isNew, token });
     setCookie(c, SESSION_COOKIE, token, {
       httpOnly: true,
       secure: true,
@@ -82,14 +96,14 @@ export function createAuthRoutes(
 
   auth.get('/me', async (c) => {
     const s = service(c.env as Env & AuthSecrets);
-    const user = s ? await s.userOf(getCookie(c, SESSION_COOKIE)) : null;
+    const user = s ? await s.userOf(sessionToken(c)) : null;
     c.header('Cache-Control', 'no-store');
     return user ? c.json({ user: userView(user) }) : c.json(fail('SIGNED_OUT'), 401);
   });
 
   auth.post('/sign-out', async (c) => {
     const s = service(c.env as Env & AuthSecrets);
-    const token = getCookie(c, SESSION_COOKIE);
+    const token = sessionToken(c);
     if (s && token) await s.signOut(token);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });
     return c.json({ signedOut: true });
@@ -97,7 +111,7 @@ export function createAuthRoutes(
 
   auth.post('/sign-out-everywhere', async (c) => {
     const s = service(c.env as Env & AuthSecrets);
-    const user = s ? await s.userOf(getCookie(c, SESSION_COOKIE)) : null;
+    const user = s ? await s.userOf(sessionToken(c)) : null;
     if (!s || !user) return c.json(fail('SIGNED_OUT'), 401);
     await s.signOutEverywhere(user.id);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });
@@ -106,7 +120,7 @@ export function createAuthRoutes(
 
   auth.delete('/account', async (c) => {
     const s = service(c.env as Env & AuthSecrets);
-    const user = s ? await s.userOf(getCookie(c, SESSION_COOKIE)) : null;
+    const user = s ? await s.userOf(sessionToken(c)) : null;
     if (!s || !user) return c.json(fail('SIGNED_OUT'), 401);
     await s.deleteAccount(user);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });

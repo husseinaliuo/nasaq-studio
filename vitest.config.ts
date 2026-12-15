@@ -12,6 +12,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'api-contract',
+          root: './packages/api',
+          environment: 'node',
+        },
+      },
+      {
+        test: {
           name: 'gateway',
           root: './packages/gateway',
           environment: 'node',

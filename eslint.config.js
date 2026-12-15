@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/.wrangler/**',
+      '**/.expo/**',
+      'apps/mobile/expo-env.d.ts',
       '**/coverage/**',
       '**/e2e-results/**',
       '**/playwright-report/**',
@@ -40,6 +42,12 @@ export default tseslint.config(
       'nasaq/no-arabic-literal': 'error',
       'nasaq/no-physical-style': 'error',
     },
+  },
+  {
+    // The mobile app's tool configs are CommonJS, as Metro and Jest load them.
+    files: ['apps/mobile/*.js'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.jest } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
     // Tests may quote Arabic text to check what the user sees.
