@@ -54,14 +54,24 @@ function fakeBucket() {
       stored.set(key, value);
       return {};
     },
-    get: async (key: string) => {
+    head: async (key: string) => {
+      const value = stored.get(key);
+      return value ? { size: value.byteLength } : null;
+    },
+    get: async (
+      key: string,
+      options?: { range?: { offset: number; length: number } | Headers },
+    ) => {
       const value = stored.get(key);
       if (!value) return null;
+      const range = options?.range && !(options.range instanceof Headers) ? options.range : null;
+      const part = range ? value.slice(range.offset, range.offset + range.length) : value;
       return {
-        body: new Blob([value]).stream(),
+        body: new Blob([part]).stream(),
         size: value.byteLength,
         httpEtag: '"e"',
         writeHttpMetadata: (h: Headers) => h.set('content-type', 'image/jpeg'),
+        arrayBuffer: async () => part,
       };
     },
     delete: async (keys: string | string[]) => {

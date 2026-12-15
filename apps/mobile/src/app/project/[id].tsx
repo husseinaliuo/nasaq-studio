@@ -165,8 +165,11 @@ export default function ProjectScreen() {
   const tiers = p.estimate?.tiers ?? [];
   // The user's pick, or else the first choice the balance covers.
   const chosen =
-    tiers.find((x) => x.id === tier) ?? tiers.find((x) => x.credits <= balance) ?? tiers[0];
-  const affordable = !!chosen && chosen.credits <= balance;
+    tiers.find((x) => x.id === tier) ??
+    tiers.find((x) => x.credits <= balance && !x.overLimit) ??
+    tiers.find((x) => !x.overLimit) ??
+    tiers[0];
+  const affordable = !!chosen && chosen.credits <= balance && !chosen.overLimit;
 
   let footer;
   if (changed.length > 0) {
@@ -315,11 +318,15 @@ function TierRow({
       </View>
       <View style={styles.flex}>
         <AppText>{name}</AppText>
-        {short && (
+        {tier.overLimit ? (
+          <AppText variant="small" tone="danger">
+            {t('project.overLimit')}
+          </AppText>
+        ) : short ? (
           <AppText variant="small" tone="danger">
             {t('project.notEnough')}
           </AppText>
-        )}
+        ) : null}
       </View>
       <AppText variant="heading" style={styles.amount}>
         {cost}

@@ -52,6 +52,8 @@ interface ShotBase {
   /** English: the first frame for the image model. */
   visual: string;
   camera: string;
+  /** Which part of a long scenario the shot is in (Scenario.parts). Absent: part 1. */
+  part?: number;
 }
 /** One character says one line; the video model speaks it with lip-sync. */
 export interface TalkShot extends ShotBase {
@@ -68,6 +70,18 @@ export interface SilentShot extends ShotBase {
 }
 export type Shot = TalkShot | SilentShot;
 
+/**
+ * A long scenario is made as several videos, one per part, joined into one file. Each part is
+ * one place with at most five people, short enough for one video request.
+ */
+export interface ScenarioPart {
+  n: number;
+  /** English: the place and time of this part. */
+  setting: string;
+  /** Who is in the frame. Absent: everyone in the part's shots. */
+  cast?: CharacterId[];
+}
+
 export interface Scenario {
   title: string;
   logline: string;
@@ -75,6 +89,8 @@ export interface Scenario {
   characters: Character[];
   shots: Shot[];
   totalSeconds: number;
+  /** Absent: one part, the whole scenario. */
+  parts?: ScenarioPart[];
 }
 
 export type ScenarioReading =

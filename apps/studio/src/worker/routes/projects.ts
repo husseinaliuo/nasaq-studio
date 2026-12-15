@@ -36,7 +36,7 @@ import {
   type TextClient,
 } from '@nasaq/scenario';
 import { Hono, type Context } from 'hono';
-import { sql, stagingGateway } from '../budget';
+import { BUDGET, sql, stagingGateway } from '../budget';
 import { AuthService, type User } from '../auth/service';
 import { CharacterService, type Cast } from '../characters/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
@@ -159,11 +159,13 @@ export async function shownGeneration(
   g: Parameters<typeof generationView>[0],
   now: number,
 ) {
-  const link =
-    g.videoKey && !g.hiddenAt
-      ? await mediaLink(new URL(c.req.url).origin, g.videoKey, secret, now, VIDEO_LINK_HOURS)
-      : undefined;
-  return generationView(g, link);
+  if (!g.videoKey || g.hiddenAt) return generationView(g);
+  const origin = new URL(c.req.url).origin;
+  const sign = (key: string) => mediaLink(origin, key, secret, now, VIDEO_LINK_HOURS);
+  const link = await sign(g.videoKey);
+  // Parts that could not be joined: a link to each, played one after another.
+  const partUrls = g.partKeys ? await Promise.all(g.partKeys.map(sign)) : undefined;
+  return generationView(g, link, partUrls);
 }
 
 async function bodyOf(c: Context): Promise<Record<string, unknown>> {
@@ -214,7 +216,11 @@ export function createProjectRoutes(
   async function view(c: Context, s: Session, user: User, project: Project) {
     const estimate = project.scenario
       ? {
-          tiers: projectEstimate({ ...project, scenario: project.scenario }),
+          tiers: projectEstimate(
+            { ...project, scenario: project.scenario },
+            PRICING,
+            BUDGET.perExperimentUsd,
+          ),
           balance: await s.credits.balance(user.id),
         }
       : undefined;
@@ -582,9 +588,14 @@ export function createProjectRoutes(
     }
     const dialect = DIALECTS[project.dialectId as keyof typeof DIALECTS] ?? DIALECT;
     const plan = planGeneration(project.scenario, dialect, tier, { music }, PRICING, links);
-    const credits = projectEstimate({ ...project, scenario: project.scenario }).find(
-      (t) => t.id === tier,
-    )!.credits;
+    const estimate = projectEstimate(
+      { ...project, scenario: project.scenario },
+      PRICING,
+      BUDGET.perExperimentUsd,
+    ).find((t) => t.id === tier)!;
+    // Over the most one video may spend: refused before any credit is held or model called.
+    if (estimate.overLimit) return c.json(fail('OVER_LIMIT'), 422);
+    const credits = estimate.credits;
     let generation;
     try {
       generation = await s.generations.start({

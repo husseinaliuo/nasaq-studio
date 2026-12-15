@@ -95,7 +95,7 @@ export default function GenerationScreen() {
         <AppText variant="title" accessibilityRole="header">
           {t('generation.done')}
         </AppText>
-        <Player url={g.videoUrl} />
+        <Player urls={g.partUrls ?? [g.videoUrl]} />
         <AppText variant="small" tone="muted">
           {t('generation.aiMade')}
         </AppText>
@@ -192,10 +192,26 @@ function ShareButton({ id, url }: { id: string; url: string }) {
 }
 
 /** The finished video, played by the phone's own player, vertical. */
-function Player({ url }: { url: string }) {
-  const player = useVideoPlayer(url, (p) => {
+/**
+ * The video. A long video whose parts could not be joined comes as several files: they play one
+ * after another, and the first comes back when the last ends.
+ */
+function Player({ urls }: { urls: string[] }) {
+  const key = urls.join('\n');
+  const player = useVideoPlayer(urls[0]!, (p) => {
     p.loop = false;
   });
+  useEffect(() => {
+    const list = key.split('\n');
+    if (list.length < 2) return;
+    let at = 0;
+    const subscription = player.addListener('playToEnd', () => {
+      at = (at + 1) % list.length;
+      player.replace(list[at]!);
+      if (at > 0) player.play();
+    });
+    return () => subscription.remove();
+  }, [player, key]);
   return (
     <View style={styles.frame}>
       <VideoView

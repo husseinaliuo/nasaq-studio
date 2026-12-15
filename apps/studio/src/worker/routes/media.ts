@@ -100,10 +100,12 @@ media.get('/*', async (c) => {
   }
 
   // A video a moderator hid stops playing at once, even from a link given before.
+  // The key names its generation: videos/<id>.mp4, or videos/<id>/part-<n>.mp4 for a part.
   if (key.startsWith('videos/')) {
+    const id = /^videos\/([^/]+?)(?:\.mp4|\/)/.exec(key)?.[1];
     const row = await sql(env)
-      .prepare('SELECT hidden_at FROM generations WHERE video_key = ?1')
-      .bind(key)
+      .prepare('SELECT hidden_at FROM generations WHERE id = ?1')
+      .bind(id ?? '')
       .first<{ hidden_at: string | null }>();
     if (row?.hidden_at) return notFound();
   }
