@@ -28,6 +28,7 @@ export interface Row {
   seconds: number;
   image_prompt: string;
   video_prompt: string;
+  reference_urls_json: string | null;
   image_job_id: string | null;
   video_job_id: string | null;
   video_key: string | null;
@@ -51,6 +52,8 @@ export interface Generation {
   seconds: number;
   imagePrompt: string;
   videoPrompt: string;
+  /** Links to the photos the first frame is drawn from, if the user gave any. */
+  referenceUrls?: string[];
   imageJobId?: string;
   videoJobId?: string;
   videoKey?: string;
@@ -74,6 +77,9 @@ export const fromRow = (r: Row): Generation => ({
   seconds: r.seconds,
   imagePrompt: r.image_prompt,
   videoPrompt: r.video_prompt,
+  ...(r.reference_urls_json
+    ? { referenceUrls: JSON.parse(r.reference_urls_json) as string[] }
+    : {}),
   ...(r.image_job_id ? { imageJobId: r.image_job_id } : {}),
   ...(r.video_job_id ? { videoJobId: r.video_job_id } : {}),
   ...(r.video_key ? { videoKey: r.video_key } : {}),
@@ -146,8 +152,9 @@ export class GenerationService {
       await this.d.db
         .prepare(
           `INSERT INTO generations (id, project_id, user_id, tier, status, credits, image_model,
-             video_model, resolution, seconds, image_prompt, video_prompt, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, 'queued', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`,
+             video_model, resolution, seconds, image_prompt, video_prompt, reference_urls_json,
+             created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, 'queued', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13, ?12, ?12)`,
         )
         .bind(
           id,
@@ -162,6 +169,7 @@ export class GenerationService {
           plan.imagePrompt,
           plan.videoPrompt,
           at,
+          plan.referenceUrls?.length ? JSON.stringify(plan.referenceUrls) : null,
         )
         .run();
     } catch (err) {
@@ -329,7 +337,12 @@ export class GenerationRunner extends GenerationService {
       modelId: g.imageModel,
       idempotencyKey: `${id}:image`,
       experiment: experimentOf(id),
-      input: { prompt: g.imagePrompt, resolution: '720p', aspectRatio: '9:16' },
+      input: {
+        prompt: g.imagePrompt,
+        resolution: '720p',
+        aspectRatio: '9:16',
+        ...(g.referenceUrls?.length ? { referenceUrls: g.referenceUrls } : {}),
+      },
     });
     await this.set(id, { status: 'image', image_job_id: job.id });
   }

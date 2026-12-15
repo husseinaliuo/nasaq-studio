@@ -42,13 +42,20 @@ import { CharacterService, type Cast } from '../characters/service';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { ConsentService } from '../consents/service';
 import { CreditError, CreditService, SCENARIO_HOLD_PREFIX } from '../credits/service';
-import { planGeneration } from '../generations/plan';
+import { planGeneration, type PhotoLinks } from '../generations/plan';
 import { GenerationError, GenerationService, generationView } from '../generations/service';
 import { projectEstimate } from '../projects/estimate';
-import { ProjectService, projectView, templateIdOf, type Project } from '../projects/service';
+import { PhotoService } from '../photos/service';
+import {
+  ProjectService,
+  projectView,
+  templateIdOf,
+  type Project,
+  type ProjectPhotos,
+} from '../projects/service';
 import type { Secrets } from '../security';
 import { sessionToken, type AuthSecrets } from './auth';
-import { VIDEO_LINK_HOURS, mediaLink } from './media';
+import { PHOTO_LINK_HOURS, VIDEO_LINK_HOURS, mediaLink } from './media';
 
 /*
  * /api/projects (task 1.3): the user's idea becomes a scenario that shows up while it is written,
@@ -90,11 +97,15 @@ function readOwnBody(body: Record<string, unknown>) {
   if (typeof place !== 'string' || !Array.isArray(characters) || !Array.isArray(lines)) return null;
   if (characters.length > CHARACTER_IDS.length || lines.length > 10) return null;
   const people: Array<
-    { castId: string } | { name: string; description: string; voiceId?: VoiceId }
+    ({ castId: string } | { name: string; description: string; voiceId?: VoiceId }) & {
+      photoId?: string;
+    }
   > = [];
   for (const item of characters as unknown[]) {
     const r = item as Record<string, unknown> | null;
-    if (r && typeof r.castId === 'string') people.push({ castId: r.castId });
+    if (r && r.photoId !== undefined && typeof r.photoId !== 'string') return null;
+    const photo = typeof r?.photoId === 'string' ? { photoId: r.photoId } : {};
+    if (r && typeof r.castId === 'string') people.push({ castId: r.castId, ...photo });
     else if (
       r &&
       typeof r.name === 'string' &&
@@ -105,6 +116,7 @@ function readOwnBody(body: Record<string, unknown>) {
         name: r.name,
         description: (r.description as string | undefined) ?? '',
         ...(isVoiceId(r.voiceId) ? { voiceId: r.voiceId } : {}),
+        ...photo,
       });
     } else return null;
   }
@@ -126,6 +138,7 @@ const fail = (
     | 'SIGNED_OUT'
     | 'INVALID_INPUT'
     | 'INVALID_CAST'
+    | 'PHOTO_NOT_FOUND'
     | 'INTERNAL',
 ) => ({
   error: { code },
@@ -191,6 +204,7 @@ export function createProjectRoutes(
       generations: new GenerationService({ db, secret: env.AUTH_SECRET, now }),
       consents: new ConsentService({ db, now }),
       characters: new CharacterService({ db, now }),
+      photos: new PhotoService({ db, store: env.MEDIA, now }),
       now,
     } as const;
   }
@@ -386,6 +400,14 @@ export function createProjectRoutes(
     const castIds = read.people.flatMap((p) => ('castId' in p ? [p.castId] : []));
     const cast = await s.characters.cast(s.user.id, castIds);
     if (!cast) return c.json(fail('INVALID_CAST'), 400);
+    const photoIds = read.people.flatMap((p) => (p.photoId ? [p.photoId] : []));
+    if (photoIds.length > 0 && !(await s.photos.owned(s.user.id, photoIds))) {
+      return c.json(fail('PHOTO_NOT_FOUND'), 404);
+    }
+    // The person in place i is character CHARACTER_IDS[i] in the scenario.
+    const photos: ProjectPhotos = Object.fromEntries(
+      read.people.flatMap((p, i) => (p.photoId ? [[CHARACTER_IDS[i]!, p.photoId]] : [])),
+    );
     const saved: Array<Cast | undefined> = [];
     const members: CastMember[] = read.people.map((p) => {
       if ('castId' in p) {
@@ -421,6 +443,7 @@ export function createProjectRoutes(
       templateId: template.id,
       dialectId: DIALECT.id,
       source: 'own',
+      photos,
     });
     const started = Date.now();
     let outcome;
@@ -540,8 +563,25 @@ export function createProjectRoutes(
     if (!project) return c.json(fail('PROJECT_NOT_FOUND'), 404);
     if (project.status !== 'draft' || !project.scenario) return c.json(fail('NOT_READY'), 409);
 
+    // The photos the user gave, as links the image model can open for a few hours.
+    const photoIds = Object.values(project.photos ?? {}).filter((id): id is string => !!id);
+    const owned = photoIds.length > 0 ? await s.photos.owned(s.user.id, photoIds) : [];
+    if (!owned) return c.json(fail('PHOTO_NOT_FOUND'), 409);
+    const origin = new URL(c.req.url).origin;
+    const links: PhotoLinks = {};
+    for (const [person, photoId] of Object.entries(project.photos ?? {})) {
+      const photo = owned.find((p) => p.id === photoId);
+      if (!photo) continue;
+      links[person] = await mediaLink(
+        origin,
+        photo.key,
+        s.env.AUTH_SECRET!,
+        s.now(),
+        PHOTO_LINK_HOURS,
+      );
+    }
     const dialect = DIALECTS[project.dialectId as keyof typeof DIALECTS] ?? DIALECT;
-    const plan = planGeneration(project.scenario, dialect, tier, { music });
+    const plan = planGeneration(project.scenario, dialect, tier, { music }, PRICING, links);
     const credits = projectEstimate({ ...project, scenario: project.scenario }).find(
       (t) => t.id === tier,
     )!.credits;

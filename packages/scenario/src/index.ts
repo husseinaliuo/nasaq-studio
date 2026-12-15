@@ -57,7 +57,7 @@ export {
   type WriteOutcome,
 } from './write';
 export { SCENE_TEST, sceneImagePrompt, scenePrompt, sceneSeconds } from './scene';
-export type { SceneOptions } from './scene';
+export type { SceneOptions, SceneReferences } from './scene';
 export {
   LINE_MAX_CHARS,
   LINE_PROBLEMS,

@@ -49,7 +49,10 @@ function apiUrl(): string {
 // The app's name comes from the strings file, like every other word the user sees.
 const strings = JSON.parse(
   readFileSync(join(__dirname, '../../packages/i18n/src/locales/ar-IQ.json'), 'utf8'),
-) as { app: { name: string; buildName: Record<'preview' | 'development', string> } };
+) as {
+  app: { name: string; buildName: Record<'preview' | 'development', string> };
+  photos: { permissionIos: string };
+};
 
 const suffix = variant === 'production' ? '' : `.${variant}`;
 const appName =
@@ -91,6 +94,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-secure-store',
     // The phone's own video player, for finished videos.
     'expo-video',
+    // Photos of characters, picked from the library only: no camera, no microphone.
+    [
+      'expo-image-picker',
+      {
+        photosPermission: strings.photos.permissionIos,
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
     [
       'expo-localization',
       {

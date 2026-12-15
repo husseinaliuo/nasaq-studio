@@ -288,22 +288,26 @@ export const MODELS: readonly ModelEntry[] = [
     note: 'The template lists 720p/1080p and 4 to 10 s, with no audio switch: whether it speaks quoted lines is what test 0.7 checks. 480p is priced by Higgsfield but not in the template.',
   },
   {
-    id: 'hf-seedream-5.0-pro',
+    id: 'hf-seedream-5.0-pro-edit',
     capability: 'image',
     provider: 'higgsfield',
-    path: '',
-    verification: 'unverified',
-    enabled: false,
+    path: 'bytedance/seedream/v5.0/pro/edit',
+    verification: 'estimate',
+    enabled: true,
     unit: 'image',
-    prices: [{ usd: 0.054 }],
-    pricesFrom: 'Higgsfield API page, 13 December 2026',
-    costVerified: false,
+    prices: [{ usd: 0.108 }],
+    pricesFrom: 'Higgsfield estimate, 15 December 2026 (price probe, run 49640200262)',
+    costVerified: true,
     toBody: (input) => {
       const i = input as ImageInput;
-      return { prompt: i.prompt, image_urls: i.referenceUrls ?? [], aspect_ratio: i.aspectRatio };
+      return {
+        prompt: i.prompt,
+        image_urls: i.referenceUrls ?? [],
+        aspect_ratio: i.aspectRatio ?? '9:16',
+      };
     },
     units: () => 1,
-    note: 'Listed on the Higgsfield API page but not in the official template; path not confirmed.',
+    note: 'Draws the first frame from the photos users give of their characters (image_urls). The path is confirmed by the estimate; the rest of the body is not yet tried on a real run.',
   },
   {
     id: 'hf-soul-2',

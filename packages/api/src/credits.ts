@@ -14,6 +14,8 @@ export interface Pricing {
   tiers: { id: 'fast' | 'best'; videoModel: string; resolution: '480p' | '720p' | '1080p' }[];
   /** The model that makes each shot's first frame. */
   imageModel: string;
+  /** The model that draws the first frame when the user gave photos of their characters. */
+  photoImageModel: string;
   /** Scenarios one user may have written in 24 hours (each costs a few cents of Claude). */
   scenarioDailyLimit: number;
   /**
@@ -31,6 +33,7 @@ export const PRICING: Pricing = {
   markup: pricingFile.markup,
   tiers: pricingFile.tiers as Pricing['tiers'],
   imageModel: pricingFile.imageModel,
+  photoImageModel: pricingFile.photoImageModel,
   scenarioDailyLimit: pricingFile.scenarioDailyLimit,
   scenarioHoldCredits: pricingFile.scenarioHoldCredits,
 };

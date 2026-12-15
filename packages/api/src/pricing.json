@@ -30,6 +30,7 @@
     }
   ],
   "imageModel": "hf-soul-2",
+  "photoImageModel": "hf-seedream-5.0-pro-edit",
   "scenarioDailyLimit": 20,
   "scenarioHoldCredits": 3
 }

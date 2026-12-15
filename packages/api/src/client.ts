@@ -28,8 +28,13 @@ import {
   type ReportResponse,
 } from './generations';
 import {
+  PHOTO_RIGHTS_HEADER,
+  isPhotoErrorCode,
   isProjectErrorCode,
   type LineEdit,
+  type PhotoErrorCode,
+  type PhotoType,
+  type PhotoView,
   type LineProblem,
   type OwnProblem,
   type OwnScenarioInput,
@@ -46,7 +51,7 @@ import {
 export type Result<T> = { ok: true; data: T } | { ok: false; code: FailureCode; status?: number };
 
 export type ProjectFailureCode =
-  FailureCode | ProjectErrorCode | GenerationErrorCode | CharacterErrorCode;
+  FailureCode | ProjectErrorCode | GenerationErrorCode | CharacterErrorCode | PhotoErrorCode;
 export type ProjectResult<T> =
   | { ok: true; data: T }
   | {
@@ -65,7 +70,8 @@ const failureCode = (code: unknown): ProjectFailureCode =>
   isAuthErrorCode(code) ||
   isProjectErrorCode(code) ||
   isGenerationErrorCode(code) ||
-  isCharacterErrorCode(code)
+  isCharacterErrorCode(code) ||
+  isPhotoErrorCode(code)
     ? code
     : 'server';
 
@@ -214,6 +220,45 @@ export function createApiClient(options: ApiClientOptions) {
   }
 
   /**
+   * Uploads a photo of a person (the body is the image itself). rightsConfirmed must be the
+   * user's own tick: they may use the photo and its people agreed.
+   */
+  async function uploadPhoto(
+    file: Blob | ArrayBuffer,
+    type: PhotoType,
+    rightsConfirmed: boolean,
+  ): Promise<ProjectResult<{ photo: PhotoView }>> {
+    const headers = await headersFor(false);
+    headers['content-type'] = type;
+    if (rightsConfirmed) headers[PHOTO_RIGHTS_HEADER] = 'yes';
+    const controller = new AbortController();
+    // A photo over a slow phone connection takes longer than a JSON call.
+    const timer = setTimeout(() => controller.abort(), Math.max(timeoutMs, 60_000));
+    let res: Response;
+    try {
+      const request = {
+        method: 'POST',
+        headers,
+        body: file,
+        credentials: options.native ? 'omit' : 'same-origin',
+        signal: controller.signal,
+      } as RequestInit;
+      res = await doFetch(`${options.baseUrl}/api/photos`, request);
+    } catch {
+      return { ok: false, code: 'network' };
+    } finally {
+      clearTimeout(timer);
+    }
+    const body = (await res.json().catch(() => null)) as {
+      error?: { code?: unknown };
+      photo?: PhotoView;
+    } | null;
+    if (!res.ok) return { ok: false, code: failureCode(body?.error?.code), status: res.status };
+    if (!body?.photo) return { ok: false, code: 'server', status: res.status };
+    return { ok: true, data: { photo: body.photo } };
+  }
+
+  /**
    * Writes a scenario for an idea, calling onPreview as it is written, and returns the draft.
    * Needs a fetch that streams the body (expo/fetch in the app); without one, the previews all
    * come at the end.
@@ -343,6 +388,11 @@ export function createApiClient(options: ApiClientOptions) {
         }),
     },
     /** Characters the user saved, to cast in their videos. */
+    photos: {
+      upload: uploadPhoto,
+      remove: (id: string) =>
+        projectCall<{ deleted: true }>(`/photos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    },
     characters: {
       list: () => projectCall<CharacterListResponse>('/characters', { method: 'GET' }),
       create: (input: CharacterInput) =>

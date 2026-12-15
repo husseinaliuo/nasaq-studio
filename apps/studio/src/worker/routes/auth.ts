@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { sql } from '../budget';
 import { GenerationService } from '../generations/service';
+import { PhotoService } from '../photos/service';
 import { MemoryOtpSender, otpiqSender, type OtpSender } from '../auth/otp-sender';
 import { displayPhone, normalizeIraqiMobile } from '../auth/phone';
 import { AuthError, AuthService, SESSION_DAYS, type User } from '../auth/service';
@@ -138,12 +139,13 @@ export function createAuthRoutes(
     const s = service(c.env as Env & AuthSecrets);
     const user = s ? await s.userOf(sessionToken(c)) : null;
     if (!s || !user) return c.json(fail('SIGNED_OUT'), 401);
-    // The video files first: once the records are gone, nothing would point to them.
+    // The video and photo files first: once the records are gone, nothing would point to them.
     const env = c.env as Env & AuthSecrets;
     const keys = await new GenerationService({
       db: sql(env),
       secret: env.AUTH_SECRET!,
     }).videoKeysOf(user.id);
+    keys.push(...(await new PhotoService({ db: sql(env), store: env.MEDIA }).keysOf(user.id)));
     for (let i = 0; i < keys.length; i += 1000) await env.MEDIA.delete(keys.slice(i, i + 1000));
     await s.deleteAccount(user);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });

@@ -2,6 +2,7 @@ import {
   IDEA_MAX_CHARS,
   isCharacterErrorCode,
   isGenerationErrorCode,
+  isPhotoErrorCode,
   isProjectErrorCode,
   type FailureCode,
   type ProjectFailureCode,
@@ -21,5 +22,6 @@ export function projectErrorMessage(code: ProjectFailureCode): string {
   }
   if (isGenerationErrorCode(code)) return t(`generation.errors.${code}` as MessageKey);
   if (isCharacterErrorCode(code)) return t(`characters.errors.${code}`);
+  if (isPhotoErrorCode(code)) return t(`photos.errors.${code}`);
   return errorMessage(code);
 }
