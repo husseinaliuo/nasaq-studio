@@ -4,26 +4,30 @@
  */
 
 export const colors = {
-  lapis: '#1f4e9e',
-  lapisStrong: '#163a78',
-  lapisSoft: '#e3ebf8',
-  gold: '#e3b23c',
-  goldSoft: '#fbf1d6',
-  surface: '#f5f7fb',
-  surfaceRaised: '#ffffff',
-  ink: '#182033',
-  inkMuted: '#4a5468',
-  border: '#d6dce8',
-  borderStrong: '#7f8ba2',
-  onLapis: '#ffffff',
-  success: '#1f7a4d',
-  successSoft: '#e3f3ea',
-  warning: '#8a5200',
-  warningSoft: '#fff4dc',
-  danger: '#b42318',
-  dangerStrong: '#8f1b12',
-  dangerSoft: '#fdeceb',
-  focus: '#1f4e9e',
+  surface: '#0f0f10',
+  surfaceRaised: '#17171a',
+  surfaceHigh: '#1f1f23',
+  ink: '#f2f0eb',
+  inkMuted: '#a3a09a',
+  inkSubtle: '#8a8780',
+  border: '#2a2a2e',
+  borderStrong: '#6e6e75',
+  accent: '#edb23a',
+  accentStrong: '#f3c463',
+  accentSoft: '#2a2213',
+  onAccent: '#17120a',
+  paper: '#f2f0eb',
+  paperInk: '#1a1916',
+  paperMuted: '#5c5a54',
+  paperWarn: '#a0420f',
+  success: '#6cc896',
+  successSoft: '#14251b',
+  warning: '#e8a24a',
+  warningSoft: '#2a1f10',
+  danger: '#e07a5f',
+  dangerStrong: '#ea9580',
+  dangerSoft: '#2b1712',
+  focus: '#edb23a',
 } as const;
 
 /* 1rem = 16px on the web. */
@@ -36,18 +40,18 @@ export const touchTarget = 48;
 
 export const fontSize = { xs: 12, sm: 14, md: 16, lg: 18, xl: 22, '2xl': 28, '3xl': 36 } as const;
 
-/* Arabic needs taller lines than Latin so dots and marks do not collide. */
-export const leading = { body: 1.75, tight: 1.35 } as const;
+/* Arabic needs open lines so dots and marks do not collide; titles sit tighter. */
+export const leading = { body: 1.6, tight: 1.25 } as const;
 
 /*
  * On Android a custom font has one file per weight, chosen by name, so weights map to families.
  * The names match the files loaded in src/app/_layout.tsx.
  */
 export const fonts = {
-  regular: 'IBMPlexSansArabic_400Regular',
-  medium: 'IBMPlexSansArabic_500Medium',
-  bold: 'IBMPlexSansArabic_700Bold',
-  display: 'ReemKufi_600SemiBold',
+  regular: 'Vazirmatn_400Regular',
+  medium: 'Vazirmatn_500Medium',
+  semibold: 'Vazirmatn_600SemiBold',
+  display: 'MarkaziText_600SemiBold',
 } as const;
 
 export const duration = { fast: 120, base: 200 } as const;

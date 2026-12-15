@@ -20,12 +20,12 @@
 }
 
 .title {
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 .info {
-  background: var(--color-lapis-soft);
-  color: var(--color-lapis);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 
 .success {

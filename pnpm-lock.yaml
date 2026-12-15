@@ -44,12 +44,12 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@expo-google-fonts/ibm-plex-sans-arabic':
-        specifier: 0.4.2
-        version: 0.4.2
-      '@expo-google-fonts/reem-kufi':
-        specifier: 0.4.2
-        version: 0.4.2
+      '@expo-google-fonts/markazi-text':
+        specifier: 0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/vazirmatn':
+        specifier: 0.4.1
+        version: 0.4.1
       '@nasaq/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -221,10 +221,10 @@ importers:
 
   packages/ui:
     dependencies:
-      '@fontsource/ibm-plex-sans-arabic':
+      '@fontsource/markazi-text':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/reem-kufi':
+      '@fontsource/vazirmatn':
         specifier: 5.3.1
         version: 5.3.1
     devDependencies:
@@ -1057,8 +1057,11 @@ packages:
   '@expo-google-fonts/ibm-plex-sans-arabic@0.4.2':
     resolution: {integrity: sha512-Cx24iSo/4pWBKHVf69tbVLDUiHWCSTHrhKPw/+SYWLDnyiX10WXh+amNWRSo9N3ruwd+qk9AQgDaIY1KO0u1Ig==}
 
-  '@expo-google-fonts/reem-kufi@0.4.2':
-    resolution: {integrity: sha512-FpCXAqBGD3OZumykv4kTMA64S/24U6I4RkiVwq0VkVEQ2NmSv+pxCWbyyi0DQ6Ky5voLo2BrAKnypFUYRb545Q==}
+  '@expo-google-fonts/markazi-text@0.4.1':
+    resolution: {integrity: sha512-A5quzgA5V9pWZ8ErLMBUzPDFdFPLkwWMwgh18d8x/xJlNG0kLCt8l4E7L+4Dh1En1XOLmFlfqqqe9sHDZBfT2g==}
+
+  '@expo-google-fonts/vazirmatn@0.4.1':
+    resolution: {integrity: sha512-sznMvxt99C4bsEcWCebs3XWb/av8z9a/Y4OQo8F7VPFT0xzzn7Whkkw6dqxcAyLYEiNNpTpa3/vp8t1/koK6Jw==}
 
   '@expo/cli@58.1.25':
     resolution: {integrity: sha512-cyT4hGA4zYJ3i6Oh70vRvA6tkICQSctOwMazphWHbDkrrl3otZUw9qQfBm+04JlzO1xA/AxlUliVUe+DpPolHg==}
@@ -1261,11 +1264,11 @@ packages:
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
 
-  '@fontsource/ibm-plex-sans-arabic@5.3.1':
-    resolution: {integrity: sha512-MGCFBnmbHH3AAsJCVVQE6MteuXGHhTub4RiRkgWog/Gqso7U1tGVQfH7Y6QgxKaF5am/b3i4g1wMvA/OpKuafw==}
+  '@fontsource/markazi-text@5.3.1':
+    resolution: {integrity: sha512-LyfnMQf0dD+ySkVQm5PV870zQq0gMh7Ijar2JO+lCp5MoUA3TiB9eBs670jcaJaUlxH5NEycm8IS1Rh+ANItNA==}
 
-  '@fontsource/reem-kufi@5.3.1':
-    resolution: {integrity: sha512-EdXjYnlahvy2GkxdfHJneQKvXB92ecdwRyRe4u+tATKH9pZKnfmYsOKb7eQhegxoVo6Dtgc+mxP8WgQZbD/wfw==}
+  '@fontsource/vazirmatn@5.3.1':
+    resolution: {integrity: sha512-FLDgsKsNRbybRT36LLUfHra3EOWqMM5ZFhnjEdZSmWmXtGq6k/ZtHqUhxQHu2ZajjSiQK9x/XGmtmk45dDkHqA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -6431,7 +6434,9 @@ snapshots:
 
   '@expo-google-fonts/ibm-plex-sans-arabic@0.4.2': {}
 
-  '@expo-google-fonts/reem-kufi@0.4.2': {}
+  '@expo-google-fonts/markazi-text@0.4.1': {}
+
+  '@expo-google-fonts/vazirmatn@0.4.1': {}
 
   '@expo/cli@58.1.25(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.0(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(expo-router@58.1.0)(expo@58.1.3)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.0(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)':
     dependencies:
@@ -6817,9 +6822,9 @@ snapshots:
       chalk: 4.1.2
       js-yaml: 4.3.3
 
-  '@fontsource/ibm-plex-sans-arabic@5.3.1': {}
+  '@fontsource/markazi-text@5.3.1': {}
 
-  '@fontsource/reem-kufi@5.3.1': {}
+  '@fontsource/vazirmatn@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

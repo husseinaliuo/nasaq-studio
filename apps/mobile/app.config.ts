@@ -28,7 +28,8 @@ const EAS_PROJECT_ID =
   process.env.EAS_PROJECT_ID ??
   (existsSync(projectIdFile) ? readFileSync(projectIdFile, 'utf8').trim() : undefined);
 
-const BRAND = { lapis: '#1f4e9e', surface: '#f5f7fb' } as const;
+// The page colour of the dark theme (packages/ui tokens): the icon, splash and window behind the app.
+const BRAND = { surface: '#0f0f10' } as const;
 
 const variant = (process.env.APP_VARIANT ?? 'development') as Variant;
 if (!['development', 'preview', 'production'].includes(variant)) {
@@ -65,7 +66,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ['ios', 'android'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'dark',
   backgroundColor: BRAND.surface,
   ios: {
     bundleIdentifier: BUNDLE_ID + suffix,
@@ -79,7 +80,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: BUNDLE_ID + suffix,
     adaptiveIcon: {
-      backgroundColor: BRAND.lapis,
+      backgroundColor: BRAND.surface,
       foregroundImage: './assets/images/android-icon-foreground.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
@@ -100,9 +101,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: BRAND.lapis,
+        backgroundColor: BRAND.surface,
         image: './assets/images/splash-icon.png',
-        imageWidth: 120,
+        imageWidth: 140,
       },
     ],
   ],

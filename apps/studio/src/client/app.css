@@ -16,7 +16,7 @@
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 600;
-  color: var(--color-lapis-strong);
+  color: var(--color-accent-strong);
   text-decoration: none;
 }
 
@@ -157,7 +157,7 @@
 .space-scale__bar {
   block-size: 0.75rem;
   border-radius: var(--radius-pill);
-  background: var(--color-lapis);
+  background: var(--color-accent);
 }
 
 .icon-row {

@@ -1,11 +1,11 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 import { colors, fontSize, fonts, leading } from '@/theme';
 
-type Variant = 'body' | 'muted' | 'small' | 'label' | 'heading' | 'title';
+type Variant = 'body' | 'muted' | 'small' | 'meta' | 'label' | 'heading' | 'title' | 'display';
 
 export interface AppTextProps extends TextProps {
   variant?: Variant;
-  tone?: 'ink' | 'lapis' | 'danger' | 'success' | 'onLapis';
+  tone?: 'ink' | 'muted' | 'accent' | 'danger' | 'success' | 'onAccent';
 }
 
 /** Text in the design system's fonts and sizes. Every string passed in comes from t(). */
@@ -20,10 +20,11 @@ export function AppText({ variant = 'body', tone, style, ...rest }: AppTextProps
 
 const toneColor = {
   ink: colors.ink,
-  lapis: colors.lapis,
+  muted: colors.inkMuted,
+  accent: colors.accent,
   danger: colors.danger,
   success: colors.success,
-  onLapis: colors.onLapis,
+  onAccent: colors.onAccent,
 } as const;
 
 const line = (size: number, height: number) => ({
@@ -36,11 +37,11 @@ const styles = StyleSheet.create({
   body: line(fontSize.md, leading.body),
   muted: { ...line(fontSize.md, leading.body), color: colors.inkMuted },
   small: { ...line(fontSize.sm, leading.body), color: colors.inkMuted },
-  label: { ...line(fontSize.sm, leading.tight), fontFamily: fonts.medium },
-  heading: { ...line(fontSize.xl, leading.tight), fontFamily: fonts.bold },
-  title: {
-    ...line(fontSize['2xl'], leading.tight),
-    fontFamily: fonts.display,
-    color: colors.lapis,
-  },
+  // Meta only: dates, counts, small print. Never the main content of a screen.
+  meta: { ...line(fontSize.xs, 1.4), color: colors.inkSubtle },
+  label: { ...line(fontSize.sm, leading.tight), fontFamily: fonts.medium, color: colors.inkMuted },
+  heading: { ...line(fontSize.lg, leading.tight), fontFamily: fonts.semibold },
+  title: { ...line(fontSize['2xl'], leading.tight), fontFamily: fonts.display },
+  // The one big number or line on a screen, like the balance.
+  display: { ...line(56, 1.1), fontFamily: fonts.display },
 });

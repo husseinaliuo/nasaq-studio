@@ -31,7 +31,7 @@
 }
 
 .input:hover {
-  border-color: var(--color-lapis);
+  border-color: var(--color-accent);
 }
 
 .input[aria-invalid='true'] {

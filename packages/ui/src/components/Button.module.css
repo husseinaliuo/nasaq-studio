@@ -33,12 +33,12 @@
 }
 
 .primary {
-  background: var(--color-lapis);
-  color: var(--color-on-lapis);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--color-lapis-strong);
+  background: var(--color-accent-strong);
 }
 
 .secondary {
@@ -48,21 +48,21 @@
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--color-lapis-soft);
+  background: var(--color-accent-soft);
 }
 
 .ghost {
   background: transparent;
-  color: var(--color-lapis);
+  color: var(--color-accent);
 }
 
 .ghost:hover:not(:disabled) {
-  background: var(--color-lapis-soft);
+  background: var(--color-accent-soft);
 }
 
 .danger {
   background: var(--color-danger);
-  color: var(--color-on-lapis);
+  color: var(--color-on-accent);
 }
 
 .danger:hover:not(:disabled) {

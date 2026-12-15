@@ -3,7 +3,7 @@ import { t } from '@nasaq/i18n';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Screen } from '@/components';
+import { AppText, Button, Notice, Panel, Screen } from '@/components';
 import { errorMessage, useSession } from '@/session';
 import { colors, radius, space } from '@/theme';
 
@@ -55,10 +55,12 @@ export default function AccountScreen() {
     <Screen>
       <Stack.Screen options={{ title: t('account.title') }} />
 
-      <View style={styles.card}>
-        <AppText variant="label">{t('account.phoneLabel')}</AppText>
-        <AppText variant="heading">{t('account.phoneValue', { phone })}</AppText>
-      </View>
+      <Panel>
+        <View style={styles.phone}>
+          <AppText variant="label">{t('account.phoneLabel')}</AppText>
+          <AppText variant="heading">{t('account.phoneValue', { phone })}</AppText>
+        </View>
+      </Panel>
 
       {error && <Notice tone="danger">{error}</Notice>}
 
@@ -100,18 +102,11 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: space[1],
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: space[5],
-  },
+  phone: { gap: space[1] },
   section: { gap: space[3] },
   danger: {
-    borderColor: colors.dangerSoft,
-    borderWidth: 1,
+    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.card,
     padding: space[4],
   },
