@@ -42,6 +42,16 @@ export function imagePrompt(scenario: Scenario, shot: Shot, template: Template):
     .join(' ');
 }
 
+/**
+ * How to say the dialect's own letters, for those in the text: "Pronounce گ as the Iraqi g, as in
+ * go." Empty when the text has none of them.
+ */
+export function pronunciationCue(dialect: DialectProfile, text: string): string {
+  const used = dialect.letters.filter((l) => text.includes(l.letter));
+  if (!used.length) return '';
+  return `Pronounce ${used.map((l) => `${l.letter} as ${l.sound}`).join('; ')}.`;
+}
+
 export function videoPrompt(
   scenario: Scenario,
   shot: TalkShot,
@@ -55,9 +65,13 @@ export function videoPrompt(
     `Camera: ${shot.camera}.`,
     `Speaker: ${noEndStop(speaker.look)}, with ${noEndStop(speaker.voice)}.`,
     `${capital(`in ${dialect.videoCue}`)}, ${noEndStop(shot.delivery)}, the speaker says: "${shot.line}"`,
+    dialect.accentCue,
+    pronunciationCue(dialect, shot.line),
     'Only this person speaks.',
     `Style: ${template.visualStyle}.`,
-  ].join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function shotPrompts(

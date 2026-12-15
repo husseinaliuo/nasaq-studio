@@ -24,6 +24,7 @@ describe('one connected scene', () => {
     expect(prompt).toContain('Person B turns to person A');
     expect(prompt).toContain('never at the camera');
     expect(prompt).toContain('each line answering the one before');
+    expect(prompt).toContain(DIALECTS['ar-IQ-baghdad'].accentCue);
     const talk = scenario.shots.filter((s) => s.kind === 'talk').length;
     expect(prompt.split('"').length - 1).toBe(talk * 2);
   });
@@ -47,6 +48,7 @@ describe('one person talking to the camera', () => {
     expect(prompt).toContain('Shot 3 [10-15s]');
     expect(prompt).toContain('Only this person speaks');
     expect(prompt).not.toContain('Person B');
+    expect(prompt).toContain(DIALECTS['ar-IQ-baghdad'].accentCue);
     expect(prompt.split('"').length - 1).toBe(6);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  fushaIn,
   OWN_DESCRIPTION_MAX,
   OWN_NAME_MAX,
   OWN_PLACE_MAX,
@@ -116,6 +117,8 @@ export function OwnFields({
       </View>
       {draft.lines.map((line, i) => {
         const n = i + 1;
+        // A tip, never a block: the video says the line as written, so fusha comes out as fusha.
+        const fusha = fushaIn(line.text)[0];
         return (
           <Panel key={line.key}>
             <View style={styles.group}>
@@ -133,6 +136,9 @@ export function OwnFields({
               )}
               <TextField
                 label={t('own.lineLabel', { n })}
+                hint={
+                  fusha ? t('own.fushaHint', { word: fusha.instead, say: fusha.say }) : undefined
+                }
                 error={under((p) => p.field === 'line' && p.key === line.key)}
                 value={line.text}
                 onChangeText={(text) => setLine(line.key, { text })}

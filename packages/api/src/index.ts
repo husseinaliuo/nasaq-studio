@@ -8,3 +8,4 @@ export * from './consents';
 export * from './admin';
 export * from './characters';
 export * from './support';
+export * from './dialect';

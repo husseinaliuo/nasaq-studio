@@ -171,6 +171,17 @@ describe('a scenario the user writes', () => {
     expect(server.calls.filter((c) => c.path === '/api/projects/own')).toHaveLength(2);
   });
 
+  it('suggests the Iraqi word when a line has a fusha one, without blocking', async () => {
+    await renderRouter(app, { initialUrl: '/new' });
+    await fireEvent.changeText(
+      await screen.findByLabelText(t('own.lineLabel', { n: 1 })),
+      'ماذا تريد الآن؟',
+    );
+    expect(screen.getByText(t('own.fushaHint', { word: 'ماذا', say: 'شنو' }))).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('own.lineLabel', { n: 1 })), 'شتريد هسه؟');
+    expect(screen.queryByText(t('own.fushaHint', { word: 'ماذا', say: 'شنو' }))).toBeNull();
+  });
+
   it('still offers the ready-made scenario', async () => {
     await renderRouter(app, { initialUrl: '/new' });
     await fireEvent.press(await screen.findByRole('radio', { name: /سيناريو جاهز/u }));

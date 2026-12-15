@@ -1,5 +1,6 @@
 import {
   AI_CONSENT_VERSION,
+  FUSHA_WORDS,
   PRICING,
   TEMPLATE_CAST_MAX,
   TEMPLATE_IDS,
@@ -11,7 +12,13 @@ import {
 } from '@nasaq/api';
 import type { SqlDatabase, TextRequest } from '@nasaq/gateway';
 import { appMigrations, sqliteDatabase } from '@nasaq/gateway/testing';
-import { SCENARIO_MODEL_ID, TEMPLATES, readScenario, type TextClient } from '@nasaq/scenario';
+import {
+  DIALECTS,
+  SCENARIO_MODEL_ID,
+  TEMPLATES,
+  readScenario,
+  type TextClient,
+} from '@nasaq/scenario';
 import { SCENARIO_ANSWERS, TALKING_ANSWERS } from '@nasaq/scenario/testing';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -593,6 +600,11 @@ describe('consent to the AI providers', () => {
 });
 
 describe('a scenario the user writes', () => {
+  it('every fusha tip in the app comes from the Baghdadi dialect profile', () => {
+    const profile = DIALECTS['ar-IQ-baghdad'].words;
+    for (const w of FUSHA_WORDS) expect(profile).toContainEqual(w);
+  });
+
   it('the app knows the same limits as each template', () => {
     for (const id of TEMPLATE_IDS) {
       const template = TEMPLATES[id];

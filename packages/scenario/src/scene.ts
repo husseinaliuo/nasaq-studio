@@ -1,6 +1,7 @@
 import data from '../data/scene-test.json';
 import type { DialectProfile } from './profiles';
 import type { Character, Scenario } from './schema';
+import { pronunciationCue } from './shots';
 
 /*
  * One connected scene in one request (multi-shot): both characters in the same room and light,
@@ -53,6 +54,18 @@ export const sceneSeconds = (scenario: Scenario) =>
  * The multi-shot prompt: who is who first (with fixed voices), then each shot with its time,
  * who speaks to whom, how they react to the line before, and the line in quotes.
  */
+/** How every voice sounds, and how to say the dialect's letters the lines use. */
+const accent = (scenario: Scenario, dialect: DialectProfile) =>
+  [
+    dialect.accentCue,
+    pronunciationCue(
+      dialect,
+      scenario.shots.map((s) => (s.kind === 'talk' ? s.line : '')).join(' '),
+    ),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
 export function scenePrompt(scenario: Scenario, dialect: DialectProfile): string {
   const [a, b] = scenario.characters;
   if (!a) throw new RangeError('A scene needs a character');
@@ -61,6 +74,7 @@ export function scenePrompt(scenario: Scenario, dialect: DialectProfile): string
     `One continuous comedy scene, two people talking to each other in the same place. ${sentence(scenario.setting)}`,
     `Person A: ${a.look}, always with ${a.voice}. Person B: ${b.look}, always with ${b.voice}.`,
     `They face each other; whoever speaks looks at the other, never at the camera, and the listener reacts. Both speak ${dialect.videoCue}, in the same light-hearted tone, each line answering the one before.`,
+    accent(scenario, dialect),
   ];
   let t = 0;
   for (const shot of scenario.shots) {
@@ -87,6 +101,7 @@ function soloPrompt(scenario: Scenario, dialect: DialectProfile, person: Charact
     `One continuous comedy video of one person talking straight to the camera, like a phone selfie video, in one place. ${sentence(scenario.setting)}`,
     `The person: ${person.look}, always with ${person.voice}.`,
     `They look into the lens as if talking to a friend, and speak ${dialect.videoCue}, in a light-hearted tone, each line building on the one before.`,
+    accent(scenario, dialect),
   ];
   let t = 0;
   for (const shot of scenario.shots) {

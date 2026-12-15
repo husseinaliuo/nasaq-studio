@@ -47,7 +47,7 @@ export {
   type SilentShot,
   type TalkShot,
 } from './schema';
-export { imagePrompt, shotPrompts, videoPrompt, type ShotPrompts } from './shots';
+export { imagePrompt, pronunciationCue, shotPrompts, videoPrompt, type ShotPrompts } from './shots';
 export {
   IDEA_MAX_CHARS,
   SCENARIO_MODEL_ID,
