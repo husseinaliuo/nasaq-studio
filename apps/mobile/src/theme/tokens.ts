@@ -38,6 +38,11 @@ export const colors = {
   dangerStrong: '#93000a',
   dangerSoft: '#ffdad6',
   focus: '#780026',
+  chart1: '#2a6fb0',
+  chart2: '#c27e00',
+  chart3: '#a0457f',
+  chartAxis: '#cfc4b1',
+  chartFaint: '#a89c88',
 } as const;
 
 /** Multiples of 4. The page margin is 16 and the gap between sections is 24. */

@@ -44,6 +44,15 @@
   --color-danger-strong: #93000a;
   --color-danger-soft: #ffdad6;
   --color-focus: #780026;
+  /*
+   * Charts (the team's numbers tab): three series told apart by people with any kind of colour
+   * blindness, each at least 3:1 on a white card; the axis and the sparkline's line are quiet.
+   */
+  --color-chart-1: #2a6fb0;
+  --color-chart-2: #c27e00;
+  --color-chart-3: #a0457f;
+  --color-chart-axis: #cfc4b1;
+  --color-chart-faint: #a89c88;
 
   /* Type: Changa for headlines, Almarai for the interface, JetBrains Mono for times and sizes */
   --font-display: 'Changa', 'Almarai', sans-serif;

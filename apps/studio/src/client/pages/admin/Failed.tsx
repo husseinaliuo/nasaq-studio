@@ -1,4 +1,4 @@
-import { t } from '@nasaq/i18n';
+import { formatDateTime, t } from '@nasaq/i18n';
 import { Alert, Button } from '@nasaq/ui';
 
 export function Failed({ network, retry }: { network: boolean; retry: () => void }) {
@@ -16,5 +16,5 @@ export function Failed({ network, retry }: { network: boolean; retry: () => void
   );
 }
 
-const dates = new Intl.DateTimeFormat('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' });
-export const when = (iso: string) => dates.format(new Date(iso));
+/** In Baghdad time and with western digits, as everywhere else (packages/i18n). */
+export const when = (iso: string) => formatDateTime(new Date(iso));

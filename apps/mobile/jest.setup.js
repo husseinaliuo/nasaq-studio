@@ -92,6 +92,7 @@ jest.mock('expo-sharing', () => ({
 // The phone's notifications: off unless a test turns them on.
 jest.mock('@/push/device', () => ({
   VIDEO_CHANNEL: 'videos',
+  NEWS_CHANNEL: 'news',
   phonePush: jest.fn(async () => null),
   showWhileOpen: jest.fn(),
   onTap: jest.fn(() => () => undefined),

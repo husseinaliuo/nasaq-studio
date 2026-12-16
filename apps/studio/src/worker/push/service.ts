@@ -1,8 +1,22 @@
-import type { PushPlatform } from '@nasaq/api';
+import type { PushPlatform, PushPreferences } from '@nasaq/api';
 import type { SqlDatabase } from '@nasaq/gateway';
 
 /** Expo's push service: it passes each message on to Apple (APNs) or Google (FCM). */
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+/** Expo takes at most this many messages in one request. */
+export const EXPO_CHUNK = 100;
+
+/**
+ * The app's Android channels (apps/mobile/src/push/device.ts): finished videos, and the team's
+ * news and offers, so a user can silence one and keep the other.
+ */
+export const PUSH_CHANNELS = { videos: 'videos', news: 'news' } as const;
+
+export interface Delivery {
+  channelId: (typeof PUSH_CHANNELS)[keyof typeof PUSH_CHANNELS];
+  /** 'default' is normal on Android and high on iOS (Expo's own default). */
+  priority: 'default' | 'high';
+}
 
 /** What an Expo push token looks like: ExponentPushToken[...] (older) or ExpoPushToken[...]. */
 export const isPushToken = (token: unknown): token is string =>
@@ -65,32 +79,79 @@ export class PushService {
   async send(userId: string, message: PushMessage): Promise<number> {
     const tokens = await this.tokensOf(userId);
     if (tokens.length === 0) return 0;
-    const response = await (this.d.fetch ?? fetch)(EXPO_PUSH_URL, {
-      method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(
-        tokens.map((to) => ({
-          to,
-          ...message,
-          sound: 'default',
-          priority: 'high',
-          // The app's Android channel for finished videos (apps/mobile/src/push/device.ts).
-          channelId: 'videos',
-        })),
-      ),
+    const { accepted } = await this.deliver(tokens, message, {
+      channelId: PUSH_CHANNELS.videos,
+      priority: 'high',
     });
-    if (!response.ok) {
-      console.error(`Expo push answered ${response.status}`);
-      return 0;
+    return accepted;
+  }
+
+  /**
+   * Sends one message to these phones, EXPO_CHUNK at a time. Returns how many Expo accepted and
+   * how many it did not (refused, or not answered). Never throws for Expo: a chunk it does not
+   * take is counted and logged, and the next one is still sent.
+   */
+  async deliver(
+    tokens: readonly string[],
+    message: PushMessage,
+    delivery: Delivery,
+  ): Promise<{ accepted: number; failed: number }> {
+    let accepted = 0;
+    let failed = 0;
+    for (let start = 0; start < tokens.length; start += EXPO_CHUNK) {
+      const chunk = tokens.slice(start, start + EXPO_CHUNK);
+      const tickets = await this.post(chunk, message, delivery);
+      for (const [i, to] of chunk.entries()) {
+        const ticket = tickets?.[i];
+        if (ticket?.status === 'ok') {
+          accepted += 1;
+          continue;
+        }
+        failed += 1;
+        if (ticket?.details?.error === 'DeviceNotRegistered') {
+          await this.d.db.prepare('DELETE FROM push_tokens WHERE token = ?1').bind(to).run();
+        } else if (ticket) console.error('Expo push refused a message', ticket.details?.error);
+      }
     }
-    const { data } = (await response.json()) as { data?: Ticket[] };
-    let sent = 0;
-    for (const [i, ticket] of (data ?? []).entries()) {
-      if (ticket.status === 'ok') sent += 1;
-      else if (ticket.details?.error === 'DeviceNotRegistered') {
-        await this.d.db.prepare('DELETE FROM push_tokens WHERE token = ?1').bind(tokens[i]).run();
-      } else console.error('Expo push refused a message', ticket.details?.error);
+    return { accepted, failed };
+  }
+
+  /** One request to Expo; null when it did not answer with tickets. */
+  private async post(chunk: readonly string[], message: PushMessage, delivery: Delivery) {
+    try {
+      const response = await (this.d.fetch ?? fetch)(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(
+          chunk.map((to) => ({ to, ...message, sound: 'default', ...delivery })),
+        ),
+      });
+      if (!response.ok) {
+        console.error(`Expo push answered ${response.status}`);
+        return null;
+      }
+      const { data } = (await response.json()) as { data?: Ticket[] };
+      return Array.isArray(data) ? data : null;
+    } catch (err) {
+      console.error('Expo push could not be reached', err);
+      return null;
     }
-    return sent;
+  }
+
+  /** What the account chose to get. Offers are off until the user turns them on. */
+  async preferences(userId: string): Promise<PushPreferences> {
+    const row = await this.d.db
+      .prepare('SELECT push_offers FROM users WHERE id = ?1')
+      .bind(userId)
+      .first<{ push_offers: number }>();
+    return { offers: row?.push_offers === 1 };
+  }
+
+  async setPreferences(userId: string, preferences: PushPreferences): Promise<PushPreferences> {
+    await this.d.db
+      .prepare('UPDATE users SET push_offers = ?2, updated_at = ?3 WHERE id = ?1')
+      .bind(userId, preferences.offers ? 1 : 0, new Date(this.now()).toISOString())
+      .run();
+    return this.preferences(userId);
   }
 }

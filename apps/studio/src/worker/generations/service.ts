@@ -518,8 +518,9 @@ export interface RunnerDeps extends GenerationDeps {
   fixedStream?: FixedStream;
 }
 
-/** The spend ledger groups each generation's model costs under this name. */
-export const experimentOf = (id: string) => `gen:${id}`;
+/** The spend ledger groups each generation's model costs under its own name, with this start. */
+export const VIDEO_EXPERIMENT_PREFIX = 'gen:';
+export const experimentOf = (id: string) => `${VIDEO_EXPERIMENT_PREFIX}${id}`;
 export const videoKeyOf = (id: string) => `videos/${id}.mp4`;
 export const partKeyOf = (id: string, n: number) => `videos/${id}/part-${n}.mp4`;
 

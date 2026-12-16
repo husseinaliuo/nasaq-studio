@@ -4,19 +4,21 @@ import { Alert, Button, Card, Spinner } from '@nasaq/ui';
 import { useEffect, useState } from 'react';
 import { admin } from '../admin';
 import { onLinkClick } from '../router';
+import { AnnouncementsTab } from './admin/AnnouncementsTab';
 import { AuditTab } from './admin/AuditTab';
 import { JobsTab } from './admin/JobsTab';
 import { OverviewTab } from './admin/OverviewTab';
 import { ReportsTab } from './admin/ReportsTab';
 import { UsersTab } from './admin/UsersTab';
 
-type Tab = 'overview' | 'reports' | 'users' | 'jobs' | 'audit';
+type Tab = 'overview' | 'reports' | 'users' | 'jobs' | 'announce' | 'audit';
 
 const allowed = (role: StaffRole): Tab[] => [
   'overview',
   ...((STAFF_CAN.reports as readonly StaffRole[]).includes(role) ? (['reports'] as const) : []),
   ...((STAFF_CAN.accounts as readonly StaffRole[]).includes(role) ? (['users'] as const) : []),
   ...((STAFF_CAN.jobs as readonly StaffRole[]).includes(role) ? (['jobs'] as const) : []),
+  ...((STAFF_CAN.announce as readonly StaffRole[]).includes(role) ? (['announce'] as const) : []),
   ...((STAFF_CAN.audit as readonly StaffRole[]).includes(role) ? (['audit'] as const) : []),
 ];
 
@@ -108,6 +110,7 @@ export function AdminPage() {
       {tab === 'reports' && <ReportsTab canSuspend={canSuspend} />}
       {tab === 'users' && <UsersTab canSuspend={canSuspend} canGrant={canGrant} />}
       {tab === 'jobs' && <JobsTab />}
+      {tab === 'announce' && <AnnouncementsTab />}
       {tab === 'audit' && <AuditTab />}
     </div>
   );

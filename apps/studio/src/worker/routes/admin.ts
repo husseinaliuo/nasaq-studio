@@ -1,20 +1,32 @@
 import {
   GRANT_MAX_CREDITS,
   isStaffRole,
+  isStatsPeriod,
   STAFF_CAN,
+  type AdminAnnouncement,
   type AdminAuditEntry,
   type AdminJob,
-  type AdminOverview,
   type AdminReport,
+  type AdminStats,
   type AdminUserDetail,
   type AdminUserRow,
+  type AnnouncementErrorCode,
+  type AnnouncementReach,
   type StaffRole,
 } from '@nasaq/api';
 import { Hono, type Context } from 'hono';
 import { sql } from '../budget';
+import {
+  AnnouncementError,
+  AnnouncementService,
+  parseRequest,
+  parseTarget,
+} from '../admin/announcements';
 import { AdminError, AdminService } from '../admin/service';
+import { StatsService } from '../admin/stats';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { AuthService } from '../auth/service';
+import { PushService } from '../push/service';
 import { sessionToken, type AuthSecrets } from './auth';
 import { VIDEO_LINK_HOURS, mediaLink } from './media';
 
@@ -23,7 +35,16 @@ import { VIDEO_LINK_HOURS, mediaLink } from './media';
  * a role is set by hand in the database (see the README), never from the app.
  */
 
-export function createAdminRoutes(options: { now?: () => number } = {}) {
+const can = (allowed: readonly StaffRole[], role: string) =>
+  isStaffRole(role) && allowed.includes(role);
+
+const ANNOUNCEMENT_STATUS: Record<AnnouncementErrorCode, 400 | 404 | 409> = {
+  INVALID_ANNOUNCEMENT: 400,
+  USER_NOT_FOUND: 404,
+  NO_PHONES: 409,
+};
+
+export function createAdminRoutes(options: { now?: () => number; fetch?: typeof fetch } = {}) {
   const admin = new Hono<{ Bindings: Env }>();
   const now = options.now ?? Date.now;
 
@@ -35,11 +56,23 @@ export function createAdminRoutes(options: { now?: () => number } = {}) {
     const auth = new AuthService({ db, sender: new MemoryOtpSender(), secret: env.AUTH_SECRET });
     const user = await auth.userOf(sessionToken(c));
     if (!user) return { error: c.json({ error: { code: 'SIGNED_OUT' } }, 401) };
-    if (!isStaffRole(user.role) || !roles.includes(user.role)) {
+    if (!can(roles, user.role)) {
       return { error: c.json({ error: { code: 'FORBIDDEN' } }, 403) };
     }
-    return { user, secret: env.AUTH_SECRET, service: new AdminService({ db, now }) };
+    return { user, db, secret: env.AUTH_SECRET, service: new AdminService({ db, now }) };
   }
+
+  const announcements = (db: ReturnType<typeof sql>) =>
+    new AnnouncementService({
+      db,
+      push: new PushService({ db, now, ...(options.fetch ? { fetch: options.fetch } : {}) }),
+      now,
+    });
+
+  const announcementFailed = (c: Context, err: unknown) => {
+    if (!(err instanceof AnnouncementError)) throw err;
+    return c.json({ error: { code: err.code } }, ANNOUNCEMENT_STATUS[err.code]);
+  };
 
   const anyStaff = ['support', 'moderator', 'admin'] as const;
 
@@ -49,10 +82,17 @@ export function createAdminRoutes(options: { now?: () => number } = {}) {
     return c.json({ role: s.user.role as StaffRole });
   });
 
-  admin.get('/overview', async (c) => {
+  /** The numbers tab. What things cost, the budget and the credits are for admins only. */
+  admin.get('/stats', async (c) => {
     const s = await staff(c, anyStaff);
     if ('error' in s) return s.error;
-    return c.json<{ overview: AdminOverview }>({ overview: await s.service.overview() });
+    const days = Number(c.req.query('days') ?? 7);
+    if (!isStatsPeriod(days)) return c.json({ error: { code: 'INVALID_PERIOD' } }, 400);
+    const stats = await new StatsService({ db: s.db, now }).stats(
+      days,
+      can(STAFF_CAN.money, s.user.role),
+    );
+    return c.json<{ stats: AdminStats }>({ stats });
   });
 
   admin.get('/users', async (c) => {
@@ -184,6 +224,54 @@ export function createAdminRoutes(options: { now?: () => number } = {}) {
     const s = await staff(c, STAFF_CAN.audit);
     if ('error' in s) return s.error;
     return c.json<{ entries: AdminAuditEntry[] }>({ entries: await s.service.audit() });
+  });
+
+  admin.get('/announcements', async (c) => {
+    const s = await staff(c, STAFF_CAN.announce);
+    if ('error' in s) return s.error;
+    return c.json<{ announcements: AdminAnnouncement[] }>({
+      announcements: await announcements(s.db).list(),
+    });
+  });
+
+  /** How many phones a message would reach, before it is sent. */
+  admin.get('/announcements/reach', async (c) => {
+    const s = await staff(c, STAFF_CAN.announce);
+    if ('error' in s) return s.error;
+    const target = parseTarget(c.req.query());
+    if (!target) return c.json({ error: { code: 'INVALID_ANNOUNCEMENT' } }, 400);
+    try {
+      const reach = await announcements(s.db).reach(s.user.id, target);
+      return c.json<{ reach: AnnouncementReach }>({ reach });
+    } catch (err) {
+      return announcementFailed(c, err);
+    }
+  });
+
+  /**
+   * Sends a notification and answers once Expo has taken it. The send also runs under waitUntil,
+   * so it is finished even when the panel is closed while it goes out.
+   */
+  admin.post('/announcements', async (c) => {
+    const s = await staff(c, STAFF_CAN.announce);
+    if ('error' in s) return s.error;
+    const request = parseRequest(await c.req.json().catch(() => null));
+    if (!request) return c.json({ error: { code: 'INVALID_ANNOUNCEMENT' } }, 400);
+    try {
+      const started = await announcements(s.db).start(s.user.id, request);
+      if (!started.send) {
+        return c.json<{ announcement: AdminAnnouncement }>({ announcement: started.announcement });
+      }
+      const sending = started.send();
+      try {
+        c.executionCtx.waitUntil(sending);
+      } catch {
+        // Outside the Worker (tests) there is no execution context: the await below is enough.
+      }
+      return c.json<{ announcement: AdminAnnouncement }>({ announcement: await sending });
+    } catch (err) {
+      return announcementFailed(c, err);
+    }
   });
 
   return admin;

@@ -10,6 +10,9 @@ const KNOWN = new Set([
   'generation_hide',
   'user_suspend',
   'user_reinstate',
+  'credits_grant',
+  'announcement_send',
+  'announcement_test',
 ]);
 const actionText = (action: string) => {
   const key = action.replace('.', '_');

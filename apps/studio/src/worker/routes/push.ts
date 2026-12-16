@@ -1,4 +1,9 @@
-import { PUSH_PLATFORMS, type PushErrorCode, type PushPlatform } from '@nasaq/api';
+import {
+  PUSH_PLATFORMS,
+  type PushErrorCode,
+  type PushPlatform,
+  type PushPreferences,
+} from '@nasaq/api';
 import { Hono, type Context } from 'hono';
 import { sql } from '../budget';
 import { MemoryOtpSender } from '../auth/otp-sender';
@@ -14,6 +19,7 @@ const isPlatform = (value: unknown): value is PushPlatform =>
 /**
  * /api/push/token: the phone's Expo push token, so a finished video can tell the user. The app
  * saves it after it asks the phone's permission, and removes it on sign-out.
+ * /api/push/preferences: whether the account also gets the team's offers (off until turned on).
  */
 export function createPushRoutes(options: { now?: () => number } = {}) {
   const push = new Hono<{ Bindings: Env }>();
@@ -50,6 +56,24 @@ export function createPushRoutes(options: { now?: () => number } = {}) {
     if (!isPushToken(token)) return c.json(fail('INVALID_PUSH_TOKEN'), 400);
     await s.service.remove(s.user.id, token);
     return c.json({ removed: true });
+  });
+
+  push.get('/preferences', async (c) => {
+    const s = await session(c);
+    if ('error' in s) return s.error;
+    return c.json<{ preferences: PushPreferences }>({
+      preferences: await s.service.preferences(s.user.id),
+    });
+  });
+
+  push.put('/preferences', async (c) => {
+    const s = await session(c);
+    if ('error' in s) return s.error;
+    const { offers } = await bodyOf(c);
+    if (typeof offers !== 'boolean') return c.json(fail('INVALID_PREFERENCES'), 400);
+    return c.json<{ preferences: PushPreferences }>({
+      preferences: await s.service.setPreferences(s.user.id, { offers }),
+    });
   });
 
   return push;

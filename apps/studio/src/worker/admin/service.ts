@@ -3,7 +3,6 @@ import {
   type AccountStatus,
   type AdminAuditEntry,
   type AdminJob,
-  type AdminOverview,
   type AdminReport,
   type AdminUserDetail,
   type AdminUserRow,
@@ -41,74 +40,6 @@ export class AdminService {
 
   private iso() {
     return new Date(this.now()).toISOString();
-  }
-
-  private today() {
-    return this.iso().slice(0, 10);
-  }
-
-  async overview(): Promise<AdminOverview> {
-    const db = this.d.db;
-    const today = this.today();
-    const [users, videos, reports, scenarios, credits] = await Promise.all([
-      db
-        .prepare(
-          'SELECT COUNT(*) AS total, SUM(CASE WHEN substr(created_at, 1, 10) = ?1 THEN 1 ELSE 0 END) AS today FROM users',
-        )
-        .bind(today)
-        .first<{ total: number; today: number | null }>(),
-      db
-        .prepare(
-          `SELECT
-             SUM(CASE WHEN substr(created_at, 1, 10) = ?1 THEN 1 ELSE 0 END) AS today,
-             SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done,
-             SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-             SUM(CASE WHEN status NOT IN ('done', 'failed') THEN 1 ELSE 0 END) AS running,
-             SUM(cost_usd) AS cost,
-             SUM(CASE WHEN substr(created_at, 1, 10) = ?1 THEN cost_usd ELSE 0 END) AS cost_today
-           FROM generations`,
-        )
-        .bind(today)
-        .first<{
-          today: number | null;
-          done: number | null;
-          failed: number | null;
-          running: number | null;
-          cost: number | null;
-          cost_today: number | null;
-        }>(),
-      db.prepare("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'").first<{ n: number }>(),
-      db
-        .prepare(
-          'SELECT SUM(writer_cost_usd) AS cost, SUM(CASE WHEN substr(created_at, 1, 10) = ?1 THEN writer_cost_usd ELSE 0 END) AS cost_today FROM projects',
-        )
-        .bind(today)
-        .first<{ cost: number | null; cost_today: number | null }>(),
-      db
-        .prepare(
-          `SELECT
-             SUM(CASE WHEN status = 'done' THEN credits ELSE 0 END) AS charged,
-             SUM(CASE WHEN status NOT IN ('done', 'failed') THEN credits ELSE 0 END) AS held
-           FROM generations`,
-        )
-        .first<{ charged: number | null; held: number | null }>(),
-    ]);
-    return {
-      users: { total: users?.total ?? 0, newToday: users?.today ?? 0 },
-      videos: {
-        today: videos?.today ?? 0,
-        done: videos?.done ?? 0,
-        failed: videos?.failed ?? 0,
-        running: videos?.running ?? 0,
-      },
-      openReports: reports?.n ?? 0,
-      costUsd: {
-        scenarios: round(scenarios?.cost ?? 0),
-        videos: round(videos?.cost ?? 0),
-        today: round((scenarios?.cost_today ?? 0) + (videos?.cost_today ?? 0)),
-      },
-      credits: { charged: credits?.charged ?? 0, held: credits?.held ?? 0 },
-    };
   }
 
   /** The newest accounts, or those whose number ends with the digits searched for. */

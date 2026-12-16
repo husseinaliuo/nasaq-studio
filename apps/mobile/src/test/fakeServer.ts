@@ -132,6 +132,8 @@ export interface FakeServer {
   characters: CharacterView[];
   /** What GET /api/generations lists: "my videos", newest first. */
   videos: VideoListItem[];
+  /** Whether the account takes offers by notification, as /api/push/preferences keeps it. */
+  offers: boolean;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -152,6 +154,7 @@ export function installFakeServer(): FakeServer {
     consented: true,
     characters: [],
     videos: [],
+    offers: false,
   };
   let made = 0;
   let polls = 0;
@@ -255,6 +258,10 @@ export function installFakeServer(): FakeServer {
       case '/api/push/token':
         if (!signedIn) return fail('SIGNED_OUT', 401);
         return json(init.method === 'DELETE' ? { removed: true } : { saved: true });
+      case '/api/push/preferences':
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        if (init.method === 'PUT') server.offers = (body as { offers: boolean }).offers;
+        return json({ preferences: { offers: server.offers } });
       case '/api/auth/sign-out':
       case '/api/auth/sign-out-everywhere':
       case '/api/auth/account':

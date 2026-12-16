@@ -142,6 +142,31 @@ describe('saving a phone', () => {
   });
 });
 
+describe('choosing offers', () => {
+  it('keeps offers off until the user turns them on, and lets them turn them off', async () => {
+    const a = app();
+    const token = await signIn(a);
+    const read = async () => (await (await ask(a, token, '/push/preferences')).json()) as unknown;
+    expect(await read()).toEqual({ preferences: { offers: false } });
+    expect((await ask(a, token, '/push/preferences', 'PUT', { offers: true })).status).toBe(200);
+    expect(await read()).toEqual({ preferences: { offers: true } });
+    await ask(a, token, '/push/preferences', 'PUT', { offers: false });
+    expect(await read()).toEqual({ preferences: { offers: false } });
+  });
+
+  it('refuses anything but on or off, and anyone signed out', async () => {
+    const a = app();
+    const token = await signIn(a);
+    for (const body of [{ offers: 'yes' }, { offers: 1 }, {}]) {
+      const res = await ask(a, token, '/push/preferences', 'PUT', body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: { code: 'INVALID_PREFERENCES' } });
+    }
+    expect((await ask(a, null, '/push/preferences')).status).toBe(401);
+    expect((await ask(a, null, '/push/preferences', 'PUT', { offers: true })).status).toBe(401);
+  });
+});
+
 describe('sending', () => {
   const message = { title: 'جاهز', body: 'اضغط', data: { kind: 'generation', projectId: 'p' } };
 

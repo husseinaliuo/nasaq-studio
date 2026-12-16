@@ -45,6 +45,9 @@ const pairs = [
   ['color-border-strong', 'color-surface', UI],
   ['color-focus', 'color-surface', UI],
   ['color-focus', 'color-surface-raised', UI],
+  ['color-chart-1', 'color-surface-raised', UI],
+  ['color-chart-2', 'color-surface-raised', UI],
+  ['color-chart-3', 'color-surface-raised', UI],
 ];
 
 function luminance(hex) {
