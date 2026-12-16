@@ -3,6 +3,15 @@ import type { SqlDatabase } from '@nasaq/gateway';
 
 /** Expo's push service: it passes each message on to Apple (APNs) or Google (FCM). */
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+
+/**
+ * Set by the owner as a Worker secret: an access token of the Expo robot user that sends the
+ * notifications. Sent with every request to Expo, so the account's enhanced push security can be
+ * turned on without a deploy. Without it, the requests go as before.
+ */
+export interface PushSecrets {
+  EXPO_ACCESS_TOKEN?: string;
+}
 /** Expo takes at most this many messages in one request. */
 export const EXPO_CHUNK = 100;
 
@@ -42,7 +51,15 @@ interface Ticket {
  */
 export class PushService {
   private readonly now: () => number;
-  constructor(private readonly d: { db: SqlDatabase; fetch?: typeof fetch; now?: () => number }) {
+  constructor(
+    private readonly d: {
+      db: SqlDatabase;
+      fetch?: typeof fetch;
+      now?: () => number;
+      /** EXPO_ACCESS_TOKEN, when it is set. */
+      accessToken?: string | undefined;
+    },
+  ) {
     this.now = d.now ?? Date.now;
   }
 
@@ -121,13 +138,22 @@ export class PushService {
     try {
       const response = await (this.d.fetch ?? fetch)(EXPO_PUSH_URL, {
         method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        headers: {
+          accept: 'application/json',
+          'accept-encoding': 'gzip, deflate',
+          'content-type': 'application/json',
+          ...(this.d.accessToken ? { authorization: `Bearer ${this.d.accessToken}` } : {}),
+        },
         body: JSON.stringify(
           chunk.map((to) => ({ to, ...message, sound: 'default', ...delivery })),
         ),
       });
       if (!response.ok) {
-        console.error(`Expo push answered ${response.status}`);
+        // Expo says why in its body, e.g. UNAUTHORIZED when the access token is not taken.
+        const why = (await response.json().catch(() => null)) as {
+          errors?: { code?: string }[];
+        } | null;
+        console.error(`Expo push answered ${response.status}`, why?.errors?.[0]?.code ?? '');
         return null;
       }
       const { data } = (await response.json()) as { data?: Ticket[] };

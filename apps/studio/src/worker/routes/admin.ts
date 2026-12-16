@@ -26,7 +26,7 @@ import { AdminError, AdminService } from '../admin/service';
 import { StatsService } from '../admin/stats';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { AuthService } from '../auth/service';
-import { PushService } from '../push/service';
+import { PushService, type PushSecrets } from '../push/service';
 import { sessionToken, type AuthSecrets } from './auth';
 import { VIDEO_LINK_HOURS, mediaLink } from './media';
 
@@ -49,7 +49,7 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
   const now = options.now ?? Date.now;
 
   async function staff(c: Context, roles: readonly StaffRole[]) {
-    const env = c.env as Env & AuthSecrets;
+    const env = c.env as Env & AuthSecrets & PushSecrets;
     c.header('Cache-Control', 'no-store');
     if (!env.AUTH_SECRET) return { error: c.json({ error: { code: 'NOT_CONFIGURED' } }, 503) };
     const db = sql(env);
@@ -59,13 +59,24 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
     if (!can(roles, user.role)) {
       return { error: c.json({ error: { code: 'FORBIDDEN' } }, 403) };
     }
-    return { user, db, secret: env.AUTH_SECRET, service: new AdminService({ db, now }) };
+    return {
+      user,
+      db,
+      secret: env.AUTH_SECRET,
+      pushToken: env.EXPO_ACCESS_TOKEN,
+      service: new AdminService({ db, now }),
+    };
   }
 
-  const announcements = (db: ReturnType<typeof sql>) =>
+  const announcements = (s: { db: ReturnType<typeof sql>; pushToken: string | undefined }) =>
     new AnnouncementService({
-      db,
-      push: new PushService({ db, now, ...(options.fetch ? { fetch: options.fetch } : {}) }),
+      db: s.db,
+      push: new PushService({
+        db: s.db,
+        now,
+        accessToken: s.pushToken,
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      }),
       now,
     });
 
@@ -230,7 +241,7 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
     const s = await staff(c, STAFF_CAN.announce);
     if ('error' in s) return s.error;
     return c.json<{ announcements: AdminAnnouncement[] }>({
-      announcements: await announcements(s.db).list(),
+      announcements: await announcements(s).list(),
     });
   });
 
@@ -241,7 +252,7 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
     const target = parseTarget(c.req.query());
     if (!target) return c.json({ error: { code: 'INVALID_ANNOUNCEMENT' } }, 400);
     try {
-      const reach = await announcements(s.db).reach(s.user.id, target);
+      const reach = await announcements(s).reach(s.user.id, target);
       return c.json<{ reach: AnnouncementReach }>({ reach });
     } catch (err) {
       return announcementFailed(c, err);
@@ -258,7 +269,7 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
     const request = parseRequest(await c.req.json().catch(() => null));
     if (!request) return c.json({ error: { code: 'INVALID_ANNOUNCEMENT' } }, 400);
     try {
-      const started = await announcements(s.db).start(s.user.id, request);
+      const started = await announcements(s).start(s.user.id, request);
       if (!started.send) {
         return c.json<{ announcement: AdminAnnouncement }>({ announcement: started.announcement });
       }
