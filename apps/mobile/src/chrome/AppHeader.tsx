@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.secondaryContainer,
   },
-  creditsText: { color: colors.onSecondaryContainer, fontSize: 12, lineHeight: 16 },
+  creditsText: { color: colors.onSecondaryContainer, fontSize: 12, lineHeight: 20 },
   pressed: { opacity: 0.85 },
   account: {
     width: touchTarget - 8,

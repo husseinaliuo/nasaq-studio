@@ -93,5 +93,5 @@ const styles = StyleSheet.create({
   words: { flexDirection: 'row', alignItems: 'baseline', gap: space[1] },
   name: { includeFontPadding: false },
   ratio: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
-  use: { textAlign: 'center', fontSize: 11, lineHeight: 14 },
+  use: { textAlign: 'center', fontSize: 12, lineHeight: 20 },
 });

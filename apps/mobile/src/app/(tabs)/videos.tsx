@@ -1,12 +1,13 @@
-import { isActiveGeneration, type VideoListItem } from '@nasaq/api';
-import { formatDate, t } from '@nasaq/i18n';
-import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { type VideoListItem } from '@nasaq/api';
+import { t } from '@nasaq/i18n';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { AppText, Button, Icon, Notice, Panel, Screen } from '@/components';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, Button, Icon, Notice, Screen } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
-import { colors, radius, space, touchTarget } from '@/theme';
-import { clock, ratioNumber, shapeOf } from '@/video';
+import { colors, radius, space } from '@/theme';
+import { ReelFeed } from '@/video';
 
 type State =
   | { status: 'loading' }
@@ -15,16 +16,21 @@ type State =
 
 /**
  * "My videos": every video the user made, newest first, done or still being made, to watch or
- * share again whenever they like. Read again each time the tab comes back into view.
+ * share again whenever they like. Like Reels, each video fills the screen whole at its own
+ * shape and plays by itself; a swipe brings the next. Read again each time the tab comes back.
  */
 export default function VideosScreen() {
   const router = useRouter();
   const { expire } = useSession();
   const [state, setState] = useState<State>({ status: 'loading' });
   const last = useRef<VideoListItem[] | undefined>(undefined);
+  // Nothing plays while another screen is on top of this one.
+  const [focused, setFocused] = useState(true);
+  const insets = useSafeAreaInsets();
 
   const load = useCallback(() => {
     let alive = true;
+    setFocused(true);
     void (async () => {
       const r = await api.generations.list();
       if (!alive) return;
@@ -39,14 +45,49 @@ export default function VideosScreen() {
     })();
     return () => {
       alive = false;
+      setFocused(false);
     };
   }, [expire]);
   useFocusEffect(load);
 
   const videos = state.status === 'loading' ? undefined : state.videos;
+  const retry = () => {
+    setState(last.current ? { status: 'ready', videos: last.current } : { status: 'loading' });
+    load();
+  };
+
+  if (videos && videos.length > 0) {
+    return (
+      <View style={styles.full}>
+        <ReelFeed
+          videos={videos}
+          focused={focused}
+          onOpen={(id) => router.push({ pathname: '/generation/[id]', params: { id } })}
+        />
+        <View style={[styles.top, { paddingTop: insets.top + space[2] }]} pointerEvents="box-none">
+          <AppText variant="heading" accessibilityRole="header" style={styles.light}>
+            {t('videos.title')}
+          </AppText>
+          <AppText variant="meta" style={styles.light}>
+            {t('videos.count', { count: videos.length })}
+          </AppText>
+          {state.status === 'error' && (
+            <View style={styles.notice}>
+              <Notice tone="danger">{state.message}</Notice>
+              <Button label={t('videos.retry')} variant="secondary" onPress={retry} />
+            </View>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
-    <Screen edges={[]}>
+    <Screen edges={['top']}>
+      <AppText variant="title" accessibilityRole="header">
+        {t('videos.title')}
+      </AppText>
+
       {state.status === 'loading' && (
         <ActivityIndicator
           color={colors.inkMuted}
@@ -58,40 +99,16 @@ export default function VideosScreen() {
       {state.status === 'error' && (
         <>
           <Notice tone="danger">{state.message}</Notice>
-          <Button
-            label={t('videos.retry')}
-            variant="secondary"
-            onPress={() => {
-              setState(
-                last.current ? { status: 'ready', videos: last.current } : { status: 'loading' },
-              );
-              load();
-            }}
-          />
+          <Button label={t('videos.retry')} variant="secondary" onPress={retry} />
         </>
       )}
 
-      {videos && videos.length > 0 && (
-        <>
-          <AppText variant="small" tone="muted">
-            {t('videos.count', { count: videos.length })}
-          </AppText>
-          <Panel padded={false}>
-            {videos.map((v) => (
-              <VideoRow key={v.generation.id} video={v} />
-            ))}
-          </Panel>
-        </>
-      )}
-
-      {state.status === 'ready' && videos?.length === 0 && (
+      {state.status === 'ready' && (
         <View style={styles.empty}>
           <View style={styles.emptyMark}>
             <Icon name="video-library" size={32} color={colors.accent} />
           </View>
-          <AppText variant="heading" accessibilityRole="header">
-            {t('videos.emptyTitle')}
-          </AppText>
+          <AppText variant="heading">{t('videos.emptyTitle')}</AppText>
           <AppText variant="muted">{t('videos.emptyBody')}</AppText>
           <Button
             icon="movie-creation"
@@ -104,71 +121,11 @@ export default function VideosScreen() {
   );
 }
 
-/** One video: a frame of its shape, its title, whether it is ready, its day and its length. */
-function VideoRow({ video }: { video: VideoListItem }) {
-  const g = video.generation;
-  const making = isActiveGeneration(g.status);
-  const shape = shapeOf(g.aspectRatio);
-  const title = video.title ?? t('videos.untitled');
-  const ratio = ratioNumber(g.aspectRatio);
-  return (
-    <Link href={{ pathname: '/generation/[id]', params: { id: g.id } }} asChild>
-      <Pressable
-        accessibilityLabel={t('videos.open', { title })}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      >
-        <View style={styles.thumbBox}>
-          <View
-            style={[
-              styles.thumb,
-              ratio < 1
-                ? { height: THUMB, width: THUMB * ratio }
-                : { width: THUMB, height: THUMB / ratio },
-            ]}
-          >
-            {making ? (
-              <ActivityIndicator size="small" color={colors.accent} />
-            ) : (
-              <Icon name="play-arrow" size={22} color={colors.onAccent} />
-            )}
-          </View>
-        </View>
-        <View style={styles.words}>
-          <AppText variant="label" numberOfLines={2}>
-            {title}
-          </AppText>
-          <AppText variant="meta" tone="muted">
-            {t('videos.row', {
-              status: t(making ? 'videos.status.making' : 'videos.status.done'),
-              date: formatDate(new Date(g.createdAt)),
-            })}
-          </AppText>
-          <View style={styles.tags}>
-            <View style={styles.tag}>
-              <Icon name={shape.icon} size={14} color={colors.inkMuted} />
-              <AppText variant="mono" style={styles.tagText}>
-                {shape.ratio}
-              </AppText>
-            </View>
-            {g.seconds > 0 && (
-              <View style={styles.tag}>
-                <Icon name="schedule" size={14} color={colors.inkMuted} />
-                <AppText variant="mono" style={styles.tagText}>
-                  {clock(g.seconds)}
-                </AppText>
-              </View>
-            )}
-          </View>
-        </View>
-        <Icon name="chevron-left" size={24} color={colors.inkSubtle} />
-      </Pressable>
-    </Link>
-  );
-}
-
-const THUMB = 64;
-
 const styles = StyleSheet.create({
+  full: { flex: 1, backgroundColor: colors.ink },
+  top: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: space[4], gap: 2 },
+  light: { color: colors.inverseInk },
+  notice: { gap: space[2], paddingTop: space[2] },
   spinner: { paddingVertical: space[6] },
   empty: { gap: space[3], paddingTop: space[4], alignItems: 'flex-start' },
   emptyMark: {
@@ -179,33 +136,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  row: {
-    minHeight: touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    padding: space[4],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  pressed: { backgroundColor: colors.surfaceHigh },
-  thumbBox: { width: THUMB, height: THUMB, alignItems: 'center', justifyContent: 'center' },
-  thumb: {
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  words: { flex: 1, gap: space[1] },
-  tags: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
-  },
-  tagText: { fontSize: 11, lineHeight: 14, color: colors.inkMuted },
 });
