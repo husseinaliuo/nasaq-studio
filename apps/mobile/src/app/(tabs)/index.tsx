@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  promptLabel: { fontFamily: fonts.medium, fontSize: fontSize.sm, lineHeight: 20 },
+  promptLabel: { fontFamily: fonts.medium, fontSize: fontSize.sm, lineHeight: 22 },
   inspire: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
   },
   lengthText: { color: colors.inverseInk, fontSize: 11, lineHeight: 14 },
   cardText: { paddingHorizontal: space[1], paddingBottom: space[1], gap: space[1], flex: 1 },
-  cardName: { fontFamily: fonts.medium, fontSize: fontSize.sm, lineHeight: 20 },
+  cardName: { fontFamily: fonts.medium, fontSize: fontSize.sm, lineHeight: 22 },
   cardMeta: { color: colors.inkMuted },
   try: { flexDirection: 'row', alignItems: 'center', gap: space[1], paddingTop: space[1] },
 });

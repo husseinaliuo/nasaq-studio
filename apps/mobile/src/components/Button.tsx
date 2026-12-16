@@ -92,6 +92,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2] },
-  label: { fontFamily: fonts.medium, fontSize: fontSize.md, lineHeight: 22, textAlign: 'center' },
+  label: { fontFamily: fonts.medium, fontSize: fontSize.md, lineHeight: 24, textAlign: 'center' },
   disabled: { opacity: 0.5 },
 });

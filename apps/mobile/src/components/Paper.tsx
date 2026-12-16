@@ -16,7 +16,7 @@ export const paperText = StyleSheet.create({
     color: colors.paperMuted,
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
-    lineHeight: 20,
+    lineHeight: 22,
   },
   line: {
     color: colors.paperInk,

@@ -33,13 +33,15 @@ const line = (size: number, height: number) => ({ fontSize: size, lineHeight: he
 
 const styles = StyleSheet.create({
   base: { color: colors.ink, fontFamily: fonts.regular, textAlign: 'auto' },
-  // Almarai for reading: body 16/24, secondary 14/22, meta 12/18.
+  // Almarai for reading: body 16/24, secondary 14/22, meta 12/18. Almarai puts the dots of a
+  // final ي far below the line, so any Almarai text needs a line about 1.5 times its size or
+  // Android cuts the dots off and ي reads as ى.
   body: line(fontSize.md, 24),
   muted: { ...line(fontSize.md, 24), color: colors.inkMuted },
   small: { ...line(fontSize.sm, 22), color: colors.inkMuted },
   // Meta only: dates, counts, small print. Never the main content of a screen.
   meta: { ...line(fontSize.xs, 18), color: colors.inkSubtle },
-  label: { ...line(fontSize.sm, 20), fontFamily: fonts.medium, color: colors.inkMuted },
+  label: { ...line(fontSize.sm, 22), fontFamily: fonts.medium, color: colors.inkMuted },
   // Changa for headlines: 20/28, 24/32, and 40/48 for the one big number of a screen.
   heading: { ...line(fontSize.xl, 28), fontFamily: fonts.display },
   title: { ...line(fontSize['2xl'], 32), fontFamily: fonts.display },

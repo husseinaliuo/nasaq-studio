@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { fontSize: 18, lineHeight: 22 },
+  name: { fontSize: 18, lineHeight: 28 },
   tagline: { color: colors.inkMuted },
   side: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   credits: {
