@@ -1,6 +1,8 @@
 import { t } from '@nasaq/i18n';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { useVideoPlayer } from 'expo-video';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { installFakeServer, TOKEN, USER } from '@/test/fakeServer';
 import TabsLayout from '@/app/(tabs)/_layout';
 import LibraryScreen from '@/app/(tabs)/library';
@@ -21,6 +23,8 @@ const app = {
 };
 
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
+
+afterEach(() => jest.restoreAllMocks());
 
 beforeEach(() => {
   store.clear();
@@ -60,6 +64,55 @@ describe('the home screen', () => {
     }
   });
 
+  it('plays real clips, muted and looping, in the restaurant and tea cards', async () => {
+    await renderRouter(app);
+    const clips = ['restaurant', 'coffee'];
+    for (const id of clips)
+      expect(await screen.findByTestId(`template-video-${id}`, HIDDEN)).toBeTruthy();
+    for (const id of ['lesson', 'greeting']) {
+      expect(screen.queryByTestId(`template-video-${id}`, HIDDEN)).toBeNull();
+    }
+
+    const players = playersMade();
+    expect(players).toHaveLength(2);
+    for (const p of players) {
+      expect(p.loop).toBe(true);
+      expect(p.muted).toBe(true);
+      expect(p.play).toHaveBeenCalled();
+    }
+
+    // The clip stays hidden until its first frame is ready, so the card shows its picture.
+    const opacity = () =>
+      StyleSheet.flatten(screen.getByTestId('template-clip-restaurant', HIDDEN).props.style)
+        .opacity;
+    expect(opacity()).toBe(0);
+    await act(async () =>
+      players.forEach((p) => p.emit('statusChange', { status: 'readyToPlay' })),
+    );
+    expect(opacity()).toBeUndefined();
+  });
+
+  it('stops the clips while home is not on the screen', async () => {
+    await renderRouter(app);
+    await screen.findByTestId('template-video-restaurant', HIDDEN);
+    const players = playersMade();
+    await fireEvent.press(screen.getByRole('button', { name: t('start.make') }));
+    await screen.findByLabelText(t('script.label'));
+    for (const p of players) expect(p.pause).toHaveBeenCalled();
+  });
+
+  it('keeps the clips still when the phone asks for less motion', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    await renderRouter(app);
+    await screen.findByTestId('template-video-coffee', HIDDEN);
+    await act(async () => undefined);
+    for (const p of playersMade()) {
+      // Whatever it did first, the last word each clip got is to stay still.
+      const last = (m: jest.Mock) => Math.max(0, ...m.mock.invocationCallOrder);
+      expect(last(p.pause)).toBeGreaterThan(last(p.play));
+    }
+  });
+
   it('shows only the templates of the chosen kind', async () => {
     await renderRouter(app);
     const lesson = t('start.tryLabel', { name: t('homeTemplates.items.lesson.name') });
@@ -84,3 +137,20 @@ describe('the home screen', () => {
     });
   });
 });
+
+/** The clips are kept from screen readers, so tests look for them with the hidden views too. */
+const HIDDEN = { includeHiddenElements: true };
+
+type FakePlayer = {
+  loop: boolean;
+  muted: boolean;
+  play: jest.Mock;
+  pause: jest.Mock;
+  emit: (name: string, payload: unknown) => void;
+};
+
+/** The players the home screen made, one for each clip. */
+function playersMade(): FakePlayer[] {
+  const made = (useVideoPlayer as unknown as jest.Mock).mock.results.map((r) => r.value);
+  return [...new Set(made)] as FakePlayer[];
+}
