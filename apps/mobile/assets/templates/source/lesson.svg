@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 780">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E6F1EA"/><stop offset="1" stop-color="#C7DDD0"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2F6B55"/><stop offset="1" stop-color="#1B4A3A"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C98A52"/><stop offset="1" stop-color="#8E5629"/>
+    </linearGradient>
+    <radialGradient id="apple" cx="0.4" cy="0.35" r="0.65">
+      <stop offset="0" stop-color="#FF6B6B"/><stop offset="0.6" stop-color="#C21F3A"/><stop offset="1" stop-color="#780026"/>
+    </radialGradient>
+  </defs>
+  <rect width="540" height="780" fill="url(#wall)"/>
+  <!-- board -->
+  <rect x="40" y="70" width="460" height="400" rx="18" fill="#8E5629"/>
+  <rect x="58" y="88" width="424" height="364" rx="10" fill="url(#board)"/>
+  <rect x="80" y="452" width="380" height="14" rx="5" fill="#A86B38"/>
+  <rect x="120" y="440" width="40" height="12" rx="4" fill="#F4F1E8"/><rect x="170" y="442" width="26" height="10" rx="4" fill="#FEB63C"/>
+  <!-- chalk tree -->
+  <g fill="none" stroke="#F4F1E8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M190 410 C196 360 192 320 200 280"/>
+    <path d="M200 300 C170 290 150 270 150 245"/>
+    <path d="M200 285 C230 275 250 262 256 240"/>
+    <path d="M210 250 C150 250 120 210 140 175 C120 140 160 108 200 120 C220 92 272 100 280 130 C320 128 336 170 312 196 C330 232 290 260 250 250 C240 262 220 262 210 250 Z"/>
+  </g>
+  <g fill="#F4F1E8" opacity="0.18"><circle cx="190" cy="170" r="44"/><circle cx="250" cy="170" r="48"/><circle cx="220" cy="214" r="40"/></g>
+  <!-- chalk apples on tree -->
+  <g fill="none" stroke="#FF8C8C" stroke-width="5"><circle cx="170" cy="190" r="12"/><circle cx="276" cy="176" r="12"/></g>
+  <!-- falling apple with motion and arrow -->
+  <g stroke="#FEB63C" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M330 220 V380" stroke-dasharray="4 16"/>
+    <path d="M312 362 L330 384 L348 362"/>
+  </g>
+  <circle cx="330" cy="208" r="14" fill="none" stroke="#FF8C8C" stroke-width="5"/>
+  <!-- ground line & earth arrows -->
+  <path d="M90 414 C180 404 360 404 450 414" stroke="#F4F1E8" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <g stroke="#F4F1E8" stroke-width="4" stroke-linecap="round" opacity="0.6">
+    <path d="M400 300 v30 M392 322 l8 10 l8 -10"/>
+    <path d="M440 260 v30 M432 282 l8 10 l8 -10"/>
+  </g>
+  <!-- desk -->
+  <rect x="0" y="560" width="540" height="220" fill="url(#desk)"/>
+  <rect x="0" y="552" width="540" height="16" fill="#D9A06A"/>
+  <!-- books -->
+  <g>
+    <rect x="50" y="600" width="200" height="34" rx="6" fill="#780026"/>
+    <rect x="62" y="566" width="180" height="34" rx="6" fill="#FEB63C"/>
+    <rect x="44" y="534" width="190" height="32" rx="6" fill="#1F5C4A"/>
+    <g fill="#FFFFFF" opacity="0.55"><rect x="70" y="612" width="150" height="5" rx="2"/><rect x="82" y="578" width="130" height="5" rx="2"/><rect x="64" y="546" width="140" height="5" rx="2"/></g>
+  </g>
+  <!-- real apple -->
+  <g>
+    <ellipse cx="380" cy="684" rx="64" ry="14" fill="#5A3217" opacity="0.45"/>
+    <path d="M380 596 C340 570 300 600 312 646 C322 684 352 694 380 680 C408 694 438 684 448 646 C460 600 420 570 380 596 Z" fill="url(#apple)"/>
+    <path d="M380 598 C378 580 384 566 392 556" stroke="#5A3217" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <path d="M392 572 C410 552 438 556 446 566 C430 582 408 584 392 572 Z" fill="#3E8E5A"/>
+    <ellipse cx="346" cy="620" rx="10" ry="18" fill="#FFFFFF" opacity="0.35" transform="rotate(20 346 620)"/>
+  </g>
+  <!-- pencil -->
+  <g transform="translate(240 720) rotate(-12)">
+    <rect x="0" y="0" width="170" height="20" rx="4" fill="#FEB63C"/>
+    <rect x="0" y="0" width="24" height="20" rx="3" fill="#E85D75"/>
+    <rect x="22" y="0" width="10" height="20" fill="#C9C2B8"/>
+    <path d="M170 0 L200 10 L170 20 Z" fill="#F2D3A6"/>
+    <path d="M190 6.6 L200 10 L190 13.4 Z" fill="#211A15"/>
+  </g>
+</svg>

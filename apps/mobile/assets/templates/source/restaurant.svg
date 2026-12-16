@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 780">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD9A8"/><stop offset="0.62" stop-color="#F6A15B"/><stop offset="1" stop-color="#C8572E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFE27A"/><stop offset="0.5" stop-color="#FF8A2B"/><stop offset="1" stop-color="#C2361A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="clay" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9C4A2A"/><stop offset="0.5" stop-color="#C46B3E"/><stop offset="1" stop-color="#8A3D22"/>
+    </linearGradient>
+    <radialGradient id="bread" cx="0.45" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#FCE1A6"/><stop offset="0.7" stop-color="#E4A956"/><stop offset="1" stop-color="#B87332"/>
+    </radialGradient>
+    <linearGradient id="tea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E0451F"/><stop offset="1" stop-color="#7A1A0C"/>
+    </linearGradient>
+    <linearGradient id="table" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7A3B1E"/><stop offset="1" stop-color="#4E2412"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="780" fill="url(#bg)"/>
+  <!-- brick wall pattern -->
+  <g fill="#B85A2E" opacity="0.18">
+    <rect x="20" y="60" width="110" height="40" rx="6"/><rect x="145" y="60" width="110" height="40" rx="6"/><rect x="270" y="60" width="110" height="40" rx="6"/><rect x="395" y="60" width="110" height="40" rx="6"/>
+    <rect x="-40" y="112" width="110" height="40" rx="6"/><rect x="82" y="112" width="110" height="40" rx="6"/><rect x="207" y="112" width="110" height="40" rx="6"/><rect x="332" y="112" width="110" height="40" rx="6"/><rect x="457" y="112" width="110" height="40" rx="6"/>
+    <rect x="20" y="164" width="110" height="40" rx="6"/><rect x="145" y="164" width="110" height="40" rx="6"/><rect x="270" y="164" width="110" height="40" rx="6"/><rect x="395" y="164" width="110" height="40" rx="6"/>
+  </g>
+  <!-- tannour oven -->
+  <ellipse cx="270" cy="500" rx="190" ry="26" fill="#5A2614" opacity="0.35"/>
+  <path d="M110 500 C110 300 170 230 270 230 C370 230 430 300 430 500 Z" fill="url(#clay)"/>
+  <path d="M140 470 C150 330 195 270 270 268" fill="none" stroke="#E08A5A" stroke-width="10" stroke-linecap="round" opacity="0.5"/>
+  <ellipse cx="270" cy="330" rx="88" ry="70" fill="#3A140A"/>
+  <ellipse cx="270" cy="345" rx="120" ry="100" fill="url(#glow)"/>
+  <path d="M232 380 C236 340 254 330 250 300 C272 322 262 342 276 352 C282 330 296 322 296 300 C318 336 310 362 304 382 Z" fill="#FFC23D"/>
+  <path d="M252 382 C256 360 266 352 266 336 C280 352 276 366 284 382 Z" fill="#FFF1A8"/>
+  <!-- bread rounds stuck on oven -->
+  <ellipse cx="170" cy="430" rx="34" ry="22" fill="url(#bread)" transform="rotate(-18 170 430)"/>
+  <ellipse cx="370" cy="430" rx="34" ry="22" fill="url(#bread)" transform="rotate(18 370 430)"/>
+  <!-- table -->
+  <rect x="0" y="560" width="540" height="220" fill="url(#table)"/>
+  <rect x="0" y="556" width="540" height="14" fill="#9A5230"/>
+  <!-- bread stack -->
+  <g>
+    <ellipse cx="135" cy="640" rx="92" ry="30" fill="#3A1A0B" opacity="0.4"/>
+    <ellipse cx="135" cy="628" rx="90" ry="30" fill="url(#bread)"/>
+    <ellipse cx="140" cy="612" rx="86" ry="28" fill="url(#bread)"/>
+    <ellipse cx="132" cy="596" rx="84" ry="28" fill="url(#bread)"/>
+    <g fill="#B06A2C" opacity="0.6"><circle cx="105" cy="590" r="4"/><circle cx="130" cy="600" r="3"/><circle cx="160" cy="588" r="4"/><circle cx="148" cy="604" r="3"/><circle cx="118" cy="604" r="3"/></g>
+  </g>
+  <!-- tashreeb bowl -->
+  <g>
+    <ellipse cx="330" cy="672" rx="100" ry="22" fill="#2A1208" opacity="0.4"/>
+    <path d="M236 628 C240 690 290 708 330 708 C370 708 420 690 424 628 Z" fill="#1F5C4A"/>
+    <path d="M250 660 C280 690 380 690 410 660" fill="none" stroke="#FEB63C" stroke-width="5" opacity="0.8"/>
+    <ellipse cx="330" cy="628" rx="94" ry="24" fill="#8E2B10"/>
+    <ellipse cx="330" cy="626" rx="84" ry="18" fill="#B8441A"/>
+    <ellipse cx="300" cy="622" rx="22" ry="8" fill="#E8B46A"/><ellipse cx="350" cy="628" rx="20" ry="7" fill="#E8B46A"/><ellipse cx="330" cy="616" rx="16" ry="6" fill="#F2C882"/>
+    <circle cx="372" cy="618" r="7" fill="#F4E3C0"/><circle cx="286" cy="632" r="6" fill="#6E8F3C"/>
+    <path d="M300 596 C292 580 308 572 300 556" fill="none" stroke="#FFF5E6" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+    <path d="M340 592 C332 576 348 568 340 552" fill="none" stroke="#FFF5E6" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+  </g>
+  <!-- istikan tea -->
+  <g>
+    <ellipse cx="470" cy="690" rx="52" ry="12" fill="#C9C2B8"/>
+    <ellipse cx="470" cy="686" rx="46" ry="9" fill="#EDE7DE"/>
+    <path d="M446 600 C452 620 444 650 452 684 L488 684 C496 650 488 620 494 600 Z" fill="url(#tea)" opacity="0.92"/>
+    <path d="M446 600 C452 620 444 650 452 684 L488 684 C496 650 488 620 494 600 Z" fill="none" stroke="#FFE7D9" stroke-width="3" opacity="0.7"/>
+    <rect x="456" y="604" width="6" height="60" rx="3" fill="#FFFFFF" opacity="0.45"/>
+    <path d="M470 584 C462 570 478 562 470 548" fill="none" stroke="#FFF5E6" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  </g>
+</svg>
