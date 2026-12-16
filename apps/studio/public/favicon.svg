@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#1f4e9e"/>
-  <rect x="4" y="9" width="11" height="5" rx="1" fill="#e3b23c"/>
-  <rect x="17" y="9" width="11" height="5" rx="1" fill="#ffffff" opacity="0.85"/>
-  <rect x="4" y="16" width="5" height="5" rx="1" fill="#ffffff" opacity="0.85"/>
-  <rect x="11" y="16" width="11" height="5" rx="1" fill="#e3b23c"/>
-  <rect x="24" y="16" width="4" height="5" rx="1" fill="#ffffff" opacity="0.85"/>
-  <rect x="4" y="23" width="24" height="2" rx="1" fill="#e3b23c"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="44%" r="72%"><stop offset="0" stop-color="#8a0b30"/><stop offset="1" stop-color="#5c001c"/></radialGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="894"><stop offset="0" stop-color="#FFC85C"/><stop offset="1" stop-color="#F5A623"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="232" fill="url(#sky)"/>
+  <circle cx="512" cy="512" r="370" fill="none" stroke="url(#gold)" stroke-width="64"/>
+  <path d="M512 182 Q561.5 462.5 842 512 Q561.5 561.5 512 842 Q462.5 561.5 182 512 Q462.5 462.5 512 182Z" fill="url(#gold)"/>
 </svg>

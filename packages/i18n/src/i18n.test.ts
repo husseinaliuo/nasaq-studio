@@ -3,7 +3,7 @@ import { formatDate, formatNumber, hasMessage, messages, t, type MessageKey } fr
 
 describe('t()', () => {
   it('returns the Arabic text for a key', () => {
-    expect(t('app.name')).toBe('نسق ستوديو');
+    expect(t('app.name')).toBe('أوتو');
   });
 
   it('fills placeholders and writes numbers with Western digits', () => {
