@@ -1,4 +1,4 @@
-import type { AdminReport } from '@nasaq/api';
+import type { AdminAnnouncement, AdminReport, AdminStats } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,34 +24,109 @@ const REPORT: AdminReport = {
 };
 
 type Answer = { status?: number; body: unknown };
+type Call = { path: string; method: string; body?: unknown };
 
 /** A fake server: each path answers from the table; calls are kept to check what was sent. */
-function serve(table: Record<string, Answer | (() => Answer)>) {
-  const calls: { path: string; method: string; body?: unknown }[] = [];
+function serve(table: Record<string, Answer | ((call: Call) => Answer)>) {
+  const calls: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'https://x');
     const path = `${url.pathname}${url.search}`;
-    calls.push({
+    const call: Call = {
       path,
       method: init?.method ?? 'GET',
       ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
-    });
+    };
+    calls.push(call);
     const entry = table[path] ?? table[url.pathname];
-    const answer = typeof entry === 'function' ? entry() : entry;
+    const answer = typeof entry === 'function' ? entry(call) : entry;
     if (!answer) return Response.json({ error: { code: 'NOT_FOUND' } }, { status: 404 });
     return Response.json(answer.body, { status: answer.status ?? 200 });
   });
   return calls;
 }
 
-const OVERVIEW = {
-  overview: {
-    users: { total: 12, newToday: 3 },
-    videos: { today: 4, done: 9, failed: 1, running: 1 },
-    openReports: 1,
-    costUsd: { scenarios: 0.5, videos: 6.66, today: 1.2 },
-    credits: { charged: 120, held: 14 },
-  },
+const DAYS = [
+  '2026-12-10',
+  '2026-12-11',
+  '2026-12-12',
+  '2026-12-13',
+  '2026-12-14',
+  '2026-12-15',
+  '2026-12-16',
+];
+
+/** The numbers of a quiet week; `money` only as an admin gets them. */
+function stats(withMoney: boolean, period: 7 | 30 = 7): { stats: AdminStats } {
+  return {
+    stats: {
+      period,
+      today: '2026-12-16',
+      days: DAYS.map((day, i) => ({
+        day,
+        videosDone: i === 6 ? 4 : i === 5 ? 2 : 1,
+        videosFailed: i === 6 ? 1 : 0,
+        scenarios: 2,
+        newAccounts: i === 6 ? 3 : 1,
+        ...(withMoney
+          ? {
+              creditsSpent: i === 6 ? 92 : 23,
+              costUsd: { userVideos: i === 6 ? 2.4 : 0.6, scenarios: 0.01, tests: i === 6 ? 1 : 0 },
+            }
+          : {}),
+      })),
+      now: { running: 1, stuck: 1, openReports: 2, accounts: 12 },
+      videos: {
+        total: 12,
+        done: 11,
+        failed: 1,
+        avgMinutes: 3.4,
+        avgSeconds: 5,
+        byTemplate: [
+          { templateId: 'tahshish', count: 8 },
+          { templateId: 'talking', count: 4 },
+        ],
+        failures: [{ reason: 'timed_out', count: 1 }],
+      },
+      scenarios: {
+        total: 14,
+        avgWriteSeconds: 21.6,
+        byTemplate: [{ templateId: 'tahshish', count: 14, avgWriteSeconds: 21.6 }],
+      },
+      ...(withMoney
+        ? {
+            money: {
+              budget: {
+                totalUsd: 15,
+                usedUsd: 13.98,
+                leftUsd: 1.02,
+                userVideosUsd: 6.6,
+                testsUsd: 7.38,
+                secondsLeft: 8,
+              },
+              videoCostUsd: { average: 0.6, perSecond: 0.12 },
+              credits: { trial: 32, granted: 50, spent: 230, held: 23, inAccounts: 41 },
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+const NOTICE: AdminAnnouncement = {
+  id: 'a1',
+  kind: 'notice',
+  audience: 'all',
+  title: 'صار عدنا قالب جديد',
+  body: 'جرّب قالب العرس هسه',
+  screen: 'new',
+  status: 'sent',
+  phones: 3,
+  accepted: 3,
+  failed: 0,
+  senderPhone: '0770 000 0001',
+  createdAt: '2026-12-16T09:00:00.000Z',
+  finishedAt: '2026-12-16T09:00:01.000Z',
 };
 
 afterEach(() => {
@@ -71,25 +146,220 @@ describe('the admin panel', () => {
     expect(await screen.findByText(t('admin.forbidden'))).toBeTruthy();
   });
 
-  it('shows a moderator the counts and the reports, but not the accounts', async () => {
+  it('shows a moderator the counts and the reports, but no money, accounts or notifications', async () => {
     serve({
       '/api/admin/me': { body: { role: 'moderator' } },
-      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/stats': { body: stats(false) },
     });
     render(<AdminPage />);
-    expect(await screen.findByText(t('admin.overview.costVideos'))).toBeTruthy();
-    expect(screen.getByText(t('admin.overview.usd', { amount: '6.66' }))).toBeTruthy();
+    expect(await screen.findByText(t('admin.numbers.tiles.videos'))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.tiles.failed'))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.now.stuck', { count: 1 }))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.now.openReports', { count: 2 }))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.failures.timed_out'))).toBeTruthy();
+    expect(screen.getByText('مقطع تحشيش')).toBeTruthy();
+    expect(screen.queryByText(t('admin.numbers.budget.title'))).toBeNull();
+    expect(screen.queryByText(t('admin.numbers.tiles.cost'))).toBeNull();
+    expect(screen.queryByText(t('admin.numbers.costSplit'))).toBeNull();
+    expect(screen.queryByText(t('admin.numbers.credits'))).toBeNull();
     const tabs = screen.getByRole('navigation');
     expect(within(tabs).getByText(t('admin.tabs.reports'))).toBeTruthy();
     expect(within(tabs).queryByText(t('admin.tabs.users'))).toBeNull();
     expect(within(tabs).queryByText(t('admin.tabs.audit'))).toBeNull();
+    expect(within(tabs).queryByText(t('admin.tabs.announce'))).toBeNull();
+  });
+
+  it('shows an admin the budget, what was spent and the credits, for the period chosen', async () => {
+    const calls = serve({
+      '/api/admin/me': { body: { role: 'admin' } },
+      '/api/admin/stats?days=7': { body: stats(true) },
+      '/api/admin/stats?days=30': { body: stats(true, 30) },
+    });
+    render(<AdminPage />);
+    expect(await screen.findByText(t('admin.numbers.budget.title'))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.budget.left', { amount: '1.02' }))).toBeTruthy();
+    // 93% of it is used: the panel says so, and how to raise it.
+    expect(screen.getByText(t('admin.numbers.budget.low'))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.budget.raise'))).toBeTruthy();
+    expect(screen.getByRole('meter').getAttribute('aria-valuetext')).toBe(
+      t('admin.numbers.budget.share', { share: 93 }),
+    );
+    expect(document.body.textContent).toContain(
+      t('admin.numbers.budget.secondsLeft', { seconds: 8 }),
+    );
+    expect(screen.getByText(t('admin.numbers.tiles.cost'))).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.usd', { amount: '0.60' }))).toBeTruthy();
+    expect(
+      screen.getByText(
+        t('admin.numbers.costSplitTotal', {
+          amount: '7.07',
+          period: t('admin.numbers.periodName.7'),
+        }),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(t('admin.numbers.inAccounts'))).toBeTruthy();
+
+    const month = screen.getByRole('button', { name: t('admin.numbers.periods.30') });
+    expect(month.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(month);
+    expect(
+      await screen.findByText(
+        t('admin.numbers.costSplitTotal', {
+          amount: '7.07',
+          period: t('admin.numbers.periodName.30'),
+        }),
+      ),
+    ).toBeTruthy();
+    expect(month.getAttribute('aria-pressed')).toBe('true');
+    expect(calls.map((c) => c.path)).toContain('/api/admin/stats?days=30');
+  });
+
+  it('shows the days of a chart as a table too, and reads out a day picked with the keys', async () => {
+    serve({
+      '/api/admin/me': { body: { role: 'moderator' } },
+      '/api/admin/stats': { body: stats(false) },
+    });
+    render(<AdminPage />);
+    const plot = await screen.findByRole('group', { name: t('admin.numbers.videosChart') });
+    fireEvent.focus(plot);
+    fireEvent.keyDown(plot, { key: 'ArrowRight' });
+    expect(document.body.textContent).toContain(
+      t('admin.numbers.chart.value', { label: t('admin.numbers.done'), value: '2' }),
+    );
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: t('admin.numbers.chart.showTable') })[0]!,
+    );
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(DAYS.length + 1);
+  });
+
+  it('sends a notification only after the admin confirms it, named, and lists it', async () => {
+    let sent = false;
+    const calls = serve({
+      '/api/admin/me': { body: { role: 'admin' } },
+      '/api/admin/stats': { body: stats(true) },
+      '/api/admin/announcements/reach': { body: { reach: { phones: 3, accounts: 2 } } },
+      '/api/admin/announcements': (call) => {
+        if (call.method !== 'POST') return { body: { announcements: sent ? [NOTICE] : [] } };
+        sent = true;
+        return { body: { announcement: NOTICE } };
+      },
+    });
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByText(t('admin.tabs.announce')));
+    expect(await screen.findByText(t('admin.announce.historyEmpty'))).toBeTruthy();
+    expect(
+      await screen.findByText(t('admin.announce.reach', { phones: 3, accounts: 2 })),
+    ).toBeTruthy();
+    expect(calls.map((c) => c.path)).toContain(
+      '/api/admin/announcements/reach?kind=notice&audience=all',
+    );
+
+    // Nothing written yet: it says what is missing and asks nothing.
+    fireEvent.click(screen.getByRole('button', { name: t('admin.announce.send') }));
+    expect(screen.getByText(t('admin.announce.needTitle'))).toBeTruthy();
+    expect(screen.getByText(t('admin.announce.needBody'))).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(t('admin.announce.title')), {
+      target: { value: NOTICE.title },
+    });
+    fireEvent.change(screen.getByLabelText(t('admin.announce.body')), {
+      target: { value: NOTICE.body },
+    });
+    fireEvent.click(screen.getByLabelText(t('admin.announce.screens.new')));
+    expect(screen.queryByText(t('admin.announce.needTitle'))).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: t('admin.announce.send') }));
+    expect(
+      screen.getByText(t('admin.announce.confirm', { title: NOTICE.title, phones: 3 })),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: t('admin.announce.confirmSend') }));
+    expect(
+      await screen.findByText(t('admin.announce.sent', { accepted: 3, phones: 3 })),
+    ).toBeTruthy();
+    const post = calls.find((c) => c.method === 'POST');
+    expect(post).toMatchObject({
+      path: '/api/admin/announcements',
+      body: {
+        kind: 'notice',
+        audience: 'all',
+        title: NOTICE.title,
+        body: NOTICE.body,
+        screen: 'new',
+      },
+    });
+    expect((post?.body as { id: string }).id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await screen.findByText(NOTICE.title)).toBeTruthy();
+    expect((screen.getByLabelText(t('admin.announce.title')) as HTMLInputElement).value).toBe('');
+  });
+
+  it('says a message is still going out when the server is still sending it', async () => {
+    serve({
+      '/api/admin/me': { body: { role: 'admin' } },
+      '/api/admin/stats': { body: stats(true) },
+      '/api/admin/announcements/reach': { body: { reach: { phones: 3, accounts: 2 } } },
+      '/api/admin/announcements': (call) =>
+        call.method === 'POST'
+          ? { body: { announcement: { ...NOTICE, status: 'sending', accepted: 0 } } }
+          : { body: { announcements: [] } },
+    });
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByText(t('admin.tabs.announce')));
+    await screen.findByText(t('admin.announce.reach', { phones: 3, accounts: 2 }));
+    fireEvent.change(screen.getByLabelText(t('admin.announce.title')), {
+      target: { value: NOTICE.title },
+    });
+    fireEvent.change(screen.getByLabelText(t('admin.announce.body')), {
+      target: { value: NOTICE.body },
+    });
+    fireEvent.click(screen.getByRole('button', { name: t('admin.announce.send') }));
+    fireEvent.click(screen.getByRole('button', { name: t('admin.announce.confirmSend') }));
+    expect(await screen.findByText(t('admin.announce.stillSending'))).toBeTruthy();
+    expect(screen.queryByText(t('admin.announce.sent', { accepted: 0, phones: 3 }))).toBeNull();
+  });
+
+  it('asks for the number of the one account, and says when no account has it', async () => {
+    const calls = serve({
+      '/api/admin/me': { body: { role: 'admin' } },
+      '/api/admin/stats': { body: stats(true) },
+      '/api/admin/announcements/reach': (call) =>
+        call.path.endsWith('phone=9647701234567')
+          ? { status: 404, body: { error: { code: 'USER_NOT_FOUND' } } }
+          : { body: { reach: { phones: 1, accounts: 1 } } },
+      '/api/admin/announcements': { body: { announcements: [] } },
+    });
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByText(t('admin.tabs.announce')));
+    fireEvent.click(await screen.findByLabelText(t('admin.announce.audiences.user')));
+    const phone = screen.getByLabelText(t('admin.announce.phone'));
+    fireEvent.blur(phone);
+    expect(screen.getByText(t('admin.announce.needPhone'))).toBeTruthy();
+
+    fireEvent.change(phone, { target: { value: '0770 123 4567' } });
+    expect(screen.queryByText(t('admin.announce.needPhone'))).toBeNull();
+    expect(await screen.findByText(t('admin.announce.errors.USER_NOT_FOUND'))).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: t('admin.announce.send') }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+
+    fireEvent.change(phone, { target: { value: '07801234567' } });
+    expect(
+      await screen.findByText(t('admin.announce.reach', { phones: 1, accounts: 1 })),
+    ).toBeTruthy();
+    expect(calls.map((c) => c.path)).toContain(
+      '/api/admin/announcements/reach?kind=notice&audience=user&phone=9647801234567',
+    );
   });
 
   it('hides a reported video only after the moderator confirms', async () => {
     let decided = false;
     const calls = serve({
       '/api/admin/me': { body: { role: 'moderator' } },
-      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/stats': { body: stats(false) },
       '/api/admin/reports': () => ({ body: { reports: decided ? [] : [REPORT] } }),
       '/api/admin/reports/r1/decision': () => {
         decided = true;
@@ -117,7 +387,7 @@ describe('the admin panel', () => {
   it('finds an account by its last digits and opens its credit history', async () => {
     const calls = serve({
       '/api/admin/me': { body: { role: 'admin' } },
-      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/stats': { body: stats(false) },
       '/api/admin/users': {
         body: {
           users: [
@@ -172,7 +442,7 @@ describe('the admin panel', () => {
   it('stops the owner of a reported video only with a reason and a second press', async () => {
     const calls = serve({
       '/api/admin/me': { body: { role: 'moderator' } },
-      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/stats': { body: stats(false) },
       '/api/admin/reports': { body: { reports: [REPORT] } },
       '/api/admin/users/u2/status': { body: { ok: true } },
     });
@@ -197,7 +467,7 @@ describe('the admin panel', () => {
   it('shows support the videos that failed, with what went wrong', async () => {
     serve({
       '/api/admin/me': { body: { role: 'support' } },
-      '/api/admin/overview': { body: OVERVIEW },
+      '/api/admin/stats': { body: stats(false) },
       '/api/admin/jobs': {
         body: {
           jobs: [

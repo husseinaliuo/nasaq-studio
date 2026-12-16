@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatNumber, hasMessage, messages, t, type MessageKey } from './index';
+import {
+  formatDate,
+  formatDayLong,
+  formatNumber,
+  formatTime,
+  hasMessage,
+  messages,
+  t,
+  type MessageKey,
+} from './index';
 
 describe('t()', () => {
   it('returns the Arabic text for a key', () => {
@@ -32,6 +41,16 @@ describe('formatting', () => {
     expect(text).toBe('1 كانون الثاني 2027');
     expect(text).toContain('2027');
     expect(text).not.toMatch(/[٠-٩]/);
+  });
+
+  it('names the day, and keeps a YYYY-MM-DD day as that day', () => {
+    expect(formatDayLong('2026-12-16')).toBe('الأربعاء، 16 كانون الأول');
+    // 22:00 UTC on the 15th is the 16th in Baghdad.
+    expect(formatDayLong(Date.UTC(2026, 11, 15, 22))).toBe('الأربعاء، 16 كانون الأول');
+  });
+
+  it('shows the time of day in Baghdad', () => {
+    expect(formatTime(Date.UTC(2026, 11, 16, 16, 12))).toBe('7:12 م');
   });
 });
 

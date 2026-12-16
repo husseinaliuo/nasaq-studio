@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Alert, Button, IconBack, TextField } from './index';
+import { Alert, Button, IconBack, TextArea, TextField } from './index';
 
 afterEach(cleanup);
 
@@ -36,6 +36,19 @@ describe('TextField', () => {
   it('types phone numbers left to right', () => {
     render(<TextField label="رقم الهاتف" ltr />);
     expect(screen.getByLabelText('رقم الهاتف').getAttribute('dir')).toBe('ltr');
+  });
+});
+
+describe('TextArea', () => {
+  it('ties the visible label to a field of several lines, with its hint and error', () => {
+    render(<TextArea label="نص الإشعار" hint="12 من 180" error="اكتب النص" />);
+    const field = screen.getByLabelText('نص الإشعار');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field.getAttribute('rows')).toBe('3');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    const describedBy = field.getAttribute('aria-describedby') ?? '';
+    const texts = describedBy.split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(texts).toEqual(['12 من 180', 'اكتب النص']);
   });
 });
 

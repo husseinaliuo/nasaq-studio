@@ -38,6 +38,13 @@
   border-color: var(--color-danger);
 }
 
+/* Several lines: as tall as its rows, and the user may make it taller */
+.multiline {
+  min-block-size: calc(var(--touch-target) * 2);
+  line-height: var(--leading-body);
+  resize: vertical;
+}
+
 /* Phone numbers and codes are typed left to right but sit on the same side as the rest */
 .ltr {
   text-align: end;

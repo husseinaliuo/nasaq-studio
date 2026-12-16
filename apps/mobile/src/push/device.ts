@@ -9,8 +9,9 @@ import { Platform } from 'react-native';
  * Nothing here talks to our server.
  */
 
-/** Android's notification channel for finished videos. The server sends to the same id. */
+/** Android's notification channels: finished videos, and the news the team sends. */
 export const VIDEO_CHANNEL = 'videos';
+export const NEWS_CHANNEL = 'news';
 
 export interface PhonePush {
   token: string;
@@ -30,10 +31,15 @@ export async function phonePush(ask: boolean): Promise<PhonePush | null> {
   if (!id || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return null;
   try {
     if (Platform.OS === 'android') {
-      // Android 13 and later asks only once a channel exists.
+      // Android 13 and later asks only once a channel exists. The server sends to these ids;
+      // the user can quiet the news in the phone's settings and keep hearing about videos.
       await Notifications.setNotificationChannelAsync(VIDEO_CHANNEL, {
         name: t('push.channel'),
         importance: Notifications.AndroidImportance.HIGH,
+      });
+      await Notifications.setNotificationChannelAsync(NEWS_CHANNEL, {
+        name: t('push.newsChannel'),
+        importance: Notifications.AndroidImportance.DEFAULT,
       });
     }
     let permission = await Notifications.getPermissionsAsync();

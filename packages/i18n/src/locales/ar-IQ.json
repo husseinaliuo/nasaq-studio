@@ -158,7 +158,12 @@
     "dangerTitle": "حذف الحساب",
     "dangerBody": "يحذف حسابك وكل بياناته من عدنا. ما تگدر ترجعها بعدين.",
     "helpTitle": "المساعدة",
-    "help": "أسئلة شائعة وتواصل ويانا"
+    "help": "أسئلة شائعة وتواصل ويانا",
+    "notificationsTitle": "الإشعارات",
+    "offers": "العروض والأخبار",
+    "offersHint": "إشعارات بعروض وتخفيضات أوتو. تگدر تطفيها بأي وقت.",
+    "offersBlocked": "الإشعارات مسدودة لأوتو بإعدادات الموبايل. فتّحها من الإعدادات حتى توصلك العروض.",
+    "offersFailed": "ما انحفظ اختيارك. جرّب مرة ثانية."
   },
   "start": {
     "wordmark": "أوتو",
@@ -499,22 +504,106 @@
       "reports": "البلاغات",
       "users": "الحسابات",
       "audit": "السجل",
-      "jobs": "المهام"
+      "jobs": "المهام",
+      "announce": "الإشعارات"
     },
-    "overview": {
-      "users": "الحسابات",
-      "newToday": "جديدة اليوم",
-      "videosToday": "فيديوات اليوم",
+    "numbers": {
+      "updated": "آخر تحديث {time}",
+      "refresh": "حدّث",
+      "budget": {
+        "title": "ميزانية Higgsfield للتجربة",
+        "low": "قربت تخلص",
+        "left": "{amount} دولار باقية",
+        "used": "انصرف {used} من {total} دولار",
+        "share": "{share}%",
+        "secondsLeft": "تكفي تقريباً لـ {seconds} ثانية فيديو، بكلفة الفيديوات اللي خلصت.",
+        "split": "انصرفت على فيديوات المستخدمين {videos}، وعلى تجارب الفريق {tests}.",
+        "raise": "حتى تكبر الميزانية: اشحن حساب Higgsfield وانطينا الرقم الجديد."
+      },
+      "today": "اليوم",
+      "yesterday": "أمس {value}",
+      "tiles": {
+        "videos": "فيديوات خلصت اليوم",
+        "failed": "ما زبطت اليوم",
+        "cost": "كلفة اليوم",
+        "accounts": "حسابات جديدة",
+        "accountsTotal": "المجموع {count}",
+        "credits": "رصيد انصرف",
+        "scenarios": "سيناريوهات اليوم",
+        "usdUnit": "دولار"
+      },
+      "now": {
+        "running": "تشتغل هسه {count}",
+        "stuck": "عالقة {count}",
+        "openReports": "بلاغات تنتظر {count}",
+        "held": "رصيد محجوز {count}"
+      },
+      "period": "الفترة",
+      "periodHint": "الأيام بتوقيت بغداد",
+      "periods": {
+        "7": "آخر 7 أيام",
+        "30": "30 يوم",
+        "90": "90 يوم"
+      },
+      "periodName": {
+        "7": "بآخر 7 أيام",
+        "30": "بآخر 30 يوم",
+        "90": "بآخر 90 يوم"
+      },
+      "chart": {
+        "showTable": "اعرض كجدول",
+        "showChart": "اعرض كرسم",
+        "date": "اليوم",
+        "total": "المجموع",
+        "readout": "{day}: {values}",
+        "value": "{label} {value}",
+        "hint": "مرّر على الأعمدة أو استعمل الأسهم حتى تشوف كل يوم."
+      },
+      "videosChart": "الفيديوات باليوم",
+      "costChart": "الكلفة باليوم، بالدولار",
       "done": "جاهزة",
       "failed": "ما زبطت",
-      "running": "تشتغل هسه",
-      "openReports": "بلاغات تنتظر",
-      "costToday": "كلفة اليوم",
-      "costScenarios": "كلفة السيناريوهات",
-      "costVideos": "كلفة الفيديوات",
-      "creditsCharged": "رصيد انصرف",
-      "creditsHeld": "رصيد محجوز",
-      "usd": "{amount} دولار"
+      "userVideos": "فيديوات المستخدمين",
+      "tests": "تجارب الفريق",
+      "scenarios": "السيناريوهات",
+      "videosSum": "المجموع {count}",
+      "allDone": "كلها جاهزة",
+      "usdSum": "المجموع {amount} دولار",
+      "costSplit": "وين راحت الكلفة",
+      "costSplitTotal": "{amount} دولار {period}",
+      "costInsight": "{biggest} صرفت {share}% من الكلفة.",
+      "noCost": "ماكو كلفة بهالفترة.",
+      "videosPeriod": "الفيديوات بالفترة",
+      "videosTotal": "المجموع",
+      "videosDone": "جاهزة",
+      "videosDoneShare": "{count} ({share}%)",
+      "videosFailed": "ما زبطت",
+      "avgMinutes": "متوسط وقت الصنع",
+      "minutes": "{count} دقيقة",
+      "avgSeconds": "متوسط الطول",
+      "seconds": "{count} ثانية",
+      "avgCost": "متوسط كلفة الفيديو",
+      "perSecond": "كلفة الثانية",
+      "usd": "{amount} دولار",
+      "none": "—",
+      "why": "ليش ما زبطت",
+      "failures": {
+        "provider_failed": "المزوّد ما كمّلها",
+        "blocked": "فحص الأمان وگّفها",
+        "timed_out": "طوّلت هواية",
+        "internal": "خلل عدنا"
+      },
+      "byTemplate": "الفيديوات حسب القالب",
+      "noVideos": "ماكو فيديوات بهالفترة.",
+      "scenariosNote": "السيناريوهات اللي انكتبت بالفترة: {count}، ومتوسط الكتابة {seconds} ثانية.",
+      "scenariosNoteUntimed": "السيناريوهات اللي انكتبت بالفترة: {count}.",
+      "scenarioTemplate": "{template}: {count}، بمتوسط {seconds} ثانية",
+      "credits": "الرصيد بالفترة",
+      "trial": "رصيد تجربة انعطى",
+      "granted": "رصيد انمنح من اللوحة",
+      "spent": "انصرف على فيديوات",
+      "held": "محجوز هسه",
+      "inAccounts": "باقي بحسابات المستخدمين"
     },
     "reports": {
       "open": "تنتظر",
@@ -566,7 +655,10 @@
         "generation_hide": "أخفى فيديو",
         "other": "تغيير ثاني",
         "user_suspend": "أوقف حساب",
-        "user_reinstate": "رجّع حساب"
+        "user_reinstate": "رجّع حساب",
+        "announcement_send": "أرسل إشعار",
+        "announcement_test": "جرّب إشعار على جهازه",
+        "credits_grant": "ضاف رصيد لحساب"
       }
     },
     "account": {
@@ -599,6 +691,71 @@
       "model": "النموذج: {model}",
       "owner": "صاحبه: {phone}",
       "cost": "الكلفة: {amount} دولار، ورصيده: {count}"
+    },
+    "announce": {
+      "intro": "رسالة توصل لموبايلات المستخدمين كإشعار. العروض توصل بس للي فعّلوها من التطبيق، مثل ما تطلب Apple وGoogle.",
+      "kind": "نوع الرسالة",
+      "kinds": {
+        "notice": "إعلان",
+        "offer": "عرض"
+      },
+      "kindHints": {
+        "notice": "خبر عن الخدمة، يوصل لكل اللي مفعّلين الإشعارات.",
+        "offer": "عرض أو تخفيض، يوصل بس للي وافقوا على العروض."
+      },
+      "audience": "لمنو",
+      "audiences": {
+        "all": "الكل",
+        "user": "حساب واحد",
+        "self": "جهازي بس، للتجربة"
+      },
+      "phone": "رقم الحساب",
+      "phoneHint": "مثلاً ⁦07701234567⁩",
+      "title": "العنوان",
+      "body": "النص",
+      "count": "{count} من {max}",
+      "screen": "لما ينضغط يفتح",
+      "screens": {
+        "home": "الرئيسية",
+        "new": "فيديو جديد",
+        "credits": "الرصيد"
+      },
+      "preview": "شكله على الموبايل",
+      "previewNow": "هسه",
+      "reach": "يوصل لـ {phones} جهاز عند {accounts} حساب.",
+      "reachNone": "ماكو جهاز يوصله هسه.",
+      "reachLoading": "دا نحسب كم جهاز يوصله…",
+      "reachOffers": "العروض توصل بس للي وافقوا عليها.",
+      "send": "أرسل الإشعار",
+      "confirm": "ترسل «{title}» لـ {phones} جهاز؟ ما يرجع بعد ما ينرسل.",
+      "confirmSend": "إي، أرسل",
+      "back": "لا، ارجع",
+      "sent": "انرسل. {accepted} من {phones} جهاز استلموه.",
+      "sentSome": "انرسل لـ {accepted} من {phones} جهاز. الباقي ما استلم، غالباً طلعوا من التطبيق.",
+      "stillSending": "دا ينرسل هسه. شوف «اللي انرسل» بعد شوية حتى تعرف كم جهاز استلمه.",
+      "failed": "ما انرسل: Apple وGoogle ما استلموه. جرّب بعد شوية.",
+      "needTitle": "اكتب عنوان.",
+      "needBody": "اكتب النص.",
+      "needPhone": "اكتب رقم موبايل عراقي صحيح.",
+      "errors": {
+        "INVALID_ANNOUNCEMENT": "الرسالة بيها شي ما يصير. راجع العنوان والنص.",
+        "USER_NOT_FOUND": "ماكو حساب بهالرقم.",
+        "NO_PHONES": "ماكو جهاز يوصله هالإشعار."
+      },
+      "history": "اللي انرسل",
+      "historyEmpty": "ما انرسل شي بعد.",
+      "historyBy": "{who}، {when}",
+      "historyReach": "{accepted} من {phones} جهاز",
+      "status": {
+        "sending": "دا ينرسل",
+        "sent": "انرسل",
+        "failed": "ما انرسل"
+      },
+      "to": {
+        "all": "للكل",
+        "user": "لـ ⁦{phone}⁩",
+        "self": "تجربة على جهازه"
+      }
     }
   },
   "characters": {
@@ -743,7 +900,8 @@
       "title": "ما كمل الفيديو",
       "body": "رجعنالك الرصيد كله. اضغط حتى تشوف شنو صار."
     },
-    "channel": "الفيديوهات الجاهزة"
+    "channel": "الفيديوهات الجاهزة",
+    "newsChannel": "أخبار أوتو"
   },
   "homeTemplates": {
     "categories": {

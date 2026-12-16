@@ -1,4 +1,5 @@
-import type { PushData } from '@nasaq/api';
+import { PUSH_SCREENS, type PushData, type PushScreen } from '@nasaq/api';
+import type { Href } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { api } from '@/session/api';
 import { phonePush } from './device';
@@ -10,17 +11,24 @@ const options: SecureStore.SecureStoreOptions = {
 };
 
 /**
- * Gives the server this phone's push token, so a finished video can tell the user. With `ask`
- * the phone asks permission first (when a video starts); without it, only a phone that already
- * allowed is refreshed (at launch). Best effort: the app never waits on it or shows its failure.
+ * 'on': the server has this phone's token. 'blocked': the phone gives none (notifications are
+ * off for the app, or this build can't have them). 'failed': the server did not take it.
  */
-export async function enablePush(ask: boolean): Promise<boolean> {
+export type PushState = 'on' | 'blocked' | 'failed';
+
+/**
+ * Gives the server this phone's push token, so a finished video can tell the user. With `ask`
+ * the phone asks permission first (when a video starts, or offers are turned on); without it,
+ * only a phone that already allowed is refreshed (at launch). Best effort: making a video never
+ * waits on it or shows its failure.
+ */
+export async function enablePush(ask: boolean): Promise<PushState> {
   const phone = await phonePush(ask);
-  if (!phone) return false;
+  if (!phone) return 'blocked';
   const r = await api.push.save(phone);
-  if (!r.ok) return false;
+  if (!r.ok) return 'failed';
   await SecureStore.setItemAsync(TOKEN_KEY, phone.token, options).catch(() => undefined);
-  return true;
+  return 'on';
 }
 
 /**
@@ -41,12 +49,30 @@ export async function dropPush(): Promise<void> {
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/u;
 
+const isScreen = (value: unknown): value is PushScreen =>
+  PUSH_SCREENS.includes(value as PushScreen);
+
 /** What a tapped notification asks to open, if it is one of ours. */
 export function pushTarget(data: unknown): PushData | null {
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
+  if (d.kind === 'announcement') {
+    if (typeof d.id !== 'string' || !ID.test(d.id) || !isScreen(d.screen)) return null;
+    return { kind: 'announcement', id: d.id, screen: d.screen };
+  }
   if (d.kind !== 'generation') return null;
   if (typeof d.projectId !== 'string' || !ID.test(d.projectId)) return null;
   if (typeof d.generationId !== 'string' || !ID.test(d.generationId)) return null;
   return { kind: 'generation', projectId: d.projectId, generationId: d.generationId };
+}
+
+const SCREENS = {
+  home: '/',
+  new: '/new',
+  credits: '/credits',
+} as const satisfies Record<PushScreen, Href>;
+
+/** Where the app goes for a tapped notification. */
+export function pushHref(target: PushData): Href {
+  return target.kind === 'generation' ? `/project/${target.projectId}` : SCREENS[target.screen];
 }

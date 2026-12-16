@@ -1,14 +1,21 @@
 import type { FailureCode, MeResponse, RequestCodeResponse, VerifyResponse } from './auth';
-import type {
-  AccountStatus,
-  AdminAuditEntry,
-  AdminJob,
-  AdminOverview,
-  AdminReport,
-  AdminUserDetail,
-  AdminUserRow,
-  ReportDecision,
-  StaffRole,
+import {
+  isAnnouncementErrorCode,
+  type AccountStatus,
+  type AdminAnnouncement,
+  type AdminAuditEntry,
+  type AdminJob,
+  type AdminReport,
+  type AdminStats,
+  type AdminUserDetail,
+  type AdminUserRow,
+  type AnnouncementErrorCode,
+  type AnnouncementReach,
+  type AnnouncementRequest,
+  type AnnouncementTarget,
+  type ReportDecision,
+  type StaffRole,
+  type StatsPeriod,
 } from './admin';
 import {
   isCharacterErrorCode,
@@ -18,7 +25,7 @@ import {
   type CharacterResponse,
 } from './characters';
 import type { ConsentsResponse } from './consents';
-import type { PushTokenRequest } from './push';
+import type { PushPreferences, PushTokenRequest } from './push';
 import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 import {
@@ -52,7 +59,9 @@ import {
   type TierId,
 } from './projects';
 
-export type Result<T> = { ok: true; data: T } | { ok: false; code: FailureCode; status?: number };
+/** C: the error codes of that call that are kept as they are; any other is 'server'. */
+export type Result<T, C extends string = never> =
+  { ok: true; data: T } | { ok: false; code: FailureCode | C; status?: number };
 
 export type ProjectFailureCode =
   FailureCode | ProjectErrorCode | GenerationErrorCode | CharacterErrorCode | PhotoErrorCode;
@@ -148,10 +157,11 @@ export function createApiClient(options: ApiClientOptions) {
     return headers;
   }
 
-  async function call<T>(
+  async function call<T, C extends string = never>(
     path: string,
     init: { method: string; body?: unknown },
-  ): Promise<Result<T>> {
+    keep?: (code: unknown) => code is C,
+  ): Promise<Result<T, C>> {
     const headers = await headersFor(init.body !== undefined);
 
     const controller = new AbortController();
@@ -175,6 +185,7 @@ export function createApiClient(options: ApiClientOptions) {
     const body = (await res.json().catch(() => null)) as { error?: { code?: unknown } } | null;
     if (!res.ok) {
       const code = body?.error?.code;
+      if (keep && keep(code)) return { ok: false, code, status: res.status };
       return { ok: false, code: isAuthErrorCode(code) ? code : 'server', status: res.status };
     }
     if (body === null) return { ok: false, code: 'server', status: res.status };
@@ -434,7 +445,9 @@ export function createApiClient(options: ApiClientOptions) {
     /** The team's panel (web only). 403 means the account has no role for that part. */
     admin: {
       me: () => call<{ role: StaffRole }>('/admin/me', { method: 'GET' }),
-      overview: () => call<{ overview: AdminOverview }>('/admin/overview', { method: 'GET' }),
+      /** The numbers tab: the last `days` days, by Baghdad day. Money is there for admins only. */
+      stats: (days: StatsPeriod = 7) =>
+        call<{ stats: AdminStats }>(`/admin/stats?days=${days}`, { method: 'GET' }),
       users: (search = '') =>
         call<{ users: AdminUserRow[] }>(
           `/admin/users${search ? `?q=${encodeURIComponent(search)}` : ''}`,
@@ -465,6 +478,26 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       jobs: () => call<{ jobs: AdminJob[] }>('/admin/jobs', { method: 'GET' }),
       audit: () => call<{ entries: AdminAuditEntry[] }>('/admin/audit', { method: 'GET' }),
+      /** The notifications the team sent, newest first. */
+      announcements: () =>
+        call<{ announcements: AdminAnnouncement[] }>('/admin/announcements', { method: 'GET' }),
+      /** How many phones a notification would reach, before it is sent. */
+      reach: (target: AnnouncementTarget) => {
+        const query = new URLSearchParams({ kind: target.kind, audience: target.audience });
+        if (target.phone) query.set('phone', target.phone);
+        return call<{ reach: AnnouncementReach }, AnnouncementErrorCode>(
+          `/admin/announcements/reach?${query}`,
+          { method: 'GET' },
+          isAnnouncementErrorCode,
+        );
+      },
+      /** Sends a notification; sending the same `id` again gives back the first one. */
+      announce: (request: AnnouncementRequest) =>
+        call<{ announcement: AdminAnnouncement }, AnnouncementErrorCode>(
+          '/admin/announcements',
+          { method: 'POST', body: request },
+          isAnnouncementErrorCode,
+        ),
     },
     consents: {
       get: () => call<ConsentsResponse>('/consents', { method: 'GET' }),
@@ -481,6 +514,14 @@ export function createApiClient(options: ApiClientOptions) {
       /** Forgets this phone (before signing out). */
       remove: (token: string) =>
         call<{ removed: true }>('/push/token', { method: 'DELETE', body: { token } }),
+      /** What the account chose to get by notification. */
+      preferences: () =>
+        call<{ preferences: PushPreferences }>('/push/preferences', { method: 'GET' }),
+      setPreferences: (preferences: PushPreferences) =>
+        call<{ preferences: PushPreferences }>('/push/preferences', {
+          method: 'PUT',
+          body: preferences,
+        }),
     },
     generations: {
       /** "My videos": the user's videos that are done or being made, newest first. */

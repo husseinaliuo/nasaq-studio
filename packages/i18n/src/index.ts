@@ -33,6 +33,16 @@ const dateTimeFormat = new Intl.DateTimeFormat(INTL_LOCALE, {
   timeStyle: 'short',
   timeZone: TIME_ZONE,
 });
+const timeFormat = new Intl.DateTimeFormat(INTL_LOCALE, {
+  timeStyle: 'short',
+  timeZone: TIME_ZONE,
+});
+const dayFormat = new Intl.DateTimeFormat(INTL_LOCALE, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: TIME_ZONE,
+});
 
 export function formatNumber(value: number): string {
   return numberFormat.format(value);
@@ -44,6 +54,18 @@ export function formatDate(value: Date | number): string {
 
 export function formatDateTime(value: Date | number): string {
   return dateTimeFormat.format(value);
+}
+
+/** The time of day in Baghdad, like 7:12 م. */
+export function formatTime(value: Date | number): string {
+  return timeFormat.format(value);
+}
+
+/** A day with its name, like الأربعاء 16 كانون الأول. Takes a moment, or a day as YYYY-MM-DD. */
+export function formatDayLong(value: Date | number | string): string {
+  // Noon in Baghdad, so the day never slips to the one before or after.
+  const at = typeof value === 'string' ? Date.parse(`${value}T12:00:00+03:00`) : value;
+  return dayFormat.format(at);
 }
 
 function lookup(key: string): string | undefined {

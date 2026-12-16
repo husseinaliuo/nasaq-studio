@@ -1,5 +1,6 @@
 import { t } from '@nasaq/i18n';
-import { AdminPage } from './pages/AdminPage';
+import { Spinner } from '@nasaq/ui';
+import { Suspense, lazy } from 'react';
 import { DesignPage } from './pages/DesignPage';
 import { HelpPage } from './pages/HelpPage';
 import { HomePage } from './pages/HomePage';
@@ -7,12 +8,19 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { SignInPage } from './pages/SignInPage';
 import { onLinkClick, usePathname } from './router';
 
+// The team's panel and its charts load only when /admin is opened, never for other visitors.
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+
 function Page({ pathname }: { pathname: string }) {
   switch (pathname) {
     case '/':
       return <HomePage />;
     case '/admin':
-      return <AdminPage />;
+      return (
+        <Suspense fallback={<Spinner />}>
+          <AdminPage />
+        </Suspense>
+      );
     case '/design':
       return <DesignPage />;
     case '/help':
@@ -26,10 +34,11 @@ function Page({ pathname }: { pathname: string }) {
 
 export function App() {
   const pathname = usePathname();
+  const wide = pathname === '/admin';
   return (
     <>
       <header className="app-header">
-        <div className="app-header__bar">
+        <div className={wide ? 'app-header__bar app-header__bar--wide' : 'app-header__bar'}>
           <a href="/" onClick={onLinkClick} className="app-header__name">
             <img src="/favicon.svg" alt="" width={28} height={28} className="app-header__mark" />
             {t('app.name')}
@@ -44,7 +53,7 @@ export function App() {
           </nav>
         </div>
       </header>
-      <main className="page">
+      <main className={wide ? 'page page--wide' : 'page'}>
         <Page pathname={pathname} />
       </main>
     </>

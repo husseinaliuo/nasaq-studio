@@ -1,5 +1,6 @@
 import {
   AI_CONSENT_VERSION,
+  type AdminStats,
   type GenerationResponse,
   type VideoListResponse,
   type ProjectResponse,
@@ -1009,8 +1010,14 @@ describe('the admin panel', () => {
     const moderator = await staff(a, 'moderator', '07802222222');
     const admin = await staff(a, 'admin', '07803333333');
 
-    expect((await ask(a, 'nope', '/admin/overview')).status).toBe(401);
-    for (const path of ['/admin/overview', '/admin/users', '/admin/reports', '/admin/audit']) {
+    expect((await ask(a, 'nope', '/admin/stats')).status).toBe(401);
+    for (const path of [
+      '/admin/stats',
+      '/admin/users',
+      '/admin/reports',
+      '/admin/audit',
+      '/admin/announcements',
+    ]) {
       const res = await ask(a, token, path);
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: { code: 'FORBIDDEN' } });
@@ -1021,21 +1028,60 @@ describe('the admin panel', () => {
     expect((await ask(a, moderator, '/admin/reports')).status).toBe(200);
     expect((await ask(a, moderator, '/admin/users')).status).toBe(403);
     expect((await ask(a, moderator, '/admin/audit')).status).toBe(403);
-    for (const path of ['/admin/users', '/admin/reports', '/admin/audit']) {
+    for (const who of [support, moderator]) {
+      expect((await ask(a, who, '/admin/stats')).status).toBe(200);
+      expect((await ask(a, who, '/admin/announcements')).status).toBe(403);
+      const send = await ask(a, who, '/admin/announcements', 'POST', {});
+      expect(send.status).toBe(403);
+    }
+    for (const path of ['/admin/users', '/admin/reports', '/admin/audit', '/admin/announcements']) {
       expect((await ask(a, admin, path)).status).toBe(200);
     }
     expect(await (await ask(a, moderator, '/admin/me')).json()).toEqual({ role: 'moderator' });
   });
 
-  it('shows the counts, the accounts and their credit history', async () => {
+  it('shows the numbers, the accounts and their credit history', async () => {
     const { a } = await reported();
     const admin = await staff(a, 'admin', '07803333333');
-    const { overview } = (await (await ask(a, admin, '/admin/overview')).json()) as {
-      overview: { users: { total: number }; videos: { done: number }; openReports: number };
+    const { stats } = (await (await ask(a, admin, '/admin/stats')).json()) as {
+      stats: AdminStats;
     };
-    expect(overview.users.total).toBe(2);
-    expect(overview.videos.done).toBe(1);
-    expect(overview.openReports).toBe(1);
+    expect(stats.period).toBe(7);
+    expect(stats.days).toHaveLength(7);
+    expect(stats.today).toBe('2026-12-15');
+    expect(stats.now).toEqual({ running: 0, stuck: 0, openReports: 1, accounts: 2 });
+    expect(stats.videos).toMatchObject({ total: 1, done: 1, failed: 0 });
+    expect(stats.videos.byTemplate).toEqual([{ templateId: 'tahshish', count: 1 }]);
+    expect(stats.days.at(-1)).toMatchObject({
+      day: '2026-12-15',
+      videosDone: 1,
+      videosFailed: 0,
+      scenarios: 1,
+      newAccounts: 2,
+    });
+    // The video's model costs are in the budget, and its credits are what it charged.
+    const money = stats.money!;
+    expect(money.budget.userVideosUsd).toBeGreaterThan(0);
+    expect(money.budget.usedUsd).toBe(money.budget.userVideosUsd);
+    expect(money.budget.leftUsd).toBeCloseTo(BUDGET.totalUsd.higgsfield! - money.budget.usedUsd);
+    expect(stats.days.at(-1)!.costUsd!.userVideos).toBe(money.budget.userVideosUsd);
+    expect(money.credits.spent).toBeGreaterThan(0);
+    expect(money.credits.spent).toBe(stats.days.at(-1)!.creditsSpent);
+    expect(money.credits.held).toBe(0);
+    expect(money.credits.inAccounts).toBe(
+      money.credits.trial + money.credits.granted - money.credits.spent,
+    );
+
+    // Support and moderators see the counts, never what things cost.
+    const support = await staff(a, 'support', '07801111111');
+    const theirs = (await (await ask(a, support, '/admin/stats?days=30')).json()) as {
+      stats: AdminStats;
+    };
+    expect(theirs.stats.days).toHaveLength(30);
+    expect(theirs.stats.money).toBeUndefined();
+    expect(theirs.stats.days.at(-1)).not.toHaveProperty('costUsd');
+    expect(theirs.stats.days.at(-1)).not.toHaveProperty('creditsSpent');
+    expect((await ask(a, admin, '/admin/stats?days=8')).status).toBe(400);
 
     const { users } = (await (await ask(a, admin, '/admin/users?q=4567')).json()) as {
       users: { id: string; phone: string }[];

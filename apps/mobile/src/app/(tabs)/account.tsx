@@ -1,15 +1,20 @@
 import type { FailureCode } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { AppText, Button, LinkRow, Notice, Panel, Screen } from '@/components';
+import { enablePush } from '@/push';
 import { errorMessage, useSession } from '@/session';
+import { api } from '@/session/api';
 import { colors, radius, space } from '@/theme';
 
 type Busy = 'signOut' | 'everywhere' | 'delete' | null;
 
-/** The account: the number signed in, signing out here or everywhere, and deleting the account. */
+/**
+ * The account: the number signed in, whether offers may come by notification, signing out here
+ * or everywhere, and deleting the account.
+ */
 export default function AccountScreen() {
   const { state, signOut, signOutEverywhere, deleteAccount } = useSession();
   const [busy, setBusy] = useState<Busy>(null);
@@ -61,6 +66,8 @@ export default function AccountScreen() {
       </Panel>
 
       {error && <Notice tone="danger">{error}</Notice>}
+
+      <Offers />
 
       <View style={styles.section}>
         <AppText variant="label" accessibilityRole="header">
@@ -121,9 +128,79 @@ export default function AccountScreen() {
   );
 }
 
+/**
+ * Offers come only to those who turn them on here (Apple's rule 4.5.4): off until then, and
+ * turning them on first asks the phone to allow notifications. Read again each time the screen
+ * opens, so a choice made on another phone shows.
+ */
+function Offers() {
+  const [on, setOn] = useState<boolean | null>(null);
+  // What the switch shows while the phone and the server answer.
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      void api.push.preferences().then((r) => {
+        if (!live) return;
+        if (!r.ok) return setNote(errorMessage(r.code));
+        setOn(r.data.preferences.offers);
+        setNote(null);
+      });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  async function choose(next: boolean) {
+    setPending(next);
+    setNote(null);
+    const phone = next ? await enablePush(true) : 'on';
+    if (phone === 'on') {
+      const r = await api.push.setPreferences({ offers: next });
+      if (r.ok) setOn(r.data.preferences.offers);
+      else setNote(t('account.offersFailed'));
+    } else {
+      setNote(t(phone === 'blocked' ? 'account.offersBlocked' : 'account.offersFailed'));
+    }
+    setPending(null);
+  }
+
+  return (
+    <View style={styles.section}>
+      <AppText variant="label" accessibilityRole="header">
+        {t('account.notificationsTitle')}
+      </AppText>
+      <Panel>
+        <View style={styles.switchRow}>
+          <View style={styles.flex}>
+            <AppText>{t('account.offers')}</AppText>
+            <AppText variant="meta">{t('account.offersHint')}</AppText>
+          </View>
+          <Switch
+            accessibilityLabel={t('account.offers')}
+            accessibilityHint={t('account.offersHint')}
+            value={pending ?? on === true}
+            disabled={on === null || pending !== null}
+            onValueChange={(next) => void choose(next)}
+            trackColor={{ false: colors.borderStrong, true: colors.accent }}
+            thumbColor={colors.surfaceRaised}
+            ios_backgroundColor={colors.borderStrong}
+          />
+        </View>
+      </Panel>
+      {note && <Notice tone="warning">{note}</Notice>}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   phone: { gap: space[1] },
   section: { gap: space[3] },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  flex: { flex: 1, gap: space[1] },
   danger: {
     borderColor: colors.border,
     borderWidth: StyleSheet.hairlineWidth,
