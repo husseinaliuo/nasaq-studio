@@ -52,6 +52,14 @@ describe('the home screen', () => {
     expect(screen.getByDisplayValue(t('homeTemplates.items.coffee.text'))).toBeTruthy();
   });
 
+  it('gives every template its own picture', async () => {
+    await renderRouter(app);
+    for (const id of ['restaurant', 'coffee', 'lesson', 'greeting']) {
+      const picture = await screen.findByTestId(`template-picture-${id}`);
+      expect(picture.props.source).toBeTruthy();
+    }
+  });
+
   it('shows only the templates of the chosen kind', async () => {
     await renderRouter(app);
     const lesson = t('start.tryLabel', { name: t('homeTemplates.items.lesson.name') });

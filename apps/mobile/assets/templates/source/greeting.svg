@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 780">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9F1239"/><stop offset="0.6" stop-color="#780026"/><stop offset="1" stop-color="#4A0018"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF1B8"/><stop offset="0.5" stop-color="#FEB63C"/><stop offset="1" stop-color="#FEB63C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8F5"/><stop offset="1" stop-color="#F1DCCF"/>
+    </linearGradient>
+    <linearGradient id="cake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FDDADC"/><stop offset="1" stop-color="#F3A8B4"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="780" fill="url(#bg)"/>
+  <!-- crescent and stars -->
+  <mask id="moon"><rect width="540" height="780" fill="#fff"/><circle cx="452" cy="104" r="50" fill="#000"/></mask>
+  <circle cx="430" cy="120" r="54" fill="#FEB63C" mask="url(#moon)"/>
+  <g fill="#FFE7A8">
+    <path d="M90 90 l6 14 l15 2 l-11 10 l3 15 l-13 -8 l-13 8 l3 -15 l-11 -10 l15 -2 Z"/>
+    <path d="M300 60 l4 9 l10 1 l-7 7 l2 10 l-9 -5 l-9 5 l2 -10 l-7 -7 l10 -1 Z"/>
+    <circle cx="200" cy="140" r="4"/><circle cx="360" cy="190" r="3"/><circle cx="60" cy="210" r="3"/><circle cx="490" cy="230" r="4"/>
+  </g>
+  <!-- string of lights -->
+  <path d="M0 250 C140 310 400 310 540 250" fill="none" stroke="#3A0012" stroke-width="3"/>
+  <g>
+    <circle cx="60" cy="276" r="22" fill="url(#lamp)"/><circle cx="60" cy="276" r="8" fill="#FFE7A8"/>
+    <circle cx="150" cy="294" r="22" fill="url(#lamp)"/><circle cx="150" cy="294" r="8" fill="#FFE7A8"/>
+    <circle cx="240" cy="302" r="22" fill="url(#lamp)"/><circle cx="240" cy="302" r="8" fill="#FFE7A8"/>
+    <circle cx="330" cy="300" r="22" fill="url(#lamp)"/><circle cx="330" cy="300" r="8" fill="#FFE7A8"/>
+    <circle cx="420" cy="290" r="22" fill="url(#lamp)"/><circle cx="420" cy="290" r="8" fill="#FFE7A8"/>
+    <circle cx="500" cy="270" r="22" fill="url(#lamp)"/><circle cx="500" cy="270" r="8" fill="#FFE7A8"/>
+  </g>
+  <!-- hanging lanterns -->
+  <g>
+    <path d="M110 0 V150" stroke="#FEB63C" stroke-width="3"/>
+    <path d="M90 150 h40 l10 20 l-10 70 h-40 l-10 -70 Z" fill="#FEB63C"/>
+    <path d="M98 172 h24 l-4 56 h-16 Z" fill="#FFF1B8"/>
+    <path d="M96 240 h28 l-14 22 Z" fill="#C97F0E"/>
+    <path d="M410 0 V170" stroke="#FEB63C" stroke-width="3"/>
+    <path d="M394 170 h32 l8 16 l-8 56 h-32 l-8 -56 Z" fill="#FEB63C"/>
+    <path d="M400 188 h20 l-3 44 h-14 Z" fill="#FFF1B8"/>
+    <path d="M398 242 h24 l-12 18 Z" fill="#C97F0E"/>
+  </g>
+  <!-- table -->
+  <path d="M0 520 H540 V780 H0 Z" fill="url(#cloth)"/>
+  <path d="M0 520 H540" stroke="#E0BEC1" stroke-width="4"/>
+  <g fill="#FDDADC" opacity="0.6"><circle cx="40" cy="600" r="6"/><circle cx="120" cy="700" r="6"/><circle cx="480" cy="620" r="6"/><circle cx="420" cy="740" r="6"/><circle cx="260" cy="760" r="6"/></g>
+  <!-- flowers vase -->
+  <g>
+    <path d="M70 560 C60 520 74 490 92 480 L116 480 C134 490 148 520 138 560 C130 590 78 590 70 560 Z" fill="#1F5C4A"/>
+    <path d="M94 480 C90 420 70 380 56 360 M104 480 C104 410 110 370 120 340 M112 480 C124 430 150 400 168 386" stroke="#3E8E5A" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <g><circle cx="56" cy="352" r="22" fill="#F3A8B4"/><circle cx="56" cy="352" r="9" fill="#FEB63C"/></g>
+    <g><circle cx="120" cy="330" r="24" fill="#FFFFFF"/><circle cx="120" cy="330" r="10" fill="#FEB63C"/></g>
+    <g><circle cx="170" cy="380" r="20" fill="#E85D75"/><circle cx="170" cy="380" r="8" fill="#FFE7A8"/></g>
+  </g>
+  <!-- cake -->
+  <g>
+    <ellipse cx="300" cy="610" rx="130" ry="24" fill="#C9A99B" opacity="0.6"/>
+    <ellipse cx="300" cy="600" rx="124" ry="22" fill="#FFFFFF"/>
+    <rect x="200" y="510" width="200" height="90" rx="14" fill="url(#cake)"/>
+    <path d="M200 534 C220 550 240 520 260 540 C280 556 300 522 320 542 C340 558 360 522 380 540 C392 550 400 538 400 534 V524 H200 Z" fill="#FFFFFF"/>
+    <rect x="230" y="440" width="140" height="72" rx="12" fill="#FDDADC"/>
+    <path d="M230 460 C250 474 270 448 290 466 C310 480 330 448 350 466 C360 474 370 462 370 458 V452 H230 Z" fill="#FFFFFF"/>
+    <g fill="#780026"><circle cx="250" cy="580" r="6"/><circle cx="300" cy="586" r="6"/><circle cx="350" cy="580" r="6"/></g>
+    <rect x="296" y="404" width="8" height="38" rx="3" fill="#FEB63C"/>
+    <path d="M300 382 C292 394 294 402 300 404 C306 402 308 394 300 382 Z" fill="#FFE7A8"/>
+  </g>
+  <!-- kleicha plate -->
+  <g>
+    <ellipse cx="460" cy="640" rx="68" ry="18" fill="#FFFFFF"/>
+    <g fill="#D9A06A"><circle cx="440" cy="626" r="16"/><circle cx="476" cy="624" r="16"/><circle cx="458" cy="610" r="15"/></g>
+    <g stroke="#A86B38" stroke-width="3" fill="none"><path d="M432 626 a8 8 0 1 1 16 0"/><path d="M468 624 a8 8 0 1 1 16 0"/></g>
+  </g>
+  <!-- confetti -->
+  <g opacity="0.9">
+    <rect x="180" y="360" width="10" height="16" rx="2" fill="#FEB63C" transform="rotate(25 185 368)"/>
+    <rect x="380" y="380" width="10" height="16" rx="2" fill="#FDDADC" transform="rotate(-30 385 388)"/>
+    <rect x="470" y="420" width="10" height="16" rx="2" fill="#FEB63C" transform="rotate(40 475 428)"/>
+    <rect x="30" y="440" width="10" height="16" rx="2" fill="#FFFFFF" transform="rotate(-20 35 448)"/>
+    <circle cx="250" cy="380" r="5" fill="#FFFFFF"/><circle cx="440" cy="470" r="5" fill="#FDDADC"/>
+  </g>
+</svg>

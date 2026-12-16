@@ -2,16 +2,22 @@ import { t, type MessageKey } from '@nasaq/i18n';
 import { Link, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
+  type ImageSourcePropType,
   type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
-import { AppText, Button, Chip, Icon, LinkRow, Notice, Panel, type IconName } from '@/components';
+import { AppText, Button, Chip, Icon, LinkRow, Notice, Panel } from '@/components';
 import { useCredits } from '@/credits';
+import coffeePicture from '../../../assets/templates/coffee.jpg';
+import greetingPicture from '../../../assets/templates/greeting.jpg';
+import lessonPicture from '../../../assets/templates/lesson.jpg';
+import restaurantPicture from '../../../assets/templates/restaurant.jpg';
 import { AppHeader } from '@/chrome';
 import { ProjectRow, useProjects } from '@/projects';
 import { colors, fontSize, fonts, radius, shadow, space } from '@/theme';
@@ -19,12 +25,23 @@ import { colors, fontSize, fonts, radius, shadow, space } from '@/theme';
 type Category = 'reels' | 'ads' | 'edu' | 'events';
 type TemplateId = 'restaurant' | 'coffee' | 'lesson' | 'greeting';
 
-/** The ready templates on the home screen. "Try" puts its scenario in the box, to edit. */
-const TEMPLATES: { id: TemplateId; category: Category; icon: IconName; tint: string }[] = [
-  { id: 'restaurant', category: 'ads', icon: 'restaurant', tint: colors.accentSoft },
-  { id: 'coffee', category: 'reels', icon: 'local-cafe', tint: colors.warningSoft },
-  { id: 'lesson', category: 'edu', icon: 'school', tint: colors.successSoft },
-  { id: 'greeting', category: 'events', icon: 'celebration', tint: colors.surfaceContainer },
+/**
+ * The ready templates on the home screen. "Try" puts its scenario in the box, to edit. Each
+ * picture was drawn for its template; the drawings are in assets/templates/source.
+ */
+const TEMPLATES: { id: TemplateId; category: Category; picture: ImageSourcePropType }[] = [
+  {
+    id: 'restaurant',
+    category: 'ads',
+    picture: restaurantPicture,
+  },
+  { id: 'coffee', category: 'reels', picture: coffeePicture },
+  { id: 'lesson', category: 'edu', picture: lessonPicture },
+  {
+    id: 'greeting',
+    category: 'events',
+    picture: greetingPicture,
+  },
 ];
 const FILTERS = ['all', 'reels', 'ads', 'edu', 'events'] as const;
 const IDEAS = ['one', 'two', 'three'] as const;
@@ -173,14 +190,12 @@ export default function StartScreen() {
 function TemplateCard({
   id,
   category,
-  icon,
-  tint,
+  picture,
   onTry,
 }: {
   id: TemplateId;
   category: Category;
-  icon: IconName;
-  tint: string;
+  picture: ImageSourcePropType;
   onTry: () => void;
 }) {
   const key = (k: 'name' | 'length') => `homeTemplates.items.${id}.${k}` as MessageKey;
@@ -192,8 +207,14 @@ function TemplateCard({
       onPress={onTry}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
-      <View style={[styles.thumb, { backgroundColor: tint }]}>
-        <Icon name={icon} size={44} color={colors.accent} />
+      <View style={styles.thumb}>
+        <Image
+          source={picture}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFill}
+          accessibilityIgnoresInvertColors
+          testID={`template-picture-${id}`}
+        />
         <View style={styles.length}>
           <AppText variant="mono" style={styles.lengthText}>
             {t(key('length'))}
@@ -290,8 +311,7 @@ const styles = StyleSheet.create({
     aspectRatio: 9 / 13,
     maxHeight: 192,
     borderRadius: radius.control,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.surfaceContainer,
     overflow: 'hidden',
   },
   length: {
