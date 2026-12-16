@@ -21,6 +21,7 @@ import type { ApiError } from '../../shared/health';
 import { spendView, stagingGateway } from '../budget';
 import { safeEqual, type Secrets } from '../security';
 import { dialectTest } from './dialect-test';
+import { createSampleVideoRoutes } from './sample-video';
 import { sceneTest } from './scene-test';
 
 export { safeEqual, type Secrets } from '../security';
@@ -215,6 +216,9 @@ internal.route('/dialect-test', dialectTest);
 
 /** The connected-scene test: write, draw both people, then one multi-shot request per model. */
 internal.route('/scene-test', sceneTest);
+
+// Short sample videos for the app's template cards, made as the owner (staging only).
+internal.route('/sample-video', createSampleVideoRoutes());
 
 /**
  * Free: asks Higgsfield's estimate for any path and body, to learn prices and check paths

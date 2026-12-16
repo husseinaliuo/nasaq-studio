@@ -242,9 +242,6 @@ function TemplateCard({
         </View>
       </View>
       <View style={styles.cardText}>
-        <AppText style={styles.cardName} numberOfLines={2}>
-          {name}
-        </AppText>
         <AppText variant="meta" style={styles.cardMeta} numberOfLines={1}>
           {t('homeTemplates.meta', { category: t(`homeTemplates.categories.${category}`) })}
         </AppText>
@@ -391,16 +388,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: space[2],
-    gap: space[2],
+    overflow: 'hidden',
     ...shadow,
   },
   cardPressed: { backgroundColor: colors.surfaceHigh },
   thumb: {
     width: '100%',
     aspectRatio: 9 / 13,
-    maxHeight: 192,
-    borderRadius: radius.control,
     backgroundColor: colors.surfaceContainer,
     overflow: 'hidden',
   },
@@ -414,8 +408,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inverseSurface,
   },
   lengthText: { color: colors.inverseInk, fontSize: 11, lineHeight: 14 },
-  cardText: { paddingHorizontal: space[1], paddingBottom: space[1], gap: space[1], flex: 1 },
-  cardName: { fontFamily: fonts.medium, fontSize: fontSize.sm, lineHeight: 22 },
+  cardText: { paddingHorizontal: space[3], paddingVertical: space[2], gap: space[1] },
   cardMeta: { color: colors.inkMuted },
   try: { flexDirection: 'row', alignItems: 'center', gap: space[1], paddingTop: space[1] },
   hidden: { opacity: 0 },
