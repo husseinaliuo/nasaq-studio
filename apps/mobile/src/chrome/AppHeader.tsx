@@ -1,14 +1,16 @@
 import { t } from '@nasaq/i18n';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon } from '@/components';
 import { useCredits } from '@/credits';
 import { colors, radius, space, touchTarget } from '@/theme';
+import sunMark from '../../assets/images/header-mark.png';
 
 /**
- * The header of the main places: the crimson mark and the name on one side; on the other, the
- * credit balance in a saffron pill (opens the credits) and the account button.
+ * The header of the main places: Utu's sun mark and the name on one side; on the other, the
+ * credit balance in a saffron pill (opens the credits) and the account button. The mark is the
+ * icon without its rays, like the web favicon: at 36 points the rays would only blur.
  */
 export function AppHeader() {
   const router = useRouter();
@@ -18,9 +20,7 @@ export function AppHeader() {
   return (
     <View style={[styles.header, { paddingTop: insets.top + space[3] }]}>
       <View style={styles.brand}>
-        <View style={styles.mark}>
-          <Icon name="movie-edit" size={20} color={colors.onAccent} />
-        </View>
+        <Image source={sunMark} style={styles.mark} accessibilityIgnoresInvertColors />
         <View>
           <AppText variant="heading" accessibilityRole="header" style={styles.name}>
             {t('start.wordmark')}
@@ -72,14 +72,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
-  mark: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // The picture has its own rounded corners.
+  mark: { width: 36, height: 36 },
   name: { fontSize: 18, lineHeight: 28 },
   tagline: { color: colors.inkMuted },
   side: { flexDirection: 'row', alignItems: 'center', gap: space[2] },

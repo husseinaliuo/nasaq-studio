@@ -40,8 +40,8 @@ const googleServicesFile =
   (existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
 // From the "Saffron & Crimson" tokens (packages/ui): crimson behind the icon and the splash,
-// and the cream page colour for the window behind the app.
-const BRAND = { mark: '#780026', surface: '#fff8f5' } as const;
+// and the ivory page colour for the window behind the app.
+const BRAND = { mark: '#780026', surface: '#f8f5ee' } as const;
 
 const variant = (process.env.APP_VARIANT ?? 'development') as Variant;
 if (!['development', 'preview', 'production'].includes(variant)) {

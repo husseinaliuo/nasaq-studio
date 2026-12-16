@@ -1,7 +1,9 @@
 /*
- * Nasaq design tokens: "Saffron & Crimson".
- * A warm light studio: cream pages, white cards, deep crimson for what you can press,
- * and saffron for credits and highlights. Script lines sit on white paper.
+ * Nasaq design tokens: "Saffron & Crimson" on ivory.
+ * A warm light studio: ivory pages, white cards, deep crimson for what you can press,
+ * and saffron for credits and highlights, like the gold of Utu's sun. The page, the lines and
+ * the greys share the ivory's warm hue, so crimson is the only red on the screen (the owner's
+ * choice, 16 December 2026). Script lines sit on white paper.
  * Every pair of text and background colour here passes WCAG AA (4.5:1) or better;
  * scripts/check-contrast.mjs checks them.
  */
@@ -9,17 +11,17 @@
   color-scheme: light;
 
   /* Colour: L0 page, L1 cards and lists, L2 fields and chips on a card */
-  --color-surface: #fff8f5;
+  --color-surface: #f8f5ee;
   --color-surface-raised: #ffffff;
-  --color-surface-high: #fff1e9;
-  --color-surface-container: #faebe2;
-  --color-surface-container-high: #f4e5dd;
-  --color-surface-dim: #e6d7cf;
+  --color-surface-high: #f3eee4;
+  --color-surface-container: #ece5d8;
+  --color-surface-container-high: #e5ddce;
+  --color-surface-dim: #d8cebc;
   --color-ink: #211a15;
-  --color-ink-muted: #594143;
-  --color-ink-subtle: #75595b;
-  --color-border: #e0bec1;
-  --color-border-strong: #8c7072;
+  --color-ink-muted: #52463b;
+  --color-ink-subtle: #6a5f53;
+  --color-border: #dcd2c0;
+  --color-border-strong: #817769;
   --color-accent: #780026;
   --color-accent-strong: #9f1239;
   --color-accent-soft: #fddadc;
@@ -29,10 +31,10 @@
   --color-on-secondary-container: #442c00;
   --color-tertiary: #004231;
   --color-inverse-surface: #372f29;
-  --color-inverse-ink: #fdeee5;
+  --color-inverse-ink: #f8f5ee;
   --color-paper: #ffffff;
   --color-paper-ink: #211a15;
-  --color-paper-muted: #594143;
+  --color-paper-muted: #52463b;
   --color-paper-warn: #93000a;
   --color-success: #1b6a52;
   --color-success-soft: #d9f2e6;
@@ -78,8 +80,8 @@
   --radius-pill: 999px;
   --border-width: 1px;
 
-  /* Elevation: a hairline first, then a soft warm shadow */
-  --shadow-float: 0 2px 8px rgb(120 0 38 / 0.06);
+  /* Elevation: a hairline first, then a soft shadow in the ink's warm brown */
+  --shadow-float: 0 2px 8px rgb(33 26 21 / 0.06);
 
   /* Touch: big enough for a thumb */
   --touch-target: 48px;

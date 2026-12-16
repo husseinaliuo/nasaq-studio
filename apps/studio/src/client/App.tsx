@@ -31,6 +31,7 @@ export function App() {
       <header className="app-header">
         <div className="app-header__bar">
           <a href="/" onClick={onLinkClick} className="app-header__name">
+            <img src="/favicon.svg" alt="" width={28} height={28} className="app-header__mark" />
             {t('app.name')}
           </a>
           <nav className="app-header__nav">

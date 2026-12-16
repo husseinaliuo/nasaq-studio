@@ -13,4 +13,14 @@ describe('index.html', () => {
     expect(html).toContain('<title>%APP_NAME%</title>');
     expect(html).not.toMatch(/[\u0600-\u06FF]/);
   });
+
+  it("colours the phone browser's bar like the header under it", () => {
+    const tokens = readFileSync(
+      new URL('../../../../packages/ui/src/styles/tokens.css', import.meta.url),
+      'utf8',
+    );
+    const header = tokens.match(/--color-surface-raised:\s*(#[0-9a-f]{6})\b/i)?.[1];
+    expect(header).toBeDefined();
+    expect(html).toContain(`<meta name="theme-color" content="${header}" />`);
+  });
 });

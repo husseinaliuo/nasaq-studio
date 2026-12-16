@@ -1,21 +1,21 @@
 /*
- * The design system's tokens for the native app: "Saffron & Crimson". They mirror
+ * The design system's tokens for the native app: "Saffron & Crimson" on ivory. They mirror
  * packages/ui/src/styles/tokens.css (the web app's source of truth); tokens.test.ts fails if a
  * colour drifts from it.
  */
 
 export const colors = {
-  surface: '#fff8f5',
+  surface: '#f8f5ee',
   surfaceRaised: '#ffffff',
-  surfaceHigh: '#fff1e9',
-  surfaceContainer: '#faebe2',
-  surfaceContainerHigh: '#f4e5dd',
-  surfaceDim: '#e6d7cf',
+  surfaceHigh: '#f3eee4',
+  surfaceContainer: '#ece5d8',
+  surfaceContainerHigh: '#e5ddce',
+  surfaceDim: '#d8cebc',
   ink: '#211a15',
-  inkMuted: '#594143',
-  inkSubtle: '#75595b',
-  border: '#e0bec1',
-  borderStrong: '#8c7072',
+  inkMuted: '#52463b',
+  inkSubtle: '#6a5f53',
+  border: '#dcd2c0',
+  borderStrong: '#817769',
   accent: '#780026',
   accentStrong: '#9f1239',
   accentSoft: '#fddadc',
@@ -25,10 +25,10 @@ export const colors = {
   onSecondaryContainer: '#442c00',
   tertiary: '#004231',
   inverseSurface: '#372f29',
-  inverseInk: '#fdeee5',
+  inverseInk: '#f8f5ee',
   paper: '#ffffff',
   paperInk: '#211a15',
-  paperMuted: '#594143',
+  paperMuted: '#52463b',
   paperWarn: '#93000a',
   success: '#1b6a52',
   successSoft: '#d9f2e6',
@@ -67,9 +67,9 @@ export const fonts = {
   mono: 'JetBrainsMono_500Medium',
 } as const;
 
-/** Soft warm shadow for raised cards: a hairline border first, then this. */
+/** Soft shadow in the ink's warm brown for raised cards: a hairline border first, then this. */
 export const shadow = {
-  shadowColor: '#780026',
+  shadowColor: '#211a15',
   shadowOpacity: 0.06,
   shadowRadius: 8,
   shadowOffset: { width: 0, height: 2 },
