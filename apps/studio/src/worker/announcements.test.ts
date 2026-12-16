@@ -27,12 +27,18 @@ interface ExpoMessage {
 
 let db: SqlDatabase;
 let requests: ExpoMessage[][];
+/** The Authorization header of each request to Expo. */
+let authorizations: (string | null)[];
+/** Worker secrets beyond sign-in, such as EXPO_ACCESS_TOKEN. */
+let secrets: Record<string, string>;
 /** What the fake Expo answers for one message; 'ok' unless a test says otherwise. */
 let answer: (message: ExpoMessage) => { status: string; details?: { error: string } } | 'down';
 
 beforeEach(async () => {
   db = await sqliteDatabase(await appMigrations());
   requests = [];
+  authorizations = [];
+  secrets = {};
   answer = () => ({ status: 'ok' });
 });
 
@@ -40,12 +46,14 @@ const expo = (async (url: string, init: RequestInit) => {
   expect(url).toBe(EXPO_PUSH_URL);
   const body = JSON.parse(init.body as string) as ExpoMessage[];
   requests.push(body);
+  authorizations.push(new Headers(init.headers).get('authorization'));
   const answers = body.map((m) => answer(m));
   if (answers.includes('down')) return new Response('down', { status: 503 });
   return Response.json({ data: answers });
 }) as unknown as typeof fetch;
 
-const env = () => ({ DB: db, APP_ENV: 'staging', AUTH_SECRET: SECRET }) as unknown as Env;
+const env = () =>
+  ({ DB: db, APP_ENV: 'staging', AUTH_SECRET: SECRET, ...secrets }) as unknown as Env;
 const sender = new MemoryOtpSender();
 
 function app() {
@@ -324,5 +332,29 @@ describe('notifications from the team', () => {
     const sent = await send(a, admin, message());
     expect(sent.body.announcement).toMatchObject({ phones: 152, accepted: 152 });
     expect(requests.map((r) => r.length)).toEqual([100, 52]);
+    // No EXPO_ACCESS_TOKEN set: the requests go without one.
+    expect(authorizations).toEqual([null, null]);
+  });
+
+  it("sends the Expo robot's access token with every request when it is set", async () => {
+    secrets = { EXPO_ACCESS_TOKEN: 'robot-token-0123456789' };
+    const { a, admin } = await team();
+    const user = await db
+      .prepare("SELECT id FROM users WHERE phone = '9647701234567'")
+      .first<{ id: string }>();
+    for (let i = 0; i < 120; i += 1) {
+      await db
+        .prepare(
+          "INSERT INTO push_tokens (token, user_id, platform, created_at, updated_at) VALUES (?1, ?2, 'android', 'x', 'x')",
+        )
+        .bind(phoneToken(`robot${i}`), user!.id)
+        .run();
+    }
+    const sent = await send(a, admin, message());
+    expect(sent.body.announcement).toMatchObject({ phones: 122, accepted: 122 });
+    expect(authorizations).toEqual([
+      'Bearer robot-token-0123456789',
+      'Bearer robot-token-0123456789',
+    ]);
   });
 });
