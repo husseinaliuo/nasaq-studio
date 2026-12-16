@@ -18,7 +18,9 @@ import { AppText, Button, Chip, Icon, LinkRow, Notice, Panel } from '@/component
 import { useCredits } from '@/credits';
 import coffeeClip from '../../../assets/templates/coffee.mp4';
 import coffeePicture from '../../../assets/templates/coffee.jpg';
+import greetingClip from '../../../assets/templates/greeting.mp4';
 import greetingPicture from '../../../assets/templates/greeting.jpg';
+import lessonClip from '../../../assets/templates/lesson.mp4';
 import lessonPicture from '../../../assets/templates/lesson.jpg';
 import restaurantClip from '../../../assets/templates/restaurant.mp4';
 import restaurantPicture from '../../../assets/templates/restaurant.jpg';
@@ -31,21 +33,21 @@ type Category = 'reels' | 'ads' | 'edu' | 'events';
 type TemplateId = 'restaurant' | 'coffee' | 'lesson' | 'greeting';
 
 /**
- * The ready templates on the home screen. "Try" puts its scenario in the box, to edit. A
- * template with a clip plays it, muted and looping, in its card: a few seconds cut from a real
- * video made in the app. Its picture is the clip's first frame, shown until the clip plays. The
- * others show a picture drawn for them; the drawings are in assets/templates/source.
+ * The ready templates on the home screen. "Try" puts its scenario in the box, to edit. Each
+ * card plays its clip, muted and looping, over the whole card: a few seconds cut from a real
+ * video made in the app from that template's scenario. Its picture is the clip's first frame,
+ * shown until the clip plays.
  */
 const TEMPLATES: {
   id: TemplateId;
   category: Category;
   picture: ImageSourcePropType;
-  clip?: number;
+  clip: number;
 }[] = [
   { id: 'restaurant', category: 'ads', picture: restaurantPicture, clip: restaurantClip },
   { id: 'coffee', category: 'reels', picture: coffeePicture, clip: coffeeClip },
-  { id: 'lesson', category: 'edu', picture: lessonPicture },
-  { id: 'greeting', category: 'events', picture: greetingPicture },
+  { id: 'lesson', category: 'edu', picture: lessonPicture, clip: lessonClip },
+  { id: 'greeting', category: 'events', picture: greetingPicture, clip: greetingClip },
 ];
 const FILTERS = ['all', 'reels', 'ads', 'edu', 'events'] as const;
 const IDEAS = ['one', 'two', 'three'] as const;
@@ -213,7 +215,7 @@ function TemplateCard({
   id: TemplateId;
   category: Category;
   picture: ImageSourcePropType;
-  clip?: number;
+  clip: number;
   moving: boolean;
   onTry: () => void;
 }) {
@@ -234,7 +236,7 @@ function TemplateCard({
           accessibilityIgnoresInvertColors
           testID={`template-picture-${id}`}
         />
-        {clip !== undefined && <TemplateClip id={id} clip={clip} playing={moving} />}
+        <TemplateClip id={id} clip={clip} playing={moving} />
         <View style={styles.length}>
           <AppText variant="mono" style={styles.lengthText}>
             {t(key('length'))}

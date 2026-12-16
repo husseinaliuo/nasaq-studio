@@ -76,17 +76,14 @@ describe('the home screen', () => {
     }
   });
 
-  it('plays real clips, muted and looping, in the restaurant and tea cards', async () => {
+  it('plays a real clip, muted and looping, in every card', async () => {
     await renderRouter(app);
-    const clips = ['restaurant', 'coffee'];
+    const clips = ['restaurant', 'coffee', 'lesson', 'greeting'];
     for (const id of clips)
       expect(await screen.findByTestId(`template-video-${id}`, HIDDEN)).toBeTruthy();
-    for (const id of ['lesson', 'greeting']) {
-      expect(screen.queryByTestId(`template-video-${id}`, HIDDEN)).toBeNull();
-    }
 
     const players = playersMade();
-    expect(players).toHaveLength(2);
+    expect(players).toHaveLength(4);
     for (const p of players) {
       expect(p.loop).toBe(true);
       expect(p.muted).toBe(true);
