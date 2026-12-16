@@ -7,7 +7,7 @@ on:
     branches: [run/template-clips]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   fetch:
@@ -32,8 +32,16 @@ jobs:
             pnpm exec wrangler r2 object get "nasaq-media-staging/videos/$id.mp4" --remote --file "$GITHUB_WORKSPACE/clips/$id.mp4"
           done
           ls -la "$GITHUB_WORKSPACE/clips"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: clips
-          path: clips/
-          retention-days: 1
+      - name: Make small muted copies and push them to this branch
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p small
+          for f in clips/*.mp4; do
+            ffmpeg -v error -i "$f" -an -vf scale=360:-2 -c:v libx264 -crf 30 -preset slow -movflags +faststart "small/$(basename "$f")"
+          done
+          ls -la small
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add small
+          git commit -m "Small muted copies of three staging videos"
+          git push
