@@ -38,10 +38,17 @@ export type GenerationFailure =
   /** Our side broke. */
   | 'internal';
 
+/** A video's shape: tall like a phone (reels), square, or wide like a screen. */
+export const ASPECT_RATIOS = ['9:16', '1:1', '16:9'] as const;
+export type AspectRatio = (typeof ASPECT_RATIOS)[number];
+
 export interface GenerationView {
   id: string;
   projectId: string;
   tier: TierId;
+  aspectRatio: AspectRatio;
+  /** How long it was made to be, in seconds (all its parts together). */
+  seconds: number;
   status: GenerationStatus;
   /** Held while it runs; charged when it is done; given back when it fails. */
   credits: number;
@@ -89,4 +96,18 @@ export const REPORT_NOTE_MAX = 500;
 
 export interface ReportResponse {
   report: { id: string; status: 'open' | 'reviewed' };
+}
+
+/** "My videos" shows at most this many, newest first. */
+export const VIDEO_LIST_LIMIT = 100;
+
+/** One of the user's videos in "my videos": the video and the title of its scenario. */
+export interface VideoListItem {
+  generation: GenerationView;
+  title?: string;
+}
+
+/** GET /api/generations */
+export interface VideoListResponse {
+  videos: VideoListItem[];
 }

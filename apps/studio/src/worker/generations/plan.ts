@@ -1,5 +1,11 @@
 import { PRICING, type Pricing, type TierId } from '@nasaq/api';
-import type { DialectProfile, Scenario, SceneOptions, SceneReferences } from '@nasaq/scenario';
+import type {
+  DialectProfile,
+  FrameShape,
+  Scenario,
+  SceneOptions,
+  SceneReferences,
+} from '@nasaq/scenario';
 import {
   frameSources,
   sceneImagePrompt,
@@ -55,6 +61,8 @@ export interface GenerationPlan {
   imageModel: string;
   videoModel: string;
   resolution: Pricing['tiers'][number]['resolution'];
+  /** The frame's shape every part is drawn and made at. */
+  aspectRatio: FrameShape;
   /** All the parts together. */
   seconds: number;
   imagePrompt: string;
@@ -92,7 +100,7 @@ function planPart(
     frameFrom,
     imageModel: referenceUrls.length > 0 ? pricing.photoImageModel : pricing.imageModel,
     seconds: videoSeconds(videoModel, scenario),
-    imagePrompt: sceneImagePrompt(scenario, refs),
+    imagePrompt: sceneImagePrompt(scenario, refs, options.aspectRatio),
     videoPrompt: scenePrompt(scenario, dialect, {
       ...options,
       ...(withPhoto.length > 0 ? { fromPhoto: withPhoto.map((c) => c.id) } : {}),
@@ -121,6 +129,7 @@ export function planGeneration(
     imageModel: first.imageModel,
     videoModel: tier.videoModel,
     resolution: tier.resolution,
+    aspectRatio: options.aspectRatio ?? '9:16',
     seconds: parts.reduce((sum, p) => sum + p.seconds, 0),
     imagePrompt: first.imagePrompt,
     videoPrompt: first.videoPrompt,

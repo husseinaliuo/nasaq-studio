@@ -25,6 +25,7 @@ import {
 import { enablePush } from '@/push';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, radius, space, touchTarget } from '@/theme';
+import { pickShape, ShapePicker, usePickedShape } from '@/video';
 
 type Load =
   | { status: 'loading' }
@@ -56,6 +57,7 @@ export default function ProjectScreen() {
   const [saved, setSaved] = useState(false);
   const [tier, setTier] = useState<TierId | null>(null);
   const [music, setMusic] = useState(false);
+  const shape = usePickedShape();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
@@ -111,7 +113,7 @@ export default function ProjectScreen() {
     if (!project || starting) return;
     setStarting(true);
     setStartError(null);
-    const r = await api.projects.generate(project.id, chosen.id, { music });
+    const r = await api.projects.generate(project.id, chosen.id, { music, aspectRatio: shape });
     setStarting(false);
     if (r.ok) {
       // The phone asks once whether it may say when the video is ready.
@@ -265,6 +267,13 @@ export default function ProjectScreen() {
             ))}
           </Panel>
           <AppText variant="small">{t('project.balance', { count: balance })}</AppText>
+          <View style={styles.music}>
+            <AppText variant="label">{t('shapes.title')}</AppText>
+            <AppText variant="small" tone="muted">
+              {t('shapes.hint')}
+            </AppText>
+            <ShapePicker value={shape} onChange={pickShape} disabled={starting} />
+          </View>
           <View style={styles.music}>
             <AppText variant="label">{t('project.music.label')}</AppText>
             <AppText variant="small" tone="muted">

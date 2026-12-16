@@ -1,14 +1,13 @@
 import { isActiveGeneration, type GenerationStatus, type GenerationView } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Chip, Icon, Notice, Panel, Screen } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, radius, space } from '@/theme';
-import { VideoPlayer } from '@/video';
+import { fetchVideo, shapeOf, VideoPlayer } from '@/video';
 
 /** How often the screen asks where the video is, while it is being made. */
 export const POLL_MS = 4000;
@@ -95,13 +94,24 @@ export default function GenerationScreen() {
         <AppText variant="title" accessibilityRole="header">
           {t('generation.done')}
         </AppText>
-        <VideoPlayer urls={g.partUrls ?? [g.videoUrl]} />
+        <VideoPlayer
+          urls={g.partUrls ?? [g.videoUrl]}
+          aspectRatio={g.aspectRatio}
+          seconds={g.seconds}
+        />
+        <ShareButton id={g.id} url={g.videoUrl} />
         <View style={styles.facts}>
           <Chip icon="auto-awesome" label={t('generation.aiMade')} />
-          <Chip icon="crop-portrait" label={t('start.shape')} mono />
-          <AppText variant="small">{t('generation.charged', { count: g.credits })}</AppText>
+          <Chip icon={shapeOf(g.aspectRatio).icon} label={shapeLabel(g)} />
+          <Chip icon="record-voice-over" label={t('start.dialect')} />
         </View>
-        <ShareButton id={g.id} url={g.videoUrl} />
+        <AppText variant="small">{t('generation.charged', { count: g.credits })}</AppText>
+        <Button
+          label={t('generation.myVideos')}
+          icon="video-library"
+          variant="secondary"
+          onPress={() => router.navigate('/videos')}
+        />
         <Button
           label={t('generation.report')}
           variant="quiet"
@@ -155,21 +165,29 @@ export default function GenerationScreen() {
   );
 }
 
+/** "Tall 9:16": the shape the video was made at. */
+const shapeLabel = (g: GenerationView) => {
+  const shape = shapeOf(g.aspectRatio);
+  return t('shapes.chip', { name: t(`shapes.${shape.key}.name`), ratio: shape.ratio });
+};
+
 /**
- * Saves the video to the phone and opens the share sheet, where they can keep it in their
- * photos or send it on. The link expires, so the file is fetched when they ask.
+ * Opens the share sheet, where they can keep the video on the phone or send it on. The file is
+ * fetched to the phone as soon as the video shows, so the sheet opens at once when they tap.
  */
 function ShareButton({ id, url }: { id: string; url: string }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    // Ahead of the tap. A failure here shows only if they tap and it fails again.
+    fetchVideo(id, url).catch(() => undefined);
+  }, [id, url]);
   const share = async () => {
     setBusy(true);
     setFailed(false);
     try {
-      const file = await File.downloadFileAsync(url, new File(Paths.cache, `nasaq-${id}.mp4`), {
-        idempotent: true,
-      });
-      await Sharing.shareAsync(file.uri, {
+      const uri = await fetchVideo(id, url);
+      await Sharing.shareAsync(uri, {
         mimeType: 'video/mp4',
         UTI: 'public.mpeg-4',
         dialogTitle: t('generation.share'),

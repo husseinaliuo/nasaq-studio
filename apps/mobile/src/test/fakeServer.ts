@@ -10,6 +10,7 @@ import type {
   ProjectStreamEvent,
   ProjectSummary,
   ProjectView,
+  VideoListItem,
 } from '@nasaq/api';
 
 export const USER: AuthUser = { id: 'u1', phone: '0770 123 4567', name: null };
@@ -79,6 +80,8 @@ export const GENERATION: GenerationView = {
   id: 'g1',
   projectId: 'p1',
   tier: 'fast',
+  aspectRatio: '9:16',
+  seconds: 15,
   status: 'queued',
   credits: 14,
   createdAt: '2026-12-15T10:05:00.000Z',
@@ -127,6 +130,8 @@ export interface FakeServer {
   consented: boolean;
   /** The saved characters /api/characters keeps. */
   characters: CharacterView[];
+  /** What GET /api/generations lists: "my videos", newest first. */
+  videos: VideoListItem[];
 }
 
 const json = (body: unknown, status = 200) =>
@@ -146,6 +151,7 @@ export function installFakeServer(): FakeServer {
     paused: false,
     consented: true,
     characters: [],
+    videos: [],
   };
   let made = 0;
   let polls = 0;
@@ -219,6 +225,8 @@ export function installFakeServer(): FakeServer {
         server.project = { ...server.project, generation };
         return json({ generation }, 202);
       }
+      case '/api/generations':
+        return signedIn ? json({ videos: server.videos }) : fail('SIGNED_OUT', 401);
       case `/api/generations/${server.generations[0]?.id}`: {
         if (!signedIn) return fail('SIGNED_OUT', 401);
         const generation = server.generations[Math.min(polls, server.generations.length - 1)]!;

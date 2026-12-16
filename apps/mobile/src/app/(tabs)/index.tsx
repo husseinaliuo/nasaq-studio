@@ -21,6 +21,7 @@ import restaurantPicture from '../../../assets/templates/restaurant.jpg';
 import { AppHeader } from '@/chrome';
 import { ProjectRow, useProjects } from '@/projects';
 import { colors, fontSize, fonts, radius, shadow, space } from '@/theme';
+import { pickShape, ShapePicker, usePickedShape } from '@/video';
 
 type Category = 'reels' | 'ads' | 'edu' | 'events';
 type TemplateId = 'restaurant' | 'coffee' | 'lesson' | 'greeting';
@@ -58,6 +59,7 @@ export default function StartScreen() {
   const [idea, setIdea] = useState(0);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const credits = useCredits();
+  const shape = usePickedShape();
   const list = useProjects();
   const recent = list.status === 'loading' ? [] : (list.projects ?? []).slice(0, RECENT);
   const shown = TEMPLATES.filter((x) => filter === 'all' || x.category === filter);
@@ -122,13 +124,22 @@ export default function StartScreen() {
               textAlignVertical="top"
               style={styles.prompt}
             />
+            <View style={styles.shapes}>
+              <AppText variant="label" style={styles.small}>
+                {t('start.shapeTitle')}
+              </AppText>
+              <ShapePicker value={shape} onChange={pickShape} compact />
+            </View>
             <View style={styles.heroBottom}>
               <View style={styles.chips}>
-                <Chip icon="record-voice-over" label={t('start.dialect')} />
-                <Chip icon="crop-portrait" label={t('start.shape')} mono />
+                <Chip
+                  icon="record-voice-over"
+                  label={t('start.dialect')}
+                  accessibilityLabel={t('start.dialectLabel')}
+                />
               </View>
               <View style={styles.makeWrap}>
-                <Button label={t('start.make')} icon="auto-awesome" onPress={make} />
+                <Button label={t('start.make')} icon="movie-creation" onPress={make} />
               </View>
             </View>
           </View>
@@ -281,6 +292,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     lineHeight: 24,
   },
+  shapes: { gap: space[2] },
   heroBottom: {
     flexDirection: 'row',
     flexWrap: 'wrap',

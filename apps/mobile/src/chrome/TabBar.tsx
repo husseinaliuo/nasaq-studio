@@ -6,21 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon, type IconName } from '@/components';
 import { colors, radius, shadow, space, touchTarget } from '@/theme';
 
-/** The two places in the bar, and the one action between them. */
+/** The places in the bar, and the one action among them. */
 const PLACES: Record<string, { label: () => string; icon: IconName }> = {
   index: { label: () => t('tabs.home'), icon: 'home' },
-  library: { label: () => t('tabs.library'), icon: 'video-library' },
+  videos: { label: () => t('tabs.videos'), icon: 'video-library' },
+  library: { label: () => t('tabs.library'), icon: 'description' },
 };
 
 /**
- * The bottom bar from the design: Home, a crimson "Create" pill in the middle that opens a new
- * video, and My projects. The tab you are on is crimson; the other is muted.
+ * The bottom bar: Home and My videos, a crimson "Create" pill that opens a new video, and My
+ * projects. The tab you are on is crimson; the others are muted.
  */
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const current = state.routes[state.index]?.name;
-  const place = (name: 'index' | 'library') => {
+  const place = (name: 'index' | 'videos' | 'library') => {
     const route = state.routes.find((r) => r.name === name);
     if (!route) return null;
     const on = current === name;
@@ -51,6 +52,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[2]) }]}
     >
       {place('index')}
+      {place('videos')}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('tabs.create')}
@@ -73,26 +75,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingTop: space[2],
-    paddingHorizontal: space[5],
+    paddingHorizontal: space[2],
     backgroundColor: colors.surfaceRaised,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   place: {
-    minWidth: touchTarget + 16,
+    minWidth: touchTarget + 8,
     minHeight: touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    paddingHorizontal: space[3],
+    paddingHorizontal: space[2],
   },
   placeLabel: { fontSize: 11, lineHeight: 14 },
   create: {
     minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    paddingHorizontal: space[5],
+    gap: space[1],
+    paddingHorizontal: space[4],
     borderRadius: radius.pill,
     backgroundColor: colors.accent,
     ...shadow,
