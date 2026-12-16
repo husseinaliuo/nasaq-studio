@@ -1,8 +1,10 @@
 /*
- * Self-hosted, open-licence (OFL) Arabic fonts. Each file covers only the Arabic or
- * Latin range it needs (unicode-range), so a phone downloads just what a page uses.
+ * Self-hosted, open-licence (OFL) fonts from the 16 Dec design: Almarai for body text,
+ * Changa for headings, JetBrains Mono for times and sizes. Each file covers only the
+ * Arabic or Latin range it needs (unicode-range), so a phone downloads just what a page uses.
  */
-@import '@fontsource/vazirmatn/400.css';
-@import '@fontsource/vazirmatn/500.css';
-@import '@fontsource/vazirmatn/600.css';
-@import '@fontsource/markazi-text/600.css';
+@import '@fontsource/almarai/400.css';
+@import '@fontsource/almarai/700.css';
+@import '@fontsource/changa/600.css';
+@import '@fontsource/changa/700.css';
+@import '@fontsource/jetbrains-mono/500.css';

@@ -38,8 +38,16 @@ export function Screen({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: space[5], paddingVertical: space[5] },
+  content: { flexGrow: 1, paddingHorizontal: space[4], paddingVertical: space[5] },
   // 38rem, the reading measure of the web app.
   column: { width: '100%', maxWidth: 608, alignSelf: 'center', gap: space[5] },
-  footer: { paddingHorizontal: space[5], paddingBottom: space[4], gap: space[3] },
+  footer: {
+    paddingHorizontal: space[4],
+    paddingTop: space[3],
+    paddingBottom: space[4],
+    gap: space[3],
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
 });

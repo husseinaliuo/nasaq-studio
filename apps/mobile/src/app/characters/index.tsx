@@ -48,6 +48,7 @@ export default function CharactersScreen() {
             {characters.map((c) => (
               <LinkRow
                 key={c.id}
+                icon={c.hasLook ? 'face' : 'person-outline'}
                 label={c.name}
                 meta={t(c.hasLook ? 'characters.rowDrawn' : 'characters.row', {
                   style: t(`characters.styles.${c.style}`),

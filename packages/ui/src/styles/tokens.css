@@ -1,42 +1,52 @@
 /*
- * Nasaq design tokens.
- * A dark, quiet studio: near-black layers, warm off-white text, and one saffron accent
- * that marks what you can press. Script lines sit on paper, like a printed screenplay.
+ * Nasaq design tokens: "Saffron & Crimson".
+ * A warm light studio: cream pages, white cards, deep crimson for what you can press,
+ * and saffron for credits and highlights. Script lines sit on white paper.
  * Every pair of text and background colour here passes WCAG AA (4.5:1) or better;
  * scripts/check-contrast.mjs checks them.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Colour: L0 page, L1 panels and lists, L2 things on a panel */
-  --color-surface: #0f0f10;
-  --color-surface-raised: #17171a;
-  --color-surface-high: #1f1f23;
-  --color-ink: #f2f0eb;
-  --color-ink-muted: #a3a09a;
-  --color-ink-subtle: #8a8780;
-  --color-border: #2a2a2e;
-  --color-border-strong: #6e6e75;
-  --color-accent: #edb23a;
-  --color-accent-strong: #f3c463;
-  --color-accent-soft: #2a2213;
-  --color-on-accent: #17120a;
-  --color-paper: #f2f0eb;
-  --color-paper-ink: #1a1916;
-  --color-paper-muted: #5c5a54;
-  --color-paper-warn: #a0420f;
-  --color-success: #6cc896;
-  --color-success-soft: #14251b;
-  --color-warning: #e8a24a;
-  --color-warning-soft: #2a1f10;
-  --color-danger: #e07a5f;
-  --color-danger-strong: #ea9580;
-  --color-danger-soft: #2b1712;
-  --color-focus: #edb23a;
+  /* Colour: L0 page, L1 cards and lists, L2 fields and chips on a card */
+  --color-surface: #fff8f5;
+  --color-surface-raised: #ffffff;
+  --color-surface-high: #fff1e9;
+  --color-surface-container: #faebe2;
+  --color-surface-container-high: #f4e5dd;
+  --color-surface-dim: #e6d7cf;
+  --color-ink: #211a15;
+  --color-ink-muted: #594143;
+  --color-ink-subtle: #75595b;
+  --color-border: #e0bec1;
+  --color-border-strong: #8c7072;
+  --color-accent: #780026;
+  --color-accent-strong: #9f1239;
+  --color-accent-soft: #fddadc;
+  --color-on-accent: #ffffff;
+  --color-secondary: #805600;
+  --color-secondary-container: #feb63c;
+  --color-on-secondary-container: #442c00;
+  --color-tertiary: #004231;
+  --color-inverse-surface: #372f29;
+  --color-inverse-ink: #fdeee5;
+  --color-paper: #ffffff;
+  --color-paper-ink: #211a15;
+  --color-paper-muted: #594143;
+  --color-paper-warn: #93000a;
+  --color-success: #1b6a52;
+  --color-success-soft: #d9f2e6;
+  --color-warning: #805600;
+  --color-warning-soft: #ffefd2;
+  --color-danger: #ba1a1a;
+  --color-danger-strong: #93000a;
+  --color-danger-soft: #ffdad6;
+  --color-focus: #780026;
 
-  /* Type: Markazi Text (a book face) for titles and script lines, Vazirmatn for the interface */
-  --font-display: 'Markazi Text', 'Vazirmatn', serif;
-  --font-body: 'Vazirmatn', system-ui, sans-serif;
+  /* Type: Changa for headlines, Almarai for the interface, JetBrains Mono for times and sizes */
+  --font-display: 'Changa', 'Almarai', sans-serif;
+  --font-body: 'Almarai', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
@@ -45,7 +55,7 @@
   --text-2xl: 1.75rem;
   --text-3xl: 2.25rem;
   --weight-regular: 400;
-  --weight-medium: 500;
+  --weight-medium: 700; /* Almarai has 400 and 700 only */
   --weight-semibold: 600;
   /* Arabic needs taller lines than Latin so dots and marks do not collide */
   --leading-body: 1.6;
@@ -63,20 +73,20 @@
   --space-8: 4rem;
 
   /* Shape: small things are tighter than big things */
-  --radius-control: 10px;
-  --radius-card: 16px;
+  --radius-control: 16px;
+  --radius-card: 24px;
   --radius-pill: 999px;
   --border-width: 1px;
 
-  /* Elevation: a hairline first; on dark, a faint top edge instead of a shadow */
-  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  /* Elevation: a hairline first, then a soft warm shadow */
+  --shadow-float: 0 2px 8px rgb(120 0 38 / 0.06);
 
   /* Touch: big enough for a thumb */
   --touch-target: 48px;
 
   /* Motion */
   --duration-fast: 120ms;
-  --duration-base: 200ms;
+  --duration-base: 240ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 

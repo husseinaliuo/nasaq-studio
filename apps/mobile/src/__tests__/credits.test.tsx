@@ -73,7 +73,7 @@ describe('credits', () => {
       ],
     };
     const router = await renderRouter(app);
-    await fireEvent.press(await screen.findByText(t('tabs.credits')));
+    await fireEvent.press(await screen.findByRole('button', { name: balanceText(13) }));
     await waitFor(() => expect(router.getPathname()).toBe('/credits'));
 
     const reasons = await screen.findAllByText(

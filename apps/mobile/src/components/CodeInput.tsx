@@ -89,13 +89,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.control,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
   },
   boxActive: { borderColor: colors.focus, borderWidth: 2 },
   boxInvalid: { borderColor: colors.danger, borderWidth: 2 },
-  digit: { fontFamily: fonts.semibold, fontSize: fontSize['2xl'], lineHeight: 36 },
+  digit: { fontFamily: fonts.mono, fontSize: fontSize['2xl'], lineHeight: 32 },
   // Covers the boxes so a tap anywhere focuses it; nearly transparent so iOS still offers the code.
   hidden: { ...StyleSheet.absoluteFill, opacity: 0.015, color: 'transparent' },
 });

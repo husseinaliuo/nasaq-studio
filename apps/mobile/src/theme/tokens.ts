@@ -1,57 +1,80 @@
 /*
- * The design system's tokens for the native app. They mirror packages/ui/src/styles/tokens.css
- * (the web app's source of truth); tokens.test.ts fails if a colour drifts from it.
+ * The design system's tokens for the native app: "Saffron & Crimson". They mirror
+ * packages/ui/src/styles/tokens.css (the web app's source of truth); tokens.test.ts fails if a
+ * colour drifts from it.
  */
 
 export const colors = {
-  surface: '#0f0f10',
-  surfaceRaised: '#17171a',
-  surfaceHigh: '#1f1f23',
-  ink: '#f2f0eb',
-  inkMuted: '#a3a09a',
-  inkSubtle: '#8a8780',
-  border: '#2a2a2e',
-  borderStrong: '#6e6e75',
-  accent: '#edb23a',
-  accentStrong: '#f3c463',
-  accentSoft: '#2a2213',
-  onAccent: '#17120a',
-  paper: '#f2f0eb',
-  paperInk: '#1a1916',
-  paperMuted: '#5c5a54',
-  paperWarn: '#a0420f',
-  success: '#6cc896',
-  successSoft: '#14251b',
-  warning: '#e8a24a',
-  warningSoft: '#2a1f10',
-  danger: '#e07a5f',
-  dangerStrong: '#ea9580',
-  dangerSoft: '#2b1712',
-  focus: '#edb23a',
+  surface: '#fff8f5',
+  surfaceRaised: '#ffffff',
+  surfaceHigh: '#fff1e9',
+  surfaceContainer: '#faebe2',
+  surfaceContainerHigh: '#f4e5dd',
+  surfaceDim: '#e6d7cf',
+  ink: '#211a15',
+  inkMuted: '#594143',
+  inkSubtle: '#75595b',
+  border: '#e0bec1',
+  borderStrong: '#8c7072',
+  accent: '#780026',
+  accentStrong: '#9f1239',
+  accentSoft: '#fddadc',
+  onAccent: '#ffffff',
+  secondary: '#805600',
+  secondaryContainer: '#feb63c',
+  onSecondaryContainer: '#442c00',
+  tertiary: '#004231',
+  inverseSurface: '#372f29',
+  inverseInk: '#fdeee5',
+  paper: '#ffffff',
+  paperInk: '#211a15',
+  paperMuted: '#594143',
+  paperWarn: '#93000a',
+  success: '#1b6a52',
+  successSoft: '#d9f2e6',
+  warning: '#805600',
+  warningSoft: '#ffefd2',
+  danger: '#ba1a1a',
+  dangerStrong: '#93000a',
+  dangerSoft: '#ffdad6',
+  focus: '#780026',
 } as const;
 
-/* 1rem = 16px on the web. */
+/** Multiples of 4. The page margin is 16 and the gap between sections is 24. */
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48, 8: 64 } as const;
 
-export const radius = { control: 10, card: 16, pill: 999 } as const;
+/** Fields and chips 16, cards 24, buttons and pills fully round. */
+export const radius = { sm: 8, control: 16, lg: 20, card: 24, pill: 999 } as const;
 
 /** Big enough for a thumb. */
 export const touchTarget = 48;
 
-export const fontSize = { xs: 12, sm: 14, md: 16, lg: 18, xl: 22, '2xl': 28, '3xl': 36 } as const;
+export const fontSize = { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, '2xl': 24, '3xl': 28 } as const;
 
-/* Arabic needs open lines so dots and marks do not collide; titles sit tighter. */
-export const leading = { body: 1.6, tight: 1.25 } as const;
+/** Arabic needs taller lines than Latin so dots and marks do not collide. */
+export const leading = { body: 1.55, tight: 1.35 } as const;
 
-/*
- * On Android a custom font has one file per weight, chosen by name, so weights map to families.
- * The names match the files loaded in src/app/_layout.tsx.
+/**
+ * Changa for headlines, Almarai for everything you read and press, JetBrains Mono for times
+ * and sizes like 9:16. Almarai has no medium weight, so labels use its bold.
  */
 export const fonts = {
-  regular: 'Vazirmatn_400Regular',
-  medium: 'Vazirmatn_500Medium',
-  semibold: 'Vazirmatn_600SemiBold',
-  display: 'MarkaziText_600SemiBold',
+  regular: 'Almarai_400Regular',
+  medium: 'Almarai_700Bold',
+  semibold: 'Almarai_700Bold',
+  display: 'Changa_600SemiBold',
+  displayBold: 'Changa_700Bold',
+  mono: 'JetBrainsMono_500Medium',
 } as const;
 
-export const duration = { fast: 120, base: 200 } as const;
+/** Soft warm shadow for raised cards: a hairline border first, then this. */
+export const shadow = {
+  shadowColor: '#780026',
+  shadowOpacity: 0.06,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 1,
+} as const;
+
+/** State changes 120ms; surfaces coming in 240ms, going out 160ms. */
+export const duration = { fast: 120, base: 240, exit: 160 } as const;

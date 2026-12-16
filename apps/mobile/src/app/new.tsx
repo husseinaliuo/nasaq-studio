@@ -6,7 +6,7 @@ import {
   type ProjectView,
 } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Notice, Screen, TextField } from '@/components';
@@ -27,7 +27,9 @@ type Writing = { status: 'idle' } | { status: 'writing' } | { status: 'error'; m
 export default function NewIdeaScreen() {
   const router = useRouter();
   const { expire } = useSession();
-  const [text, setText] = useState('');
+  // Home's box and its templates send what they wrote here, to carry on from.
+  const sent = useLocalSearchParams<{ text?: string }>().text;
+  const [text, setText] = useState(typeof sent === 'string' ? sent : '');
   const [writing, setWriting] = useState<Writing>({ status: 'idle' });
   const [photos, setPhotos] = useState<PhotosByName>({});
   // Sent to the consent screen by the first scenario: write it when they come back having agreed.

@@ -15,7 +15,7 @@ export interface TextFieldProps extends TextInputProps {
   error?: string | null;
   /** Numbers and codes read left to right, even inside an Arabic screen. */
   ltr?: boolean;
-  /** Written on Paper: a script line in the screenplay face, on the light sheet. */
+  /** Written on Paper: a script line on the white sheet. */
   paper?: boolean;
 }
 
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.control,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surfaceHigh,
     paddingHorizontal: space[4],
     paddingVertical: space[3],
     fontFamily: fonts.regular,
@@ -96,13 +96,13 @@ const styles = StyleSheet.create({
 const paperStyles = StyleSheet.create({
   input: {
     backgroundColor: 'transparent',
-    borderColor: 'rgba(26, 25, 22, 0.16)',
+    borderColor: colors.border,
     color: colors.paperInk,
-    fontFamily: fonts.display,
-    fontSize: fontSize.xl,
-    lineHeight: 30,
+    fontFamily: fonts.regular,
+    fontSize: fontSize.lg,
+    lineHeight: 28,
   },
-  focused: { borderColor: colors.paperInk, borderWidth: 1.5 },
+  focused: { borderColor: colors.focus, borderWidth: 2 },
   invalid: { borderColor: colors.paperWarn, borderWidth: 1.5 },
   muted: { color: colors.paperMuted },
   warn: { color: colors.paperWarn },

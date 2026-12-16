@@ -164,10 +164,67 @@ describe('the video screen', () => {
     expect(player.source).toBe(parts[1]);
     await act(async () => player.emit('playToEnd'));
     expect(player.source).toBe(parts[2]);
-    expect(player.play).toHaveBeenCalledTimes(2);
+    // Once when it opens, then once for each part after the first.
+    expect(player.play).toHaveBeenCalledTimes(3);
+    expect(screen.getByText(t('player.part', { n: 3, total: 3 }))).toBeTruthy();
     await act(async () => player.emit('playToEnd'));
     expect(player.source).toBe(parts[0]);
+    expect(player.play).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole('button', { name: t('player.replay') })).toBeTruthy();
+  });
+
+  it('plays inside the app with its own controls: pause, play, sound, time and replay', async () => {
+    const url = 'https://api.test/api/media/videos/g1.mp4?e=1&s=x';
+    server.generations = [{ ...GENERATION, status: 'done', videoUrl: url }];
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    expect(await screen.findByText(t('generation.done'))).toBeTruthy();
+    const results = (useVideoPlayer as jest.Mock).mock.results;
+    const player = results[results.length - 1]!.value as {
+      play: jest.Mock;
+      pause: jest.Mock;
+      muted: boolean;
+      currentTime: number;
+      emit: (name: string, payload?: object) => void;
+    };
+    // It starts by itself, with no player window of the phone's own.
+    expect(player.play).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('video').props.nativeControls).toBe(false);
+    await act(async () => player.emit('statusChange', { status: 'readyToPlay' }));
+    await act(async () => player.emit('playingChange', { isPlaying: true }));
+    await act(async () => player.emit('timeUpdate', { currentTime: 7.6 }));
+    expect(screen.getByText('00:07 / 00:15')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('player.pause') }));
+    expect(player.pause).toHaveBeenCalledTimes(1);
+    await act(async () => player.emit('playingChange', { isPlaying: false }));
+    await fireEvent.press(screen.getByRole('button', { name: t('player.play') }));
     expect(player.play).toHaveBeenCalledTimes(2);
+
+    await fireEvent.press(screen.getByRole('button', { name: t('player.mute') }));
+    expect(player.muted).toBe(true);
+    expect(screen.getByRole('button', { name: t('player.unmute') })).toBeTruthy();
+
+    await act(async () => player.emit('playingChange', { isPlaying: false }));
+    await act(async () => player.emit('playToEnd'));
+    await fireEvent.press(screen.getByRole('button', { name: t('player.replay') }));
+    expect(player.currentTime).toBe(0);
+    expect(player.play).toHaveBeenCalledTimes(3);
+  });
+
+  it('says so when the video cannot play, and tries again', async () => {
+    const url = 'https://api.test/api/media/videos/g1.mp4?e=1&s=x';
+    server.generations = [{ ...GENERATION, status: 'done', videoUrl: url }];
+    await renderRouter(app, { initialUrl: `/generation/${GENERATION.id}` });
+    expect(await screen.findByText(t('generation.done'))).toBeTruthy();
+    const results = (useVideoPlayer as jest.Mock).mock.results;
+    const player = results[results.length - 1]!.value as {
+      replace: jest.Mock;
+      emit: (name: string, payload?: object) => void;
+    };
+    await act(async () => player.emit('statusChange', { status: 'error' }));
+    expect(screen.getByText(t('player.error'))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('player.retry') }));
+    expect(player.replace).toHaveBeenCalledWith(url);
   });
 
   it('says plainly when a video was removed after a report, with nothing to play', async () => {

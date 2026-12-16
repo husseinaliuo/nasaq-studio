@@ -3,12 +3,12 @@ import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Panel, Screen } from '@/components';
+import { AppText, Button, Chip, Icon, Notice, Panel, Screen } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, radius, space } from '@/theme';
+import { VideoPlayer } from '@/video';
 
 /** How often the screen asks where the video is, while it is being made. */
 export const POLL_MS = 4000;
@@ -95,12 +95,13 @@ export default function GenerationScreen() {
         <AppText variant="title" accessibilityRole="header">
           {t('generation.done')}
         </AppText>
-        <Player urls={g.partUrls ?? [g.videoUrl]} />
-        <AppText variant="small" tone="muted">
-          {t('generation.aiMade')}
-        </AppText>
+        <VideoPlayer urls={g.partUrls ?? [g.videoUrl]} />
+        <View style={styles.facts}>
+          <Chip icon="auto-awesome" label={t('generation.aiMade')} />
+          <Chip icon="crop-portrait" label={t('start.shape')} mono />
+          <AppText variant="small">{t('generation.charged', { count: g.credits })}</AppText>
+        </View>
         <ShareButton id={g.id} url={g.videoUrl} />
-        <AppText variant="small">{t('generation.charged', { count: g.credits })}</AppText>
         <Button
           label={t('generation.report')}
           variant="quiet"
@@ -139,6 +140,7 @@ export default function GenerationScreen() {
             >
               <View style={[styles.dot, state === 'done' && styles.dotDone]}>
                 {state === 'now' && <ActivityIndicator size="small" color={colors.accent} />}
+                {state === 'done' && <Icon name="check" size={16} color={colors.onAccent} />}
               </View>
               <AppText tone={state === 'next' ? 'muted' : undefined}>
                 {t(`generation.steps.${step}`)}
@@ -182,7 +184,7 @@ function ShareButton({ id, url }: { id: string; url: string }) {
     <>
       <Button
         label={busy ? t('generation.sharing') : t('generation.share')}
-        variant="secondary"
+        icon="ios-share"
         busy={busy}
         onPress={share}
       />
@@ -191,41 +193,8 @@ function ShareButton({ id, url }: { id: string; url: string }) {
   );
 }
 
-/** The finished video, played by the phone's own player, vertical. */
-/**
- * The video. A long video whose parts could not be joined comes as several files: they play one
- * after another, and the first comes back when the last ends.
- */
-function Player({ urls }: { urls: string[] }) {
-  const key = urls.join('\n');
-  const player = useVideoPlayer(urls[0]!, (p) => {
-    p.loop = false;
-  });
-  useEffect(() => {
-    const list = key.split('\n');
-    if (list.length < 2) return;
-    let at = 0;
-    const subscription = player.addListener('playToEnd', () => {
-      at = (at + 1) % list.length;
-      player.replace(list[at]!);
-      if (at > 0) player.play();
-    });
-    return () => subscription.remove();
-  }, [player, key]);
-  return (
-    <View style={styles.frame}>
-      <VideoView
-        player={player}
-        style={styles.video}
-        nativeControls
-        contentFit="contain"
-        accessibilityLabel={t('generation.title')}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
   step: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   dot: {
     width: 22,
@@ -237,16 +206,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dotDone: { backgroundColor: colors.success, borderColor: colors.success },
-  frame: {
-    width: '100%',
-    aspectRatio: 9 / 16,
-    maxHeight: 560,
-    alignSelf: 'center',
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
-    overflow: 'hidden',
-  },
-  video: { flex: 1 },
 });

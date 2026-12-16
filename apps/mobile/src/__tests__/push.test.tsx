@@ -93,7 +93,7 @@ describe('"your video is ready" notifications', () => {
   it('stops the notifications on sign-out, before the session ends', async () => {
     store.set('nasaq.push.token', PHONE);
     const router = await renderRouter(app);
-    await fireEvent.press(await screen.findByText(t('tabs.account')));
+    await fireEvent.press(await screen.findByRole('button', { name: t('start.account') }));
     await fireEvent.press(await screen.findByText(t('auth.signOut')));
     await waitFor(() => expect(router.getPathname()).toBe('/sign-in'));
     const removal = server.calls.findIndex((c) => c.path === '/api/push/token');

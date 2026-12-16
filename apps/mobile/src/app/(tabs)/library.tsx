@@ -15,6 +15,7 @@ export default function LibraryScreen() {
     <Screen edges={[]}>
       <Panel padded={false}>
         <LinkRow
+          icon="groups"
           label={t('library.characters')}
           meta={t('library.charactersMeta')}
           onPress={() => router.push('/characters')}
@@ -50,7 +51,7 @@ export default function LibraryScreen() {
           </AppText>
           <AppText variant="muted">{t('library.emptyBody')}</AppText>
           <Link href="/new" asChild>
-            <Button label={t('start.newProject')} />
+            <Button icon="add-circle" label={t('start.newProject')} />
           </Link>
         </View>
       )}

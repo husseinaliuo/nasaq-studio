@@ -49,7 +49,7 @@ async function writeScript(script = SCRIPT) {
 describe('a new video', () => {
   it('is reached from the start screen', async () => {
     await renderRouter(app);
-    await fireEvent.press(await screen.findByText(t('start.newProject')));
+    await fireEvent.press(await screen.findByRole('button', { name: t('tabs.create') }));
     expect(await screen.findByLabelText(t('script.label'))).toBeTruthy();
   });
 

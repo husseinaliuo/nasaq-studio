@@ -22,7 +22,8 @@
     "react-dom": "19.3.1"
   },
   "dependencies": {
-    "@fontsource/markazi-text": "5.3.1",
-    "@fontsource/vazirmatn": "5.3.1"
+    "@fontsource/almarai": "5.3.1",
+    "@fontsource/changa": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1"
   }
 }

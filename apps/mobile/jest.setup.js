@@ -33,26 +33,44 @@ jest.mock('expo-video', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
-    useVideoPlayer: jest.fn((source) => {
+    // Like the real hook, one player for the life of the screen.
+    useVideoPlayer: jest.fn((source, setup) => {
+      const kept = React.useRef(null);
+      if (kept.current) return kept.current;
       const listeners = {};
       const player = {
         source,
+        muted: false,
+        currentTime: 0,
+        duration: 15,
         play: jest.fn(),
         pause: jest.fn(),
         replace: jest.fn((next) => {
           player.source = next;
         }),
         addListener: jest.fn((name, listener) => {
-          listeners[name] = listener;
-          return { remove: jest.fn() };
+          (listeners[name] ??= []).push(listener);
+          return {
+            remove: jest.fn(() => {
+              listeners[name] = listeners[name].filter((l) => l !== listener);
+            }),
+          };
         }),
-        // Tests call this to act as the player reaching the end.
-        emit: (name) => listeners[name]?.(),
+        // Tests call this to act as the player sending an event, like reaching the end.
+        emit: (name, payload) => (listeners[name] ?? []).forEach((l) => l(payload)),
       };
+      setup?.(player);
+      kept.current = player;
       return player;
     }),
-    VideoView: ({ player, ...rest }) =>
-      React.createElement(View, { testID: 'video', accessibilityHint: player.source, ...rest }),
+    VideoView: React.forwardRef(({ player, ...rest }, ref) => {
+      React.useImperativeHandle(ref, () => ({ enterFullscreen: jest.fn(async () => undefined) }));
+      return React.createElement(View, {
+        testID: 'video',
+        accessibilityHint: player.source,
+        ...rest,
+      });
+    }),
   };
 });
 
