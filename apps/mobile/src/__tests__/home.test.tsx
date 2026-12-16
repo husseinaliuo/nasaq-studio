@@ -56,6 +56,18 @@ describe('the home screen', () => {
     expect(screen.getByDisplayValue(t('homeTemplates.items.coffee.text'))).toBeTruthy();
   });
 
+  it('lets the picture speak for itself: no title on a card, only its kind and the try line', async () => {
+    await renderRouter(app);
+    for (const id of ['restaurant', 'coffee', 'lesson', 'greeting']) {
+      const name = t(`homeTemplates.items.${id}.name` as Parameters<typeof t>[0]);
+      expect(
+        await screen.findByRole('button', { name: t('start.tryLabel', { name }) }),
+      ).toBeTruthy();
+      expect(screen.queryByText(name)).toBeNull();
+    }
+    expect(screen.getAllByText(t('start.try'))).toHaveLength(4);
+  });
+
   it('gives every template its own picture', async () => {
     await renderRouter(app);
     for (const id of ['restaurant', 'coffee', 'lesson', 'greeting']) {
