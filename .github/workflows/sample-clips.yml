@@ -1,0 +1,78 @@
+name: Sample clips (make)
+
+# Makes two short sample videos on staging, as the owner, for the lesson and greeting template
+# cards: fast tier, tall, each refused if it would cost more than $0.95 (the owner's go-ahead
+# was under $1 each). Then copies them out of R2 and pushes small muted copies to this branch.
+on:
+  push:
+    branches: [run/sample-clips]
+    paths: [run/samples.json]
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RUN_TOKEN: ${{ secrets.STAGING_RUN_TOKEN }}
+      BASE: https://nasaq-studio-staging.husseinalih2233.workers.dev/api/internal/sample-video
+      OWNER: 66d85c38-ad62-4462-91f2-1454ab3b4a50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start both videos
+        run: |
+          mkdir -p out
+          for i in $(jq 'keys[]' run/samples.json); do
+            id=$(jq -r ".[$i].id" run/samples.json)
+            jq -n --arg u "$OWNER" --argjson s "$(jq ".[$i]" run/samples.json)" \
+              '{userId: $u, text: $s.text, maxUsd: 0.95}' > "out/$id.req.json"
+            code=$(curl -sS -o "out/$id.start.json" -w '%{http_code}' -X POST "$BASE" \
+              -H "authorization: Bearer $RUN_TOKEN" -H 'content-type: application/json' \
+              --data-binary "@out/$id.req.json")
+            echo "$id: HTTP $code"; jq 'del(.generation.videoUrl, .generation.partUrls)' "out/$id.start.json"
+            rm "out/$id.req.json"
+          done
+      - name: Wait for them and copy them out of R2
+        working-directory: apps/studio
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          for f in out/*.start.json; do
+            id=$(basename "$f" .start.json)
+            gen=$(jq -r '.generation.id // empty' "$f")
+            [ -z "$gen" ] && { echo "$id was not started"; continue; }
+            for n in $(seq 1 90); do
+              curl -sS "$BASE/$gen" -H "authorization: Bearer $RUN_TOKEN" > "out/$id.status.json"
+              s=$(jq -r .status "out/$id.status.json")
+              [ "$s" = done ] || [ "$s" = failed ] && break
+              sleep 20
+            done
+            cat "out/$id.status.json"; echo
+            key=$(jq -r '.videoKey // empty' "out/$id.status.json")
+            [ -n "$key" ] && (cd apps/studio && pnpm exec wrangler r2 object get "nasaq-media-staging/$key" --remote --file "$GITHUB_WORKSPACE/out/$id.mp4")
+          done
+          ls -la out
+      - name: Make small muted copies and push them to this branch
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p run/small
+          for f in out/*.mp4; do
+            id=$(basename "$f" .mp4)
+            ffmpeg -v error -i "$f" -an -vf scale=360:-2 -c:v libx264 -crf 30 -preset slow -movflags +faststart "run/small/$id.mp4"
+          done
+          for f in out/*.json; do jq 'del(.generation.videoUrl, .generation.partUrls)' "$f" > "run/$(basename "$f")"; done
+          ls -la run run/small
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add run
+          git commit -m "Sample clips for the lesson and greeting cards"
+          git push
