@@ -20,7 +20,7 @@ import { DIALECTS, SCENARIO_MODEL_ID, type TextClient } from '@nasaq/scenario';
 import { SCENARIO_ANSWERS } from '@nasaq/scenario/testing';
 import { t } from '@nasaq/i18n';
 import { Hono } from 'hono';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryOtpSender } from './auth/otp-sender';
 import { BUDGET } from './budget';
 import { CreditService } from './credits/service';
@@ -55,7 +55,14 @@ let stored: Map<string, ArrayBuffer>;
 beforeEach(async () => {
   db = await sqliteDatabase(await appMigrations());
   now = Date.parse('2026-12-15T10:00:00Z');
+  // The media route reads the real clock, so it has to agree with the test's clock,
+  // or the video links signed at `now` look expired once that day has passed.
+  vi.useFakeTimers({ toFake: ['Date'], now });
   stored = new Map();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** Fake R2: keeps what is put, answers get and delete. */
