@@ -1,0 +1,39 @@
+name: Template clips (fetch)
+
+# Copies three finished staging videos out of R2 as a private build artifact, so short muted
+# clips can be cut from them for the home template cards. Free: no model is called.
+on:
+  push:
+    branches: [run/template-clips]
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Copy the videos out of R2
+        working-directory: apps/studio
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/clips"
+          for id in 3a2bd139-692c-4206-838d-1d5c20145b9c 56b7aa52-57cc-4b84-bc0f-3ff561bc880f 46b76604-508a-4b38-a24a-03ee6e7bcfb8; do
+            pnpm exec wrangler r2 object get "nasaq-media-staging/videos/$id.mp4" --remote --file "$GITHUB_WORKSPACE/clips/$id.mp4"
+          done
+          ls -la "$GITHUB_WORKSPACE/clips"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: clips
+          path: clips/
+          retention-days: 1
