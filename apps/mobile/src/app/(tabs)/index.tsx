@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceHigh,
   },
   inspirePressed: { backgroundColor: colors.surfaceContainer },
-  small: { fontSize: fontSize.xs, lineHeight: 16 },
+  small: { fontSize: fontSize.xs, lineHeight: 20 },
   prompt: {
     minHeight: 96,
     padding: space[3],

@@ -88,7 +88,8 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: space[2],
   },
-  placeLabel: { fontSize: 11, lineHeight: 14 },
+  // Tall enough for the dots under Arabic letters, like the last ي of فيديوهاتي.
+  placeLabel: { fontSize: 12, lineHeight: 20 },
   create: {
     minHeight: touchTarget,
     flexDirection: 'row',

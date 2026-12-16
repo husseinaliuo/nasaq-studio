@@ -102,22 +102,55 @@ describe('the size of the video', () => {
 });
 
 describe('my videos', () => {
-  it('lists every video with its title, and opens one with a tap', async () => {
+  it('shows each video whole, like Reels, playing by itself, and opens its details', async () => {
     server.generations = [{ ...GENERATION, status: 'done', videoUrl: URL }];
     server.videos = [
       {
         generation: { ...GENERATION, status: 'done', videoUrl: URL, aspectRatio: '16:9' },
         title: 'عرس بالكرادة',
       },
+      {
+        generation: { ...GENERATION, id: 'g2', status: 'video', videoUrl: undefined },
+        title: 'خبز حار من التنور',
+      },
     ];
     await renderRouter(app, { initialUrl: '/videos' });
-    const row = await screen.findByRole('link', {
-      name: t('videos.open', { title: 'عرس بالكرادة' }),
-    });
-    expect(screen.getByText(t('videos.count', { count: 1 }))).toBeTruthy();
-    expect(screen.getByText('16:9')).toBeTruthy();
-    await fireEvent.press(row);
+    expect(await screen.findByText('عرس بالكرادة')).toBeTruthy();
+    expect(screen.getByText(t('videos.count', { count: 2 }))).toBeTruthy();
+    expect(screen.getByLabelText(t('videos.position', { n: 1, total: 2 }))).toBeTruthy();
+    // The first video plays on the screen itself, whole, with no player window of the phone's.
+    const video = screen.getByTestId('video');
+    expect(video.props.accessibilityHint).toBe(URL);
+    expect(video.props.contentFit).toBe('contain');
+    expect(video.props.nativeControls).toBe(false);
+    const player = lastPlayer() as unknown as { play: jest.Mock; pause: jest.Mock; muted: boolean };
+    expect(player.play).toHaveBeenCalled();
+
+    // A tap on the picture pauses it, and the sound is one switch.
+    await fireEvent.press(screen.getByRole('button', { name: t('player.pause') }));
+    expect(player.pause).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: t('player.mute') }));
+    expect(player.muted).toBe(true);
+
+    // The one still being made says so.
+    expect(screen.getByText('خبز حار من التنور')).toBeTruthy();
+    expect(screen.getByText(t('videos.makingBody'))).toBeTruthy();
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: t('videos.open', { title: 'عرس بالكرادة' }) }),
+    );
     expect(await screen.findByText(t('generation.done'))).toBeTruthy();
+  });
+
+  it('shares a video straight from the list', async () => {
+    server.videos = [{ generation: { ...GENERATION, status: 'done', videoUrl: URL } }];
+    await renderRouter(app, { initialUrl: '/videos' });
+    await fireEvent.press(await screen.findByRole('button', { name: t('generation.share') }));
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      'file:///cache/nasaq-g1.mp4',
+      expect.anything(),
+    );
+    expect(screen.getByText(t('videos.untitled'))).toBeTruthy();
   });
 
   it('says what the place is for before the first video, and starts one', async () => {

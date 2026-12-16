@@ -21,7 +21,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), headerShown: false }} />
-      <Tabs.Screen name="videos" options={{ title: t('videos.title') }} />
+      <Tabs.Screen name="videos" options={{ title: t('videos.title'), headerShown: false }} />
       <Tabs.Screen name="library" options={{ title: t('library.title') }} />
       <Tabs.Screen name="credits" options={{ title: t('credits.title') }} />
       <Tabs.Screen name="account" options={{ title: t('account.title') }} />

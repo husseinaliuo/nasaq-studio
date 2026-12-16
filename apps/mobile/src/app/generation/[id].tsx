@@ -1,13 +1,12 @@
 import { isActiveGeneration, type GenerationStatus, type GenerationView } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText, Button, Chip, Icon, Notice, Panel, Screen } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
 import { colors, radius, space } from '@/theme';
-import { fetchVideo, shapeOf, VideoPlayer } from '@/video';
+import { fetchVideo, shapeOf, shareVideo, VideoPlayer } from '@/video';
 
 /** How often the screen asks where the video is, while it is being made. */
 export const POLL_MS = 4000;
@@ -186,12 +185,7 @@ function ShareButton({ id, url }: { id: string; url: string }) {
     setBusy(true);
     setFailed(false);
     try {
-      const uri = await fetchVideo(id, url);
-      await Sharing.shareAsync(uri, {
-        mimeType: 'video/mp4',
-        UTI: 'public.mpeg-4',
-        dialogTitle: t('generation.share'),
-      });
+      await shareVideo(id, url);
     } catch {
       setFailed(true);
     } finally {
