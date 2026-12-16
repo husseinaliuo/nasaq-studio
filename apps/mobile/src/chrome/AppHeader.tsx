@@ -1,0 +1,108 @@
+import { t } from '@nasaq/i18n';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, Icon } from '@/components';
+import { useCredits } from '@/credits';
+import { colors, radius, space, touchTarget } from '@/theme';
+
+/**
+ * The header of the main places: the crimson mark and the name on one side; on the other, the
+ * credit balance in a saffron pill (opens the credits) and the account button.
+ */
+export function AppHeader() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const credits = useCredits();
+  const balance = credits.status === 'loading' ? undefined : credits.data?.balance;
+  return (
+    <View style={[styles.header, { paddingTop: insets.top + space[3] }]}>
+      <View style={styles.brand}>
+        <View style={styles.mark}>
+          <Icon name="movie-edit" size={20} color={colors.onAccent} />
+        </View>
+        <View>
+          <AppText variant="heading" accessibilityRole="header" style={styles.name}>
+            {t('start.wordmark')}
+          </AppText>
+          <AppText variant="meta" style={styles.tagline}>
+            {t('start.tagline')}
+          </AppText>
+        </View>
+      </View>
+      <View style={styles.side}>
+        {balance !== undefined && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('credits.balanceValue', { count: balance })}
+            onPress={() => router.push('/credits')}
+            hitSlop={8}
+            style={({ pressed }) => [styles.credits, pressed && styles.pressed]}
+          >
+            <Icon name="bolt" size={16} color={colors.onSecondaryContainer} />
+            <AppText variant="label" style={styles.creditsText}>
+              {t('credits.balanceValue', { count: balance })}
+            </AppText>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('start.account')}
+          onPress={() => router.push('/account')}
+          hitSlop={6}
+          style={({ pressed }) => [styles.account, pressed && styles.accountPressed]}
+        >
+          <Icon name="person" size={22} color={colors.ink} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+    paddingHorizontal: space[4],
+    paddingBottom: space[3],
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
+  mark: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  name: { fontSize: 18, lineHeight: 22 },
+  tagline: { color: colors.inkMuted },
+  side: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  credits: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[1],
+    paddingHorizontal: space[3],
+    borderRadius: radius.pill,
+    backgroundColor: colors.secondaryContainer,
+  },
+  creditsText: { color: colors.onSecondaryContainer, fontSize: 12, lineHeight: 16 },
+  pressed: { opacity: 0.85 },
+  account: {
+    width: touchTarget - 8,
+    height: touchTarget - 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountPressed: { backgroundColor: colors.surfaceHigh },
+});

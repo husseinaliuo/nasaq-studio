@@ -1,9 +1,9 @@
 import type { LedgerEntry } from '@nasaq/api';
 import { formatDateTime, t } from '@nasaq/i18n';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Panel, Screen } from '@/components';
+import { AppText, Button, Icon, Notice, Panel, Screen } from '@/components';
 import { useCredits } from '@/credits';
-import { colors, space } from '@/theme';
+import { colors, radius, shadow, space } from '@/theme';
 
 /** The balance in large type, how credits work in three lines, and every change, newest first. */
 export default function CreditsScreen() {
@@ -13,14 +13,19 @@ export default function CreditsScreen() {
   return (
     <Screen edges={[]}>
       <View style={styles.hero}>
-        <AppText variant="label">{t('credits.balanceLabel')}</AppText>
+        <View style={styles.heroLabel}>
+          <Icon name="bolt" size={20} color={colors.onSecondaryContainer} />
+          <AppText variant="label" style={styles.onHero}>
+            {t('credits.balanceLabel')}
+          </AppText>
+        </View>
         {data ? (
-          <AppText variant="display" accessibilityRole="header">
+          <AppText variant="display" accessibilityRole="header" style={styles.onHero}>
             {t('credits.balanceValue', { count: data.balance })}
           </AppText>
         ) : (
           <ActivityIndicator
-            color={colors.inkMuted}
+            color={colors.onSecondaryContainer}
             accessibilityLabel={t('credits.loading')}
             style={styles.spinner}
           />
@@ -82,7 +87,7 @@ function Row({ entry }: { entry: LedgerEntry }) {
         </AppText>
         <AppText variant="meta">{formatDateTime(Date.parse(entry.createdAt))}</AppText>
       </View>
-      <AppText variant="heading" tone={spent ? 'ink' : 'success'} style={styles.amount}>
+      <AppText variant="label" tone={spent ? 'ink' : 'success'} style={styles.amount}>
         {amount}
       </AppText>
     </View>
@@ -90,10 +95,19 @@ function Row({ entry }: { entry: LedgerEntry }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: space[1], paddingTop: space[4], paddingBottom: space[2] },
+  hero: {
+    gap: space[2],
+    padding: space[5],
+    marginTop: space[2],
+    borderRadius: radius.card,
+    backgroundColor: colors.secondaryContainer,
+    ...shadow,
+  },
+  heroLabel: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  onHero: { color: colors.onSecondaryContainer },
   spinner: { alignSelf: 'flex-start', paddingVertical: space[4] },
   section: { gap: space[3] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   rowText: { flex: 1, gap: space[1] },
-  amount: { fontVariant: ['tabular-nums'] },
+  amount: { fontSize: 16, fontVariant: ['tabular-nums'] },
 });

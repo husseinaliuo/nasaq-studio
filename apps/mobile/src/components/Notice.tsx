@@ -19,7 +19,7 @@ export function Notice({ tone = 'info', children }: { tone?: Tone; children: str
 }
 
 const looks = {
-  info: { background: colors.surfaceRaised, border: colors.border, text: colors.ink },
+  info: { background: colors.surfaceHigh, border: colors.border, text: colors.ink },
   success: { background: colors.successSoft, border: colors.successSoft, text: colors.success },
   warning: { background: colors.warningSoft, border: colors.warningSoft, text: colors.warning },
   danger: { background: colors.dangerSoft, border: colors.dangerSoft, text: colors.danger },

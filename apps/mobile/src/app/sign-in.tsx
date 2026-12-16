@@ -3,9 +3,9 @@ import { t } from '@nasaq/i18n';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button, Notice, Panel, RadioRow, Screen, TextField } from '@/components';
+import { AppText, Button, Icon, Notice, Panel, RadioRow, Screen, TextField } from '@/components';
 import { errorMessage, useSession, type ExitReason } from '@/session';
-import { space } from '@/theme';
+import { colors, radius, shadow, space } from '@/theme';
 
 const exitNotice: Record<ExitReason, string> = {
   deleted: t('auth.deleted'),
@@ -40,6 +40,9 @@ export default function SignInScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.brand}>
+        <View style={styles.mark}>
+          <Icon name="movie-edit" size={32} color={colors.onAccent} />
+        </View>
         <AppText variant="title" accessibilityRole="header">
           {t('app.name')}
         </AppText>
@@ -118,6 +121,16 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   brand: { gap: space[1], paddingTop: space[6], paddingBottom: space[2] },
+  mark: {
+    width: 64,
+    height: 64,
+    marginBottom: space[3],
+    borderRadius: radius.card,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow,
+  },
   form: { gap: space[4] },
   details: { gap: space[3] },
   item: { gap: space[1] },

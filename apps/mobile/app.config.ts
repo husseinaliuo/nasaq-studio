@@ -39,8 +39,9 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
-// The page colour of the dark theme (packages/ui tokens): the icon, splash and window behind the app.
-const BRAND = { surface: '#0f0f10' } as const;
+// From the "Saffron & Crimson" tokens (packages/ui): crimson behind the icon and the splash,
+// and the cream page colour for the window behind the app.
+const BRAND = { mark: '#780026', surface: '#fff8f5' } as const;
 
 const variant = (process.env.APP_VARIANT ?? 'development') as Variant;
 if (!['development', 'preview', 'production'].includes(variant)) {
@@ -80,7 +81,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ['ios', 'android'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  userInterfaceStyle: 'dark',
+  userInterfaceStyle: 'light',
   backgroundColor: BRAND.surface,
   ios: {
     bundleIdentifier: BUNDLE_ID + suffix,
@@ -94,7 +95,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: BUNDLE_ID + suffix,
     adaptiveIcon: {
-      backgroundColor: BRAND.surface,
+      backgroundColor: BRAND.mark,
       foregroundImage: './assets/images/android-icon-foreground.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
@@ -129,7 +130,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: BRAND.surface,
+        backgroundColor: BRAND.mark,
         image: './assets/images/splash-icon.png',
         imageWidth: 140,
       },

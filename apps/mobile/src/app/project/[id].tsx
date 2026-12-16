@@ -205,6 +205,7 @@ export default function ProjectScreen() {
       {p.generation && (
         <Panel padded={false}>
           <LinkRow
+            icon={running ? 'hourglass-top' : 'play-circle-outline'}
             label={
               running
                 ? t('project.videoRunning')

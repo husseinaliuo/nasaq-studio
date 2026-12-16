@@ -1,11 +1,12 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
-import { colors, fontSize, fonts, leading } from '@/theme';
+import { colors, fontSize, fonts } from '@/theme';
 
-type Variant = 'body' | 'muted' | 'small' | 'meta' | 'label' | 'heading' | 'title' | 'display';
+type Variant =
+  'body' | 'muted' | 'small' | 'meta' | 'label' | 'heading' | 'title' | 'display' | 'mono';
 
 export interface AppTextProps extends TextProps {
   variant?: Variant;
-  tone?: 'ink' | 'muted' | 'accent' | 'danger' | 'success' | 'onAccent';
+  tone?: 'ink' | 'muted' | 'accent' | 'danger' | 'success' | 'onAccent' | 'secondary';
 }
 
 /** Text in the design system's fonts and sizes. Every string passed in comes from t(). */
@@ -25,23 +26,29 @@ const toneColor = {
   danger: colors.danger,
   success: colors.success,
   onAccent: colors.onAccent,
+  secondary: colors.secondary,
 } as const;
 
-const line = (size: number, height: number) => ({
-  fontSize: size,
-  lineHeight: Math.round(size * height),
-});
+const line = (size: number, height: number) => ({ fontSize: size, lineHeight: height });
 
 const styles = StyleSheet.create({
   base: { color: colors.ink, fontFamily: fonts.regular, textAlign: 'auto' },
-  body: line(fontSize.md, leading.body),
-  muted: { ...line(fontSize.md, leading.body), color: colors.inkMuted },
-  small: { ...line(fontSize.sm, leading.body), color: colors.inkMuted },
+  // Almarai for reading: body 16/24, secondary 14/22, meta 12/18.
+  body: line(fontSize.md, 24),
+  muted: { ...line(fontSize.md, 24), color: colors.inkMuted },
+  small: { ...line(fontSize.sm, 22), color: colors.inkMuted },
   // Meta only: dates, counts, small print. Never the main content of a screen.
-  meta: { ...line(fontSize.xs, 1.4), color: colors.inkSubtle },
-  label: { ...line(fontSize.sm, leading.tight), fontFamily: fonts.medium, color: colors.inkMuted },
-  heading: { ...line(fontSize.lg, leading.tight), fontFamily: fonts.semibold },
-  title: { ...line(fontSize['2xl'], leading.tight), fontFamily: fonts.display },
-  // The one big number or line on a screen, like the balance.
-  display: { ...line(56, 1.1), fontFamily: fonts.display },
+  meta: { ...line(fontSize.xs, 18), color: colors.inkSubtle },
+  label: { ...line(fontSize.sm, 20), fontFamily: fonts.medium, color: colors.inkMuted },
+  // Changa for headlines: 20/28, 24/32, and 40/48 for the one big number of a screen.
+  heading: { ...line(fontSize.xl, 28), fontFamily: fonts.display },
+  title: { ...line(fontSize['2xl'], 32), fontFamily: fonts.display },
+  display: { ...line(40, 48), fontFamily: fonts.displayBold },
+  // Times, sizes and codes: JetBrains Mono, Latin digits that line up.
+  mono: {
+    ...line(13, 18),
+    fontFamily: fonts.mono,
+    fontVariant: ['tabular-nums'],
+    writingDirection: 'ltr',
+  },
 });

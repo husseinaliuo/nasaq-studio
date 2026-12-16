@@ -1,9 +1,6 @@
-import { MarkaziText_600SemiBold } from '@expo-google-fonts/markazi-text';
-import {
-  Vazirmatn_400Regular,
-  Vazirmatn_500Medium,
-  Vazirmatn_600SemiBold,
-} from '@expo-google-fonts/vazirmatn';
+import { Almarai_400Regular, Almarai_700Bold } from '@expo-google-fonts/almarai';
+import { Changa_600SemiBold, Changa_700Bold } from '@expo-google-fonts/changa';
+import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -25,15 +22,16 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Vazirmatn_400Regular,
-    Vazirmatn_500Medium,
-    Vazirmatn_600SemiBold,
-    MarkaziText_600SemiBold,
+    Almarai_400Regular,
+    Almarai_700Bold,
+    Changa_600SemiBold,
+    Changa_700Bold,
+    JetBrainsMono_500Medium,
   });
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         {/* If a font fails to load, the system Arabic font still reads well: go on without it. */}
         <Navigator ready={fontsLoaded || !!fontError} />
       </SessionProvider>
@@ -59,8 +57,8 @@ function Navigator({ ready }: { ready: boolean }) {
           contentStyle: { backgroundColor: colors.surface },
           headerStyle: { backgroundColor: colors.surface },
           headerShadowVisible: false,
-          headerTintColor: colors.ink,
-          headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
+          headerTintColor: colors.accent,
+          headerTitleStyle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
           headerBackButtonDisplayMode: 'minimal',
         }}
       >

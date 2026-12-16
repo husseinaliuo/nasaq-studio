@@ -31,7 +31,7 @@ export function Choices({
             onPress={() => onSelect(i)}
             style={({ pressed }) => [styles.option, on && styles.on, pressed && styles.pressed]}
           >
-            <AppText variant="small" tone={on ? 'ink' : 'muted'} numberOfLines={1}>
+            <AppText variant="label" tone={on ? 'onAccent' : 'muted'} numberOfLines={1}>
               {option}
             </AppText>
           </Pressable>
@@ -47,13 +47,13 @@ const styles = StyleSheet.create({
     minHeight: touchTarget,
     minWidth: touchTarget * 2,
     paddingHorizontal: space[4],
-    borderRadius: radius.control,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  on: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  on: { borderColor: colors.accent, backgroundColor: colors.accent },
   pressed: { backgroundColor: colors.surfaceHigh },
 });

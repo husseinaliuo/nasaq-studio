@@ -68,7 +68,7 @@ export default function AccountScreen() {
         </AppText>
         <Panel padded={false}>
           <Link href="/consent" asChild>
-            <LinkRow label={t('account.aiConsent')} />
+            <LinkRow icon="privacy-tip" label={t('account.aiConsent')} />
           </Link>
         </Panel>
       </View>
@@ -79,7 +79,7 @@ export default function AccountScreen() {
         </AppText>
         <Panel padded={false}>
           <Link href="/help" asChild>
-            <LinkRow label={t('account.help')} />
+            <LinkRow icon="help-outline" label={t('account.help')} />
           </Link>
         </Panel>
       </View>

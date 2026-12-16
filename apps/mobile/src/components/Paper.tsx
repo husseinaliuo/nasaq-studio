@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors, fontSize, fonts, radius, space } from '@/theme';
+import { colors, fontSize, fonts, radius, shadow, space } from '@/theme';
 
 /**
- * A sheet of paper for script lines, so a scenario reads like a printed screenplay.
- * The one light surface in the dark app. Text on it uses paperText.
+ * A white sheet for script lines, so a scenario reads like a printed screenplay.
+ * Text on it uses paperText.
  */
 export function Paper({ children }: { children: ReactNode }) {
   return <View style={styles.paper}>{children}</View>;
@@ -20,12 +20,12 @@ export const paperText = StyleSheet.create({
   },
   line: {
     color: colors.paperInk,
-    fontFamily: fonts.display,
-    fontSize: fontSize.xl,
+    fontFamily: fonts.regular,
+    fontSize: fontSize.lg,
     lineHeight: 30,
   },
   direction: { color: colors.paperMuted, fontSize: fontSize.sm, lineHeight: 22 },
-  title: { color: colors.paperInk, fontFamily: fonts.display, fontSize: 26, lineHeight: 32 },
+  title: { color: colors.paperInk, fontFamily: fonts.display, fontSize: 24, lineHeight: 32 },
   warn: { color: colors.paperWarn },
 });
 
@@ -33,6 +33,9 @@ const styles = StyleSheet.create({
   paper: {
     backgroundColor: colors.paper,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadow,
     paddingHorizontal: space[5],
     paddingVertical: space[6],
     gap: space[5],
