@@ -1,0 +1,89 @@
+name: Mobile build (free, on GitHub)
+
+# Builds the Android APK on GitHub's own machine with `eas build --local`, so it uses none of
+# the Expo plan's monthly builds. The signing key still comes from the owner's Expo account
+# (EXPO_TOKEN). The APK is kept as this run's download ("nasaq-android-preview").
+on:
+  workflow_dispatch:
+  push:
+    branches: [run/apk-local]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build-local
+  cancel-in-progress: false
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  EAS_CLI: eas-cli@28.3.1
+
+jobs:
+  build:
+    name: Build android (preview, local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the token is there
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is missing. Add it under Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+          npx --yes "$EAS_CLI" whoami
+
+      # Same as mobile-build.yml: app.config.ts is dynamic, so link with a throwaway static
+      # config and hand the project id to app.config.ts through a file.
+      - name: Link the EAS project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          mv app.config.ts app.config.ts.keep
+          echo '{ "expo": { "name": "nasaq-studio", "slug": "nasaq-studio" } }' > app.json
+          npx --yes "$EAS_CLI" init --non-interactive --force --json > init.json
+          mv app.config.ts.keep app.config.ts
+          rm app.json
+          node -p "require('./init.json').projectId" > .eas-project-id
+          rm init.json
+
+      - name: Build here
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
+        run: |
+          npx --yes "$EAS_CLI" build --local \
+            --platform android --profile preview \
+            --non-interactive --output "$GITHUB_WORKSPACE/nasaq-android-preview.apk"
+          ls -la "$GITHUB_WORKSPACE/nasaq-android-preview.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nasaq-android-preview
+          path: nasaq-android-preview.apk
+          retention-days: 30
+          if-no-files-found: error
