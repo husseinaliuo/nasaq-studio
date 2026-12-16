@@ -1,6 +1,7 @@
 import {
   AI_CONSENT_VERSION,
   type GenerationResponse,
+  type VideoListResponse,
   type ProjectResponse,
   type ProjectStreamEvent,
 } from '@nasaq/api';
@@ -357,6 +358,27 @@ describe('starting a video', () => {
     expect(prompt).toContain('No subtitles');
   });
 
+  it('makes a tall video unless the user picks a square or wide one', async () => {
+    const a = app([]);
+    const { token, project } = await draft(a);
+    const path = `/projects/${project.id}/generate`;
+    const bad = await ask(a, token, path, 'POST', { tier: 'fast', aspectRatio: '4:3' }, live());
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: { code: 'INVALID_INPUT' } });
+
+    const res = await ask(a, token, path, 'POST', { tier: 'fast', aspectRatio: '16:9' }, live());
+    expect(res.status).toBe(202);
+    const { generation } = (await res.json()) as GenerationResponse;
+    expect(generation.aspectRatio).toBe('16:9');
+    const row = await db
+      .prepare('SELECT aspect_ratio, image_prompt FROM generations WHERE id = ?1')
+      .bind(generation.id)
+      .first<{ aspect_ratio: string; image_prompt: string }>();
+    expect(row).toMatchObject({ aspect_ratio: '16:9' });
+    expect(row!.image_prompt).toContain('wide 16:9 frame');
+    expect(row!.image_prompt).not.toContain('vertical');
+  });
+
   it('refuses a second video of the same project while one is made', async () => {
     const a = app([]);
     const { token, project } = await draft(a);
@@ -416,7 +438,7 @@ describe('starting a video', () => {
 });
 
 /** Starts a generation through the API and returns its id, the token and the app. */
-async function started() {
+async function started(extra: Record<string, unknown> = {}) {
   const a = app([]);
   const { token, project } = await draft(a);
   const res = await ask(
@@ -424,7 +446,7 @@ async function started() {
     token,
     `/projects/${project.id}/generate`,
     'POST',
-    { tier: 'fast' },
+    { tier: 'fast', ...extra },
     live(),
   );
   const { generation } = (await res.json()) as GenerationResponse;
@@ -609,6 +631,18 @@ describe('a long scenario', () => {
 });
 
 describe('making the video', () => {
+  it('draws the first frame and makes the video at the shape the user picked', async () => {
+    const { generation } = await started({ aspectRatio: '1:1' });
+    const fake = fakeProvider({
+      'hf-soul-2': ['completed'],
+      'hf-kling-4.5-preview-i2v': ['completed'],
+    });
+    const { steps } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe('done');
+    const [image] = fake.submitted;
+    expect(image!.body).toMatchObject({ aspect_ratio: '1:1' });
+  });
+
   it('draws the first frame, makes the scene from it, saves it and charges the hold', async () => {
     const { a, token, project, generation } = await started();
     const before = await balanceOf(token, a);
@@ -780,6 +814,35 @@ describe('a video started before parts', () => {
       await ask(a, token, `/generations/${generation.id}`)
     ).json()) as GenerationResponse;
     expect(shown.generation.status).toBe('done');
+  });
+});
+
+describe('my videos', () => {
+  it('lists the videos done or being made, newest first, with their titles', async () => {
+    const { a, token, project, generation } = await started({ aspectRatio: '1:1' });
+    const res = await ask(a, token, '/generations');
+    expect(res.status).toBe(200);
+    const { videos } = (await res.json()) as VideoListResponse;
+    expect(videos).toHaveLength(1);
+    expect(videos[0]).toMatchObject({
+      title: project.title,
+      generation: { id: generation.id, aspectRatio: '1:1', status: 'queued' },
+    });
+    // Someone else sees none of them, and nobody signed out sees anything.
+    const other = await signIn(a, '07801234567');
+    const theirs = (await (await ask(a, other, '/generations')).json()) as VideoListResponse;
+    expect(theirs.videos).toEqual([]);
+    expect((await ask(a, 'nope', '/generations')).status).toBe(401);
+  });
+
+  it('leaves out failed videos', async () => {
+    const { a, token, generation } = await started();
+    await db
+      .prepare("UPDATE generations SET status = 'failed', failure = 'internal' WHERE id = ?1")
+      .bind(generation.id)
+      .run();
+    const { videos } = (await (await ask(a, token, '/generations')).json()) as VideoListResponse;
+    expect(videos).toEqual([]);
   });
 });
 

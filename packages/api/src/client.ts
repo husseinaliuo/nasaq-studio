@@ -23,10 +23,12 @@ import type { CreditsResponse } from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 import {
   isGenerationErrorCode,
+  type AspectRatio,
   type GenerationErrorCode,
   type GenerationResponse,
   type ReportReason,
   type ReportResponse,
+  type VideoListResponse,
 } from './generations';
 import {
   PHOTO_RIGHTS_HEADER,
@@ -391,12 +393,22 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       /**
        * Holds the tier's credits and starts making the video of a draft. The video has no music
-       * unless the user asks for it.
+       * unless the user asks for it, and is tall (9:16) unless they pick another shape.
        */
-      generate: (id: string, tier: TierId, options: { music?: boolean } = {}) =>
+      generate: (
+        id: string,
+        tier: TierId,
+        options: { music?: boolean; aspectRatio?: AspectRatio } = {},
+      ) =>
         projectCall<GenerationResponse>(`/projects/${encodeURIComponent(id)}/generate`, {
           method: 'POST',
-          body: options.music ? { tier, music: true } : { tier },
+          body: {
+            tier,
+            ...(options.music ? { music: true } : {}),
+            ...(options.aspectRatio && options.aspectRatio !== '9:16'
+              ? { aspectRatio: options.aspectRatio }
+              : {}),
+          },
         }),
     },
     /** Characters the user saved, to cast in their videos. */
@@ -471,6 +483,8 @@ export function createApiClient(options: ApiClientOptions) {
         call<{ removed: true }>('/push/token', { method: 'DELETE', body: { token } }),
     },
     generations: {
+      /** "My videos": the user's videos that are done or being made, newest first. */
+      list: () => projectCall<VideoListResponse>('/generations', { method: 'GET' }),
       /** Where a video is; once done, with a fresh link to it. */
       get: (id: string) =>
         projectCall<GenerationResponse>(`/generations/${encodeURIComponent(id)}`, {

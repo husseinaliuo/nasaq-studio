@@ -62,14 +62,25 @@ function placements(people: readonly Character[], refs: SceneReferences): string
  * other. One character: that person alone, looking into the lens, as in a phone selfie video.
  * A person the user gave a photo for is drawn from it (refs), keeping their face.
  */
-export function sceneImagePrompt(scenario: Scenario, refs: SceneReferences = {}): string {
+/** The frame's shape, as the image model reads it. */
+const FRAME: Record<FrameShape, string> = {
+  '9:16': 'Photorealistic vertical 9:16 frame.',
+  '1:1': 'Photorealistic square 1:1 frame.',
+  '16:9': 'Photorealistic wide 16:9 frame.',
+};
+
+export function sceneImagePrompt(
+  scenario: Scenario,
+  refs: SceneReferences = {},
+  shape: FrameShape = '9:16',
+): string {
   const people = scenario.characters;
   const [a] = people;
   if (!a) throw new RangeError('A scene needs a character');
   const fromPhotos = people.some((p) => refs[p.id]);
   if (people.length === 1) {
     return [
-      `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
+      `${FRAME[shape]} ${sentence(scenario.setting)}`,
       `${capital(lookOf(a, refs))}, framed from the chest up in the middle of the frame, as in a phone selfie video.`,
       'Looking straight into the camera, mouth closed, in warm natural light.',
       fromPhotos ? 'No text or logos.' : 'An invented person. No text or logos.',
@@ -80,7 +91,7 @@ export function sceneImagePrompt(scenario: Scenario, refs: SceneReferences = {})
       ? 'They face each other in three-quarter view, both fully visible, in the same warm light, mouths closed, eyes on each other, not on the camera.'
       : `All ${people.length} are fully visible and turned towards each other in three-quarter view, in the same warm light, mouths closed, eyes on each other, not on the camera.`;
   return [
-    `Photorealistic vertical 9:16 frame. ${sentence(scenario.setting)}`,
+    `${FRAME[shape]} ${sentence(scenario.setting)}`,
     placements(people, refs),
     facing,
     fromPhotos
@@ -110,7 +121,12 @@ const accent = (scenario: Scenario, dialect: DialectProfile) =>
     .join(' ');
 
 /** What the video sounds like besides the voices. */
+/** A frame's shape: tall like a phone, square, or wide like a screen. */
+export type FrameShape = '9:16' | '1:1' | '16:9';
+
 export interface SceneOptions {
+  /** The frame's shape. Tall (9:16) unless the user picks another. */
+  aspectRatio?: FrameShape;
   /** Quiet music under the talk, only when the user asks for it. Off by default. */
   music?: boolean;
   /** The people drawn from a photo the user gave: shown as in the first frame, not as written. */

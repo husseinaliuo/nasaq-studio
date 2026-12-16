@@ -8,6 +8,8 @@ import {
   PRICING,
   PROJECT_LIST_LIMIT,
   scenarioCredits,
+  ASPECT_RATIOS,
+  type AspectRatio,
   type GenerationErrorCode,
   type GenerationResponse,
   type InvalidLinesError,
@@ -668,6 +670,14 @@ export function createProjectRoutes(
       return c.json(fail('INVALID_INPUT'), 400);
     }
     const music = body.music === true;
+    // The frame's shape: tall unless the user picks square or wide.
+    if (
+      body.aspectRatio !== undefined &&
+      !ASPECT_RATIOS.includes(body.aspectRatio as AspectRatio)
+    ) {
+      return c.json(fail('INVALID_INPUT'), 400);
+    }
+    const aspectRatio = (body.aspectRatio as AspectRatio | undefined) ?? '9:16';
     if (!(await s.consents.hasAi(s.user.id))) return c.json(fail('CONSENT_REQUIRED'), 403);
     const project = await s.projects.get(s.user.id, c.req.param('id'));
     if (!project) return c.json(fail('PROJECT_NOT_FOUND'), 404);
@@ -691,7 +701,14 @@ export function createProjectRoutes(
       );
     }
     const dialect = DIALECTS[project.dialectId as keyof typeof DIALECTS] ?? DIALECT;
-    const plan = planGeneration(project.scenario, dialect, tier, { music }, PRICING, links);
+    const plan = planGeneration(
+      project.scenario,
+      dialect,
+      tier,
+      { music, aspectRatio },
+      PRICING,
+      links,
+    );
     const estimate = projectEstimate(
       { ...project, scenario: project.scenario },
       PRICING,

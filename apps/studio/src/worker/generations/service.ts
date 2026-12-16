@@ -1,5 +1,17 @@
-import type { GenerationFailure, GenerationStatus, GenerationView, TierId } from '@nasaq/api';
-import { isTerminal, type JobRecord, type SqlDatabase, type SubmitRequest } from '@nasaq/gateway';
+import {
+  VIDEO_LIST_LIMIT,
+  type GenerationFailure,
+  type GenerationStatus,
+  type GenerationView,
+  type TierId,
+} from '@nasaq/api';
+import {
+  type AspectRatio,
+  isTerminal,
+  type JobRecord,
+  type SqlDatabase,
+  type SubmitRequest,
+} from '@nasaq/gateway';
 import { CreditError, CreditService } from '../credits/service';
 import { t } from '@nasaq/i18n';
 import type { PushMessage } from '../push/service';
@@ -28,6 +40,7 @@ export interface Row {
   image_model: string;
   video_model: string;
   resolution: '480p' | '720p' | '1080p';
+  aspect_ratio: AspectRatio;
   seconds: number;
   image_prompt: string;
   video_prompt: string;
@@ -53,6 +66,8 @@ export interface Generation {
   imageModel: string;
   videoModel: string;
   resolution: Row['resolution'];
+  /** The frame's shape: tall, square or wide. */
+  aspectRatio: AspectRatio;
   seconds: number;
   imagePrompt: string;
   videoPrompt: string;
@@ -80,6 +95,7 @@ export const fromRow = (r: Row): Generation => ({
   imageModel: r.image_model,
   videoModel: r.video_model,
   resolution: r.resolution,
+  aspectRatio: r.aspect_ratio ?? '9:16',
   seconds: r.seconds,
   imagePrompt: r.image_prompt,
   videoPrompt: r.video_prompt,
@@ -173,6 +189,8 @@ export function generationView(
     id: g.id,
     projectId: g.projectId,
     tier: g.tier,
+    aspectRatio: g.aspectRatio,
+    seconds: g.seconds,
     status: g.status,
     credits: g.credits,
     ...(g.failure ? { failure: g.failure } : {}),
@@ -231,8 +249,8 @@ export class GenerationService {
         .prepare(
           `INSERT INTO generations (id, project_id, user_id, tier, status, credits, image_model,
              video_model, resolution, seconds, image_prompt, video_prompt, reference_urls_json,
-             created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, 'queued', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13, ?12, ?12)`,
+             aspect_ratio, created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, 'queued', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13, ?14, ?12, ?12)`,
         )
         .bind(
           id,
@@ -248,6 +266,7 @@ export class GenerationService {
           plan.videoPrompt,
           at,
           plan.referenceUrls?.length ? JSON.stringify(plan.referenceUrls) : null,
+          plan.aspectRatio,
         )
         .run();
     } catch (err) {
@@ -327,6 +346,29 @@ export class GenerationService {
   async get(userId: string, id: string): Promise<Generation | null> {
     const g = await this.byId(id);
     return g && g.userId === userId ? g : null;
+  }
+
+  /**
+   * "My videos": the user's videos that are done or still being made, newest first, with the
+   * title of the scenario each came from. Failed and hidden ones are left out.
+   */
+  async listFor(
+    userId: string,
+    limit = VIDEO_LIST_LIMIT,
+  ): Promise<{ generation: Generation; title?: string }[]> {
+    const { results } = await this.d.db
+      .prepare(
+        `SELECT g.*, json_extract(p.scenario_json, '$.title') AS project_title
+           FROM generations g JOIN projects p ON p.id = g.project_id
+          WHERE g.user_id = ?1 AND g.status <> 'failed' AND g.hidden_at IS NULL
+          ORDER BY g.created_at DESC, g.rowid DESC LIMIT ?2`,
+      )
+      .bind(userId, limit)
+      .all<Row & { project_title: string | null }>();
+    return results.map((r) => ({
+      generation: fromRow(r),
+      ...(r.project_title ? { title: r.project_title } : {}),
+    }));
   }
 
   /** The project's newest generation, running or finished. */
@@ -517,7 +559,7 @@ export class GenerationRunner extends GenerationService {
         input: {
           prompt: part.imagePrompt,
           resolution: '720p',
-          aspectRatio: '9:16',
+          aspectRatio: g.aspectRatio,
           ...(part.referenceUrls?.length ? { referenceUrls: part.referenceUrls } : {}),
         },
       });
@@ -549,7 +591,7 @@ export class GenerationRunner extends GenerationService {
           resolution: g.resolution,
           withAudio: true,
           multiShots: true,
-          aspectRatio: '9:16',
+          aspectRatio: g.aspectRatio,
         },
       });
       await this.setPart(id, part, { video_job_id: job.id });

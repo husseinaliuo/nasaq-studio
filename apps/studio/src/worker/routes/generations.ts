@@ -3,6 +3,7 @@ import {
   REPORT_NOTE_MAX,
   type GenerationResponse,
   type ReportResponse,
+  type VideoListResponse,
 } from '@nasaq/api';
 import { Hono } from 'hono';
 import { sql } from '../budget';
@@ -17,6 +18,27 @@ import { shownGeneration } from './projects';
 
 export function createGenerationRoutes(options: { now?: () => number } = {}) {
   const generations = new Hono<{ Bindings: Env }>();
+
+  /** "My videos": every video of the user's that is done or still being made, newest first. */
+  generations.get('/', async (c) => {
+    const env = c.env as Env & AuthSecrets;
+    c.header('Cache-Control', 'no-store');
+    if (!env.AUTH_SECRET) return c.json({ error: { code: 'NOT_CONFIGURED' } }, 503);
+    const db = sql(env);
+    const auth = new AuthService({ db, sender: new MemoryOtpSender(), secret: env.AUTH_SECRET });
+    const user = await auth.userOf(sessionToken(c));
+    if (!user) return c.json({ error: { code: 'SIGNED_OUT' } }, 401);
+    const now = options.now ?? Date.now;
+    const service = new GenerationService({ db, secret: env.AUTH_SECRET, now });
+    const at = now();
+    const videos = await Promise.all(
+      (await service.listFor(user.id)).map(async ({ generation, title }) => ({
+        generation: await shownGeneration(c, env.AUTH_SECRET!, generation, at),
+        ...(title ? { title } : {}),
+      })),
+    );
+    return c.json<VideoListResponse>({ videos });
+  });
 
   generations.get('/:id', async (c) => {
     const env = c.env as Env & AuthSecrets;
