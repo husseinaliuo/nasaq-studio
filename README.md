@@ -113,7 +113,7 @@ pnpm install && pnpm mobile
    - `ANTHROPIC_API_KEY`: مفتاح Claude من console.anthropic.com، لكاتب السيناريو.
    - `AUTH_SECRET`: رمز عشوائي طويل (`openssl rand -hex 32`)، مختلف لكل بيئة. بيه تنحفظ رموز الدخول والجلسات مشفّرة. إذا تبدّل، كل الناس يطلعون من حساباتهم.
    - `OTPIQ_API_KEY`: من لوحة OTPIQ. مفتاح التطوير (Development Key) لـ staging، والحقيقي (`sk_live`) للإنتاج بس.
-   - `EXPO_ACCESS_TOKEN` (اختياري): رمز robot user بحساب Expo. السيرفر يرسله ويا كل طلب إشعارات لـ Expo (`Authorization: Bearer`)، حتى تگدر تشغّل «Enhanced security for push» بدون تغيير بالكود. بدونه الإشعارات تنرسل مثل قبل.
+   - `EXPO_ACCESS_TOKEN` (اختياري): رمز robot user بحساب Expo. السيرفر يرسله ويا كل طلب إشعارات لـ Expo (`Authorization: Bearer`)، حتى تگدر تشغّل «Enhanced security for push» بدون تغيير بالكود. بدونه الإشعارات تنرسل مثل قبل. مضاف على staging (16 كانون الأول 2026) من robot اسمه nasaq-push بصلاحية Viewer. «Enhanced security» نفسه مطفي بقصد: هو على مستوى حساب Expo كله، وممكن يوگف تطبيقات المالك الثانية، فلا تشغّله بلا موافقته.
    - الجايات: `FAL_KEY` و`HIGGSFIELD_WEBHOOK_SECRET`.
 
 **فحص الأسعار على staging:** GitHub ← Actions ← Staging price check ← Run workflow. يسأل Higgsfield عن سعر كل نموذج فيديو (`POST /estimate`)، بدون توليد وبدون أي كلفة، ويتأكد بنفس الوقت إن مسارات النماذج صحيحة. Higgsfield يجاوب بنص بيه سعر الثانية لكل دقة (السعر القياسي قبل خصم الحساب)، والفحص يحسب منه سعر لقطة 5 ثواني ويكتبه بجدول. إذا ما انقرا السعر بثقة يطلع خطأ `PRICE_UNCLEAR` ويا الجواب الخام، بدون تخمين.
@@ -243,7 +243,9 @@ pnpm install && pnpm mobile
 - لمن يخلص الفيديو أو يفشل، آخر خطوة بالـ Workflow (`notify`) تدز إشعار عن طريق Expo (`exp.host`). الإشعار ما بيه أي شي من السيناريو، بس رقم المشروع حتى الضغطة تفتحه. إذا الإشعار ما وصل، الفيديو ما يتأثر.
 - تسجيل الخروج يشيل التوكن من السيرفر قبل ما تنتهي الجلسة، وحذف الحساب يشيل كل توكناته.
 - **أندرويد يحتاج Firebase:** ملف `google-services.json` للتطبيق ينحط بـ expo.dev كمتغير ملف اسمه `GOOGLE_SERVICES_JSON`، ومفتاح FCM V1 ينرفع بـ Credentials للمشروع على expo.dev. بلاهن التطبيق يشتغل بس الإشعار ما يوصل بأندرويد.
-- آيفون يحتاج مفتاح APNs من حساب آبل، وEAS يسويه بأول بناء iOS.
+  - الوضع (16 كانون الأول 2026): مشروع Firebase اسمه nasaq-studio بيه التطبيقات الثلاثة (`com.nasaq.studio` و`.preview` و`.development`)، والملف على expo.dev (Sensitive) للبيئات الثلاث. مفتاح FCM V1 مرفوع لـ `.preview` بس. `com.nasaq.studio` و`.development` ينسجلون بـ Expo ويا أول بناء إلهم، وبعدها المالك يرفع نفس المفتاح إلهم.
+  - بناءات Expo نفسها تحوّل المتغير لملف. البناء المجاني على GitHub («Mobile build (free, on GitHub)») يسحبه بـ `eas env:pull`، يتأكد إن بيه تطبيق `.preview`، ويحطه برّا المشروع. وبعد البناء يتأكد إن إعدادات Firebase داخل الـ APK، وإذا ناقصة يوگف بخطأ واضح.
+- **آيفون:** حساب آبل وصل حده بمفاتيح APNs، وبيه مفتاح جاهز اسمه «Nabd Push» (Team Scoped، يشتغل لـ Sandbox وProduction) ومرفوع على Expo. بأول بناء iOS نختاره هو، وما نسوي مفتاح جديد.
 
 ## الموسيقى: فقط إذا المستخدم يريدها
 
