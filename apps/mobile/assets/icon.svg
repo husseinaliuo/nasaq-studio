@@ -1,7 +1,7 @@
 <!-- The app icon's source: Utu's sun disc (the owner's choice, 16 December 2026).
      Utu is the Sumerian sun god (Shamash in Akkadian). His sign on Mesopotamian monuments, such as
      the Sippar tablet of Shamash, is a ring holding a four-pointed star, with three wavy rays
-     between each pair of points. Colours follow the "Saffron & Crimson" design: gold on crimson.
+     between each pair of points. Colours follow the "Midnight Cinema" design: the gold gradient on the dark page.
      The PNGs in images/ are drawn from this:
      - icon.png: this, 1024 square;
      - android-icon-foreground.png: the mark alone (no background) scaled to 68% around the centre,
@@ -11,8 +11,8 @@
      - splash-icon.png: the mark alone at 120%, on a 512 canvas. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <radialGradient id="sky" cx="50%" cy="44%" r="72%"><stop offset="0" stop-color="#8a0b30"/><stop offset="1" stop-color="#5c001c"/></radialGradient>
-    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="894"><stop offset="0" stop-color="#FFC85C"/><stop offset="1" stop-color="#F5A623"/></linearGradient>
+    <radialGradient id="sky" cx="50%" cy="44%" r="72%"><stop offset="0" stop-color="#1e1e2a"/><stop offset="1" stop-color="#0b0b12"/></radialGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="894"><stop offset="0" stop-color="#FFD36B"/><stop offset="1" stop-color="#E08A1E"/></linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#sky)"/>
   <g fill="url(#gold)">

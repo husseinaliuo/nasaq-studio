@@ -9,7 +9,7 @@ import sunMark from '../../assets/images/header-mark.png';
 
 /**
  * The header of the main places: Utu's sun mark and the name on one side; on the other, the
- * credit balance in a saffron pill (opens the credits) and the account button. The mark is the
+ * credit balance in a gold pill (opens the credits) and the account button. The mark is the
  * icon without its rays, like the web favicon: at 36 points the rays would only blur.
  */
 export function AppHeader() {

@@ -1,49 +1,58 @@
 /*
- * The design system's tokens for the native app: "Saffron & Crimson" on ivory. They mirror
- * packages/ui/src/styles/tokens.css (the web app's source of truth); tokens.test.ts fails if a
- * colour drifts from it.
+ * The design system's tokens for the native app: "Midnight Cinema" (سينما الليل), the owner's
+ * choice on 17 December 2026. A dark screening room: near-black pages, slightly lifted cards, the
+ * gold of Utu's sun for what you can press (with dark ink on it), and violet as the second colour.
+ * The pressed state of a gold or red control is lighter, not darker. The app has its own palette;
+ * the web studio keeps the shared tokens in packages/ui/src/styles/tokens.css. The app keeps every
+ * colour name the web has, and tokens.test.ts checks that and that each pair passes WCAG AA.
  */
 
 export const colors = {
-  surface: '#f8f5ee',
-  surfaceRaised: '#ffffff',
-  surfaceHigh: '#f3eee4',
-  surfaceContainer: '#ece5d8',
-  surfaceContainerHigh: '#e5ddce',
-  surfaceDim: '#d8cebc',
-  ink: '#211a15',
-  inkMuted: '#52463b',
-  inkSubtle: '#6a5f53',
-  border: '#dcd2c0',
-  borderStrong: '#817769',
-  accent: '#780026',
-  accentStrong: '#9f1239',
-  accentSoft: '#fddadc',
-  onAccent: '#ffffff',
-  secondary: '#805600',
-  secondaryContainer: '#feb63c',
-  onSecondaryContainer: '#442c00',
-  tertiary: '#004231',
-  inverseSurface: '#372f29',
-  inverseInk: '#f8f5ee',
-  paper: '#ffffff',
-  paperInk: '#211a15',
-  paperMuted: '#52463b',
-  paperWarn: '#93000a',
-  success: '#1b6a52',
-  successSoft: '#d9f2e6',
-  warning: '#805600',
-  warningSoft: '#ffefd2',
-  danger: '#ba1a1a',
-  dangerStrong: '#93000a',
-  dangerSoft: '#ffdad6',
-  focus: '#780026',
-  chart1: '#2a6fb0',
-  chart2: '#c27e00',
-  chart3: '#a0457f',
-  chartAxis: '#cfc4b1',
-  chartFaint: '#a89c88',
+  surface: '#0b0b12',
+  surfaceRaised: '#16161f',
+  surfaceHigh: '#1e1e2a',
+  surfaceContainer: '#252532',
+  surfaceContainerHigh: '#2d2d3c',
+  surfaceDim: '#050508',
+  surfaceBar: '#101018',
+  ink: '#f4f1ea',
+  inkMuted: '#b3aea4',
+  inkSubtle: '#9a958c',
+  border: '#2a2a3a',
+  borderStrong: '#77738a',
+  accent: '#f5b73e',
+  accentStrong: '#ffcc66',
+  accentSoft: '#2e2615',
+  onAccent: '#1a1205',
+  accentGradientStart: '#ffd36b',
+  accentGradientEnd: '#e08a1e',
+  secondary: '#8b7bff',
+  secondaryContainer: '#2a2416',
+  onSecondaryContainer: '#f5c45a',
+  tertiary: '#3ddc97',
+  inverseSurface: '#050508',
+  inverseInk: '#f4f1ea',
+  paper: '#1c1c27',
+  paperInk: '#f4f1ea',
+  paperMuted: '#b3aea4',
+  paperWarn: '#ff8a96',
+  success: '#3ddc97',
+  successSoft: '#10291f',
+  warning: '#ffb454',
+  warningSoft: '#2b2010',
+  danger: '#ff6b7a',
+  dangerStrong: '#ff8f9b',
+  dangerSoft: '#2e1519',
+  focus: '#ffd36b',
+  chart1: '#5aa9ff',
+  chart2: '#f5b73e',
+  chart3: '#e879c6',
+  chartAxis: '#3a3a4c',
+  chartFaint: '#6f6a62',
 } as const;
+
+/** A see-through dark layer over a video, so light words on it stay readable. */
+export const scrim = colors.surfaceDim + 'b3';
 
 /** Multiples of 4. The page margin is 16 and the gap between sections is 24. */
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48, 8: 64 } as const;
@@ -72,12 +81,12 @@ export const fonts = {
   mono: 'JetBrainsMono_500Medium',
 } as const;
 
-/** Soft shadow in the ink's warm brown for raised cards: a hairline border first, then this. */
+/** A deep black shadow for raised cards (on a dark page): a hairline border first, then this. */
 export const shadow = {
-  shadowColor: '#211a15',
-  shadowOpacity: 0.06,
-  shadowRadius: 8,
-  shadowOffset: { width: 0, height: 2 },
+  shadowColor: '#000000',
+  shadowOpacity: 0.45,
+  shadowRadius: 12,
+  shadowOffset: { width: 0, height: 4 },
   elevation: 1,
 } as const;
 

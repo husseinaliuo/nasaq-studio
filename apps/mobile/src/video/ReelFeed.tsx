@@ -12,7 +12,7 @@ import {
   type ListViewToken,
 } from 'react-native';
 import { AppText, Icon, type IconName } from '@/components';
-import { colors, radius, space, touchTarget } from '@/theme';
+import { colors, radius, scrim, space, touchTarget } from '@/theme';
 import { shapeOf } from './shape';
 import { shareVideo } from './share';
 import { clock } from './VideoPlayer';
@@ -328,11 +328,9 @@ function muteOn(player: Player, muted: boolean) {
   player.muted = muted;
 }
 
-const SCRIM = 'rgba(33, 26, 21, 0.55)';
-
 const styles = StyleSheet.create({
-  feed: { flex: 1, backgroundColor: colors.ink },
-  reel: { backgroundColor: colors.ink, overflow: 'hidden' },
+  feed: { flex: 1, backgroundColor: colors.surfaceDim },
+  reel: { backgroundColor: colors.surfaceDim, overflow: 'hidden' },
   center: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -342,7 +340,7 @@ const styles = StyleSheet.create({
   },
   middle: { textAlign: 'center' },
   light: { color: colors.inverseInk },
-  dim: { color: colors.surfaceDim },
+  dim: { color: colors.inkMuted },
   words: {
     position: 'absolute',
     start: 0,
@@ -361,7 +359,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[2],
     paddingVertical: 2,
     borderRadius: radius.pill,
-    backgroundColor: SCRIM,
+    backgroundColor: scrim,
   },
   tagText: { fontSize: 12, lineHeight: 18, color: colors.inverseInk },
   side: {
@@ -376,7 +374,7 @@ const styles = StyleSheet.create({
     width: touchTarget,
     height: touchTarget,
     borderRadius: radius.pill,
-    backgroundColor: SCRIM,
+    backgroundColor: scrim,
     alignItems: 'center',
     justifyContent: 'center',
   },

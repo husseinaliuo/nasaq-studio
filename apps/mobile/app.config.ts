@@ -40,9 +40,9 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
-// From the "Saffron & Crimson" tokens (packages/ui): crimson behind the icon and the splash,
-// and the ivory page colour for the window behind the app.
-const BRAND = { mark: '#780026', surface: '#f8f5ee' } as const;
+// From the "Midnight Cinema" tokens (packages/ui): the gold sun on the dark page, behind the
+// icon, the splash and the window behind the app, so opening the app never flashes a light colour.
+const BRAND = { mark: '#0b0b12', surface: '#0b0b12' } as const;
 
 const variant = (process.env.APP_VARIANT ?? 'development') as Variant;
 if (!['development', 'preview', 'production'].includes(variant)) {
@@ -82,7 +82,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ['ios', 'android'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'dark',
   backgroundColor: BRAND.surface,
   ios: {
     bundleIdentifier: BUNDLE_ID + suffix,

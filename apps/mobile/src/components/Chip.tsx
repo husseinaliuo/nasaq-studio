@@ -6,7 +6,7 @@ import { Icon, type IconName } from './Icon';
 export interface ChipProps extends Omit<PressableProps, 'children' | 'style'> {
   label: string;
   icon?: IconName;
-  /** Picked: crimson with white text. */
+  /** Picked: gold with dark text. */
   selected?: boolean;
   /** Latin text like 9:16, in the mono face. */
   mono?: boolean;
