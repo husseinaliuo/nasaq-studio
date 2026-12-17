@@ -26,6 +26,7 @@ import restaurantClip from '../../../assets/templates/restaurant.mp4';
 import restaurantPicture from '../../../assets/templates/restaurant.jpg';
 import { AppHeader } from '@/chrome';
 import { ProjectPoster, useProjects } from '@/projects';
+import { refreshPreviews } from '@/projects/previewBudget';
 import { colors, fontSize, fonts, gradients, radius, shadow, space } from '@/theme';
 import { pickShape, ShapePicker, usePickedShape } from '@/video';
 
@@ -84,6 +85,8 @@ export default function StartScreen() {
   return (
     <View style={styles.page}>
       <ScrollView
+        onScroll={refreshPreviews}
+        scrollEventThrottle={100}
         ref={scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -189,6 +192,8 @@ export default function StartScreen() {
             options={FILTERS.map((f) => ({ key: f, label: t(`homeTemplates.categories.${f}`) }))}
           />
           <ScrollView
+            onScroll={refreshPreviews}
+            scrollEventThrottle={100}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.rail}
@@ -223,6 +228,8 @@ export default function StartScreen() {
               )}
             </View>
             <ScrollView
+              onScroll={refreshPreviews}
+              scrollEventThrottle={100}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.rail}
