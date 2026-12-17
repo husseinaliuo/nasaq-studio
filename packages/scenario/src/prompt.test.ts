@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { freeSystemPrompt } from './free';
+import { ownSystemPrompt } from './own';
 import { DIALECTS, DialectProfileSchema, TEMPLATES, TEST_IDEAS } from './profiles';
-import { ideaPrompt, repairPrompt, systemPrompt } from './prompt';
+import { REFUSAL_RULES, ideaPrompt, repairPrompt, systemPrompt } from './prompt';
 import { REFUSAL_REASONS } from './schema';
 
 const dialect = DIALECTS['ar-IQ-baghdad'];
@@ -20,6 +22,31 @@ describe('the shipped data', () => {
       DialectProfileSchema.safeParse({ ...dialect, words: dialect.words.slice(0, 3) }).success,
     ).toBe(false);
     expect(DialectProfileSchema.safeParse({ ...dialect, name: 'Iraqi' }).success).toBe(false);
+  });
+});
+
+describe("ads, by the owner's decision of 17 Dec 2026", () => {
+  it('are welcome under their real names, with the brands a shop sells', () => {
+    expect(REFUSAL_RULES).toContain(
+      'An ad for any company, shop, product or service, under its real name, is never a reason to refuse, and neither are the brands a shop sells',
+    );
+    expect(REFUSAL_RULES).toContain('A business named after a person');
+  });
+
+  it('leave only famous characters to brand_or_copyright, not brands or logos', () => {
+    const rule = REFUSAL_RULES.split('\n').find((line) => line.startsWith('- brand_or_copyright:'));
+    expect(rule).toBe('- brand_or_copyright: famous characters from films, cartoons or games.');
+    expect(REFUSAL_RULES).not.toMatch(/logo/iu);
+  });
+
+  it('reach all three writers', () => {
+    for (const prompt of [
+      systemPrompt(dialect, template),
+      freeSystemPrompt(dialect, TEMPLATES.free),
+      ownSystemPrompt(dialect, TEMPLATES.talking),
+    ]) {
+      expect(prompt).toContain(REFUSAL_RULES);
+    }
   });
 });
 

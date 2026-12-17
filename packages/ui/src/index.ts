@@ -5,5 +5,20 @@ export { Skeleton, type SkeletonProps } from './components/Skeleton';
 export { Spinner, type SpinnerProps } from './components/Spinner';
 export { TextArea, type TextAreaProps } from './components/TextArea';
 export { TextField, type TextFieldProps } from './components/TextField';
-export { IconAlert, IconBack, IconCheck, IconInfo, IconNext } from './icons';
+export {
+  IconAlert,
+  IconBack,
+  IconCheck,
+  IconDownload,
+  IconFlag,
+  IconHelp,
+  IconHome,
+  IconIdea,
+  IconInfo,
+  IconMovie,
+  IconNext,
+  IconPlus,
+  IconShare,
+  IconUser,
+} from './icons';
 export { cx } from './cx';

@@ -2,8 +2,9 @@ name: Mobile build (free, on GitHub)
 
 # Builds the Android APK on GitHub's own machine with `eas build --local`, so it uses none of
 # the Expo plan's monthly builds. The signing key still comes from the owner's Expo account
-# (EXPO_TOKEN). Run it by hand from the Actions tab. The APK is kept for 30 days as this
-# run's download ("nasaq-android-preview").
+# (EXPO_TOKEN), and so does the Firebase file for notifications (GOOGLE_SERVICES_JSON). Run it
+# by hand from the Actions tab. The APK is kept for 30 days as this run's download
+# ("nasaq-android-preview").
 on:
   workflow_dispatch:
 
@@ -70,6 +71,38 @@ jobs:
           node -p "require('./init.json').projectId" > .eas-project-id
           rm init.json
 
+      # Android notifications need the owner's Firebase file. It is on expo.dev as the file
+      # variable GOOGLE_SERVICES_JSON (Sensitive), which only Expo's own machines turn into a
+      # file, so here it is pulled by hand, kept outside the project, and its path handed to
+      # app.config.ts. A build without it would quietly have no notifications, so it stops.
+      - name: Get the Firebase file
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ANDROID_PACKAGE: com.nasaq.studio.preview
+        run: |
+          npx --yes "$EAS_CLI" env:pull --environment preview --non-interactive --path "$RUNNER_TEMP/eas.env"
+          rm -f "$RUNNER_TEMP/eas.env"
+          pulled=.eas/.env/GOOGLE_SERVICES_JSON
+          if [ ! -s "$pulled" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is missing from the preview environment on expo.dev. Add google-services.json there as a Sensitive file variable."
+            exit 1
+          fi
+          install -m 600 "$pulled" "$RUNNER_TEMP/google-services.json"
+          rm -rf .eas/.env
+          rmdir .eas 2>/dev/null || true
+          node -e '
+            const [file, wanted] = process.argv.slice(1);
+            const apps = (JSON.parse(require("fs").readFileSync(file, "utf8")).client ?? [])
+              .map((c) => c.client_info?.android_client_info?.package_name)
+              .filter(Boolean);
+            console.log(`Firebase apps in the file: ${apps.join(", ")}`);
+            if (!apps.includes(wanted)) {
+              console.log(`::error::The Firebase file has no app for ${wanted}. Add it in Firebase, download google-services.json again and replace it on expo.dev.`);
+              process.exit(1);
+            }
+          ' "$RUNNER_TEMP/google-services.json" "$ANDROID_PACKAGE"
+          echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+
       - name: Build here
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -86,3 +119,19 @@ jobs:
           path: nasaq-android-preview.apk
           retention-days: 30
           if-no-files-found: error
+
+      # The Firebase plugin leaves google_app_id among the app's strings: without it the phone
+      # never gets a push token. (grep reads all of aapt2's output, so pipefail stays quiet.)
+      - name: Check notifications are in the app
+        run: |
+          aapt2=$(ls -1d "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$aapt2" ]; then
+            echo "::warning::aapt2 was not found, so the APK was not checked for Firebase."
+            exit 0
+          fi
+          if "$aapt2" dump resources "$GITHUB_WORKSPACE/nasaq-android-preview.apk" | grep 'string/google_app_id' > /dev/null; then
+            echo "Firebase is in the app: Android notifications can reach it."
+          else
+            echo "::error::The APK was built without Firebase, so it gets no notifications."
+            exit 1
+          fi

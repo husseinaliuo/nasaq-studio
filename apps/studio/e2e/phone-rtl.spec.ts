@@ -18,11 +18,14 @@ async function expectArabicRtl(page: Page) {
   await expect(page).toHaveTitle(arIQ.app.name);
 }
 
-test('home page: Arabic, right to left, fits a 360px phone, services up', async ({ page }) => {
+test('home page: Arabic, right to left, fits a 360px phone, ready to make a video', async ({
+  page,
+}) => {
   await page.goto('/');
   await expectArabicRtl(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(arIQ.app.tagline);
-  await expect(page.getByText(arIQ.home.allGood)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(arIQ.start.greeting);
+  await expect(page.getByLabel(arIQ.start.promptLabel)).toBeVisible();
+  await expect(page.getByRole('button', { name: arIQ.start.make })).toBeVisible();
   await expectFitsScreen(page);
 
   // Not one English letter in front of the user.
@@ -30,6 +33,35 @@ test('home page: Arabic, right to left, fits a 360px phone, services up', async 
   expect(visibleText).not.toMatch(/[A-Za-z]/);
 
   await page.screenshot({ path: 'e2e-results/home-360.png', fullPage: true });
+});
+
+test('on a phone the main places sit in a bar at the bottom of the screen', async ({ page }) => {
+  await page.goto('/');
+  // The header's copy of the places is hidden on a phone, so only the bar is found.
+  const bar = page.getByRole('navigation', { name: arIQ.tabs.nav });
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole('link', { name: arIQ.tabs.create })).toBeVisible();
+  const box = await bar.boundingBox();
+  expect(Math.round(box!.y + box!.height)).toBe(page.viewportSize()!.height);
+});
+
+test('a visitor who makes a video signs in first, and keeps what they wrote', async ({ page }) => {
+  const idea = 'إعلان سريع لمقهى بشارع المتنبي';
+  await page.goto('/');
+  await page.getByLabel(arIQ.start.promptLabel).fill(idea);
+  await page.getByRole('button', { name: arIQ.start.make }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fnew$/);
+  await expect(page.getByRole('heading', { name: arIQ.auth.title, level: 1 })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByLabel(arIQ.start.promptLabel)).toHaveValue(idea);
+});
+
+test('status page: the team sees the services up', async ({ page }) => {
+  await page.goto('/status');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(arIQ.status.title);
+  await expect(page.getByText(arIQ.status.allGood)).toBeVisible();
+  await expectFitsScreen(page);
 });
 
 test('design page: every section shows and nothing overflows at 360px', async ({ page }) => {
@@ -53,8 +85,8 @@ test('direction-aware icons point the right way in Arabic', async ({ page }) => 
 });
 
 test('in-app links move between pages without a reload', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: arIQ.home.designLink }).click();
+  await page.goto('/status');
+  await page.getByRole('link', { name: arIQ.status.designLink }).click();
   await expect(page).toHaveURL(/\/design$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(arIQ.design.title);
 });

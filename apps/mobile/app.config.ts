@@ -30,9 +30,10 @@ const EAS_PROJECT_ID =
 
 /*
  * Android notifications go through Firebase (FCM): the owner's google-services.json for this
- * app, kept on expo.dev as a file variable named GOOGLE_SERVICES_JSON (EAS hands the build its
- * path). A local copy next to this file also works and is never committed. Without either, the
- * app builds and runs, only without notifications on Android.
+ * app, kept on expo.dev as a file variable named GOOGLE_SERVICES_JSON (Expo's machines hand the
+ * build its path; the free GitHub build pulls it itself). A local copy next to this file also
+ * works and is never committed. Without either, the app builds and runs, only without
+ * notifications on Android.
  */
 const localGoogleServices = join(__dirname, 'google-services.json');
 const googleServicesFile =

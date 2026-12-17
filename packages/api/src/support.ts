@@ -7,5 +7,5 @@ export function supportMailto(subject: string): string {
 }
 
 /** The questions on the help page, in order. Their text lives in i18n under help.questions. */
-export const HELP_QUESTIONS = ['make', 'credits', 'ai', 'report', 'delete'] as const;
+export const HELP_QUESTIONS = ['make', 'ads', 'credits', 'ai', 'report', 'delete'] as const;
 export type HelpQuestion = (typeof HELP_QUESTIONS)[number];
