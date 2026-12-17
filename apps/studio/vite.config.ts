@@ -17,4 +17,9 @@ function htmlStrings(): Plugin {
 
 export default defineConfig({
   plugins: [react(), cloudflare(), htmlStrings()],
+  build: {
+    // The page's rules (public/_headers) take fonts from the site only, never inlined in the
+    // stylesheet, so even the smallest font file stays a file of its own.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
 });

@@ -16,7 +16,7 @@ describe('t()', () => {
   });
 
   it('fills placeholders and writes numbers with Western digits', () => {
-    expect(t('home.migrations', { count: 1234 })).toBe('تحديثات قاعدة البيانات المطبّقة: 1,234');
+    expect(t('status.migrations', { count: 1234 })).toBe('تحديثات قاعدة البيانات المطبّقة: 1,234');
   });
 
   it('throws on a missing key so a typo never reaches the user as a raw key', () => {
