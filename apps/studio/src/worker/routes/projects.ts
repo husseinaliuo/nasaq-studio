@@ -604,8 +604,23 @@ export function createProjectRoutes(
   projects.get('/', async (c) => {
     const s = await session(c);
     if ('error' in s) return s.error;
+    const [projects, videos] = await Promise.all([
+      s.projects.list(s.user.id, PROJECT_LIST_LIMIT),
+      s.generations.latestDoneKeys(s.user.id),
+    ]);
+    const origin = new URL(c.req.url).origin;
+    const now = s.now();
     return c.json<ProjectListResponse>({
-      projects: await s.projects.list(s.user.id, PROJECT_LIST_LIMIT),
+      projects: await Promise.all(
+        projects.map(async (p) => {
+          const key = videos.get(p.id);
+          if (!key) return p;
+          return {
+            ...p,
+            videoUrl: await mediaLink(origin, key, s.env.AUTH_SECRET!, now, VIDEO_LINK_HOURS),
+          };
+        }),
+      ),
     });
   });
 

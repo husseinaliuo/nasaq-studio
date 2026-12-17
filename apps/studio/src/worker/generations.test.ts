@@ -4,6 +4,7 @@ import {
   type GenerationResponse,
   type VideoListResponse,
   type ProjectResponse,
+  type ProjectListResponse,
   type ProjectStreamEvent,
 } from '@nasaq/api';
 import {
@@ -1356,5 +1357,40 @@ describe('telling the phone', () => {
     ).toBe('done');
     const res = await ask(a, token, `/generations/${generation.id}`);
     expect(((await res.json()) as GenerationResponse).generation.status).toBe('done');
+  });
+});
+
+describe('the library shows finished videos', () => {
+  it('gives each project the link to its newest finished video, and none to the others', async () => {
+    const { a, token, project, generation } = await started();
+    const listBefore = (await (await ask(a, token, '/projects')).json()) as ProjectListResponse;
+    expect(listBefore.projects.find((p) => p.id === project.id)?.videoUrl).toBeUndefined();
+
+    const fake = fakeProvider({
+      'hf-soul-2': ['completed'],
+      'hf-kling-4.5-preview-i2v': ['completed'],
+    });
+    const { steps } = fakeSteps();
+    expect(await runGeneration(generation.id, runnerWith(fake.provider), steps, FAST)).toBe('done');
+
+    const list = (await (await ask(a, token, '/projects')).json()) as ProjectListResponse;
+    const mine = list.projects.find((p) => p.id === project.id)!;
+    expect(mine.videoUrl).toBeDefined();
+    const link = new URL(mine.videoUrl!);
+    const played = await a.request(`${link.pathname}${link.search}`, {}, env());
+    expect(played.status).toBe(200);
+
+    // Someone else never gets this user's video.
+    const other = await signIn(a, '07801234567');
+    const theirs = (await (await ask(a, other, '/projects')).json()) as ProjectListResponse;
+    expect(theirs.projects.some((p) => p.videoUrl)).toBe(false);
+
+    // Hidden by a moderator: the card goes back to having no video.
+    await db
+      .prepare('UPDATE generations SET hidden_at = ?2 WHERE id = ?1')
+      .bind(generation.id, new Date().toISOString())
+      .run();
+    const hidden = (await (await ask(a, token, '/projects')).json()) as ProjectListResponse;
+    expect(hidden.projects.find((p) => p.id === project.id)?.videoUrl).toBeUndefined();
   });
 });

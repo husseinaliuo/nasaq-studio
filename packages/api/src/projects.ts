@@ -326,6 +326,11 @@ export interface ProjectSummary {
   status: ProjectStatus;
   title?: string;
   totalSeconds?: number;
+  /**
+   * The newest finished video made from this project, when there is one: a link to it, good
+   * for a day, so the library can show the video itself on the card.
+   */
+  videoUrl?: string;
   createdAt: string;
 }
 

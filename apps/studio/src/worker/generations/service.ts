@@ -371,6 +371,27 @@ export class GenerationService {
     }));
   }
 
+  /**
+   * For the library: the file of each project's newest finished video that is not hidden, by
+   * project id. Projects without a finished video are not in it.
+   */
+  async latestDoneKeys(userId: string): Promise<Map<string, string>> {
+    const { results } = await this.d.db
+      .prepare(
+        `SELECT project_id, video_key FROM (
+           SELECT project_id, video_key,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY project_id ORDER BY created_at DESC, rowid DESC
+                  ) AS rn
+             FROM generations
+            WHERE user_id = ?1 AND status = 'done' AND hidden_at IS NULL AND video_key IS NOT NULL
+         ) WHERE rn = 1`,
+      )
+      .bind(userId)
+      .all<{ project_id: string; video_key: string }>();
+    return new Map(results.map((r) => [r.project_id, r.video_key]));
+  }
+
   /** The project's newest generation, running or finished. */
   async latestFor(projectId: string): Promise<Generation | null> {
     const row = await this.d.db

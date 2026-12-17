@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, FilterTabs, Icon, Notice, PageTitle } from '@/components';
 import { ProjectPoster, useProjects } from '@/projects';
+import { refreshPreviews } from '@/projects/previewBudget';
 import { colors, fonts, gradients, radius, space } from '@/theme';
 
 type Filter = 'all' | 'draft' | 'writing' | 'failed';
@@ -37,6 +38,8 @@ export default function LibraryScreen() {
 
   return (
     <ScrollView
+      onScroll={refreshPreviews}
+      scrollEventThrottle={100}
       style={styles.page}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + space[3] }]}
     >

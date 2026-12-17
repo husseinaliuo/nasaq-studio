@@ -1,4 +1,5 @@
 import type { ProjectStatus, ProjectSummary } from '@nasaq/api';
+import { useCallback, useRef, useState, type Ref } from 'react';
 import { formatDate, t } from '@nasaq/i18n';
 import { Link } from 'expo-router';
 import {
@@ -10,6 +11,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Badge, Poster, type BadgeTone } from '@/components';
+import { ProjectVideo } from './ProjectVideo';
+import { refreshPreviews, usePreviewSlot, type Measurable } from './previewBudget';
 import { colors, gradients } from '@/theme';
 import { clock } from '@/video/VideoPlayer';
 import sunMark from '../../assets/images/splash-icon.png';
@@ -32,6 +35,8 @@ const BACKDROPS: Record<ProjectStatus, string> = {
  * One scenario as a poster: its title (or the idea, before it has one) over a night backdrop lit
  * in the colour of its state, with Utu's sun faint behind, its state as a badge and its day
  * underneath. While it is being written, a spinner turns and a violet line runs at the bottom.
+ * Once a video has been made from it, the poster shows that video's first frame instead of the
+ * sun; the sun stays only for projects that have no video yet.
  */
 export function ProjectPoster({
   project,
@@ -44,6 +49,13 @@ export function ProjectPoster({
   const date = formatDate(new Date(project.createdAt));
   const title = project.title ?? project.idea;
   const writing = project.status === 'writing';
+  const card = useRef<Measurable>(null);
+  const slot = usePreviewSlot(card, !!project.videoUrl);
+  const url = project.videoUrl;
+  // The sun stays under the video until its first frame is drawn, and comes back if the video fails.
+  const [drawn, setDrawn] = useState(false);
+  const onFrame = useCallback((ok: boolean) => setDrawn(ok), []);
+  const showVideo = !!url && slot;
   return (
     <Link href={{ pathname: '/project/[id]', params: { id: project.id } }} asChild>
       <Poster
@@ -56,13 +68,25 @@ export function ProjectPoster({
         badge={<Badge label={status} tone={TONES[project.status]} />}
         tag={project.totalSeconds ? clock(project.totalSeconds) : undefined}
         fill={
-          <View style={styles.art} pointerEvents="none">
-            {writing ? (
-              <ActivityIndicator color={colors.secondary} size="large" />
-            ) : (
-              <Image source={sunMark} style={styles.sun} accessibilityIgnoresInvertColors />
+          <>
+            <View
+              ref={card as Ref<never>}
+              collapsable={false}
+              onLayout={refreshPreviews}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            {showVideo && url ? <ProjectVideo url={url} onFrame={onFrame} /> : null}
+            {showVideo && drawn ? null : (
+              <View style={styles.art} pointerEvents="none">
+                {writing ? (
+                  <ActivityIndicator color={colors.secondary} size="large" />
+                ) : (
+                  <Image source={sunMark} style={styles.sun} accessibilityIgnoresInvertColors />
+                )}
+              </View>
             )}
-          </View>
+          </>
         }
         title={title}
         meta={date}
