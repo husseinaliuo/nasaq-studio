@@ -31,7 +31,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         {/* If a font fails to load, the system Arabic font still reads well: go on without it. */}
         <Navigator ready={fontsLoaded || !!fontError} />
       </SessionProvider>

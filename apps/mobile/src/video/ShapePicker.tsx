@@ -7,7 +7,7 @@ import { SHAPES } from './shape';
 
 /**
  * The video's shape: tall for reels and stories, square for posts, or wide for YouTube. Each
- * option shows its frame, its name and its ratio; the picked one is crimson.
+ * option shows its frame, its name and its ratio; the picked one is gold.
  */
 export function ShapePicker({
   value,

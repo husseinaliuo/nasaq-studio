@@ -122,7 +122,7 @@ export default function VideosScreen() {
 }
 
 const styles = StyleSheet.create({
-  full: { flex: 1, backgroundColor: colors.ink },
+  full: { flex: 1, backgroundColor: colors.surfaceDim },
   top: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: space[4], gap: 2 },
   light: { color: colors.inverseInk },
   notice: { gap: space[2], paddingTop: space[2] },

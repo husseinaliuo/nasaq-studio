@@ -14,8 +14,8 @@ const PLACES: Record<string, { label: () => string; icon: IconName }> = {
 };
 
 /**
- * The bottom bar: Home and My videos, a crimson "Create" pill that opens a new video, and My
- * projects. The tab you are on is crimson; the others are muted.
+ * The bottom bar: Home and My videos, a gold "Create" pill that opens a new video, and My
+ * projects. The tab you are on is gold; the others are muted.
  */
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const router = useRouter();
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     paddingTop: space[2],
     paddingHorizontal: space[2],
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surfaceBar,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },

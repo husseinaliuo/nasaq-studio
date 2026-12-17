@@ -8,7 +8,7 @@ export interface LinkRowProps extends Omit<PressableProps, 'children' | 'style'>
   label: string;
   /** A quieter second line, such as a status and a date. */
   meta?: string;
-  /** A small picture in a soft crimson square at the row's start, as in the design. */
+  /** A small picture in a soft gold square at the row's start, as in the design. */
   icon?: IconName;
 }
 
