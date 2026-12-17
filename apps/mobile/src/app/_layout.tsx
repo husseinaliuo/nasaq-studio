@@ -1,5 +1,5 @@
 import { Almarai_400Regular, Almarai_700Bold } from '@expo-google-fonts/almarai';
-import { Changa_600SemiBold, Changa_700Bold } from '@expo-google-fonts/changa';
+import { Changa_600SemiBold, Changa_700Bold, Changa_800ExtraBold } from '@expo-google-fonts/changa';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -26,6 +26,7 @@ export default function RootLayout() {
     Almarai_700Bold,
     Changa_600SemiBold,
     Changa_700Bold,
+    Changa_800ExtraBold,
     JetBrainsMono_500Medium,
   });
   return (
@@ -58,7 +59,7 @@ function Navigator({ ready }: { ready: boolean }) {
           headerStyle: { backgroundColor: colors.surface },
           headerShadowVisible: false,
           headerTintColor: colors.accent,
-          headerTitleStyle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
+          headerTitleStyle: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.ink },
           headerBackButtonDisplayMode: 'minimal',
         }}
       >

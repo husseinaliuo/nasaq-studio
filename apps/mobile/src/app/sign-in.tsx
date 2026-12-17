@@ -2,10 +2,12 @@ import { normalizeIraqiMobile, phoneInputValue } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { AppText, Button, Icon, Notice, Panel, RadioRow, Screen, TextField } from '@/components';
+import { Image, StyleSheet, View } from 'react-native';
+import { AppText, Button, Notice, Panel, RadioRow, Screen, TextField } from '@/components';
 import { errorMessage, useSession, type ExitReason } from '@/session';
-import { colors, radius, shadow, space } from '@/theme';
+import { colors, fonts, gradients, radius, space } from '@/theme';
+import greetingPicture from '../../assets/templates/greeting.jpg';
+import sunMark from '../../assets/images/header-mark.png';
 
 const exitNotice: Record<ExitReason, string> = {
   deleted: t('auth.deleted'),
@@ -40,13 +42,22 @@ export default function SignInScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.brand}>
-        <View style={styles.mark}>
-          <Icon name="movie-edit" size={32} color={colors.onAccent} />
+        <Image
+          source={greetingPicture}
+          resizeMode="cover"
+          style={styles.poster}
+          accessibilityIgnoresInvertColors
+        />
+        <View style={styles.shade} pointerEvents="none" />
+        <View style={styles.brandWords}>
+          <Image source={sunMark} style={styles.mark} accessibilityIgnoresInvertColors />
+          <AppText accessibilityRole="header" style={styles.name}>
+            {t('app.name')}
+          </AppText>
+          <AppText variant="small" style={styles.tagline}>
+            {t('app.tagline')}
+          </AppText>
         </View>
-        <AppText variant="title" accessibilityRole="header">
-          {t('app.name')}
-        </AppText>
-        <AppText variant="muted">{t('app.tagline')}</AppText>
       </View>
 
       {exitReason && <Notice tone="success">{exitNotice[exitReason]}</Notice>}
@@ -120,17 +131,19 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
-  brand: { gap: space[1], paddingTop: space[6], paddingBottom: space[2] },
-  mark: {
-    width: 64,
-    height: 64,
-    marginBottom: space[3],
-    borderRadius: radius.card,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow,
+  brand: {
+    minHeight: 260,
+    justifyContent: 'flex-end',
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceRaised,
   },
+  poster: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  shade: { ...StyleSheet.absoluteFill, backgroundImage: gradients.poster },
+  brandWords: { padding: space[5], gap: 2 },
+  mark: { width: 44, height: 44, marginBottom: space[2] },
+  name: { fontFamily: fonts.displayHeavy, fontSize: 34, lineHeight: 46, color: colors.ink },
+  tagline: { color: '#ddd8cd' },
   form: { gap: space[4] },
   details: { gap: space[3] },
   item: { gap: space[1] },

@@ -22,7 +22,11 @@ export function ShapePicker({
   disabled?: boolean;
 }) {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('shapes.title')} style={styles.row}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('shapes.title')}
+      style={[styles.row, compact && styles.segment]}
+    >
       {SHAPES.map((shape) => {
         const on = shape.ratio === value;
         const name = t(`shapes.${shape.key}.name`);
@@ -78,15 +82,26 @@ const styles = StyleSheet.create({
     gap: space[1],
     paddingVertical: space[3],
     paddingHorizontal: space[2],
-    borderRadius: radius.control,
+    borderRadius: radius.poster,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceRaised,
   },
+  // On home: a segmented control, a dark tray with the picked shape in gold.
+  segment: {
+    gap: 2,
+    padding: 3,
+    borderRadius: radius.chip + 3,
+    backgroundColor: colors.surface,
+  },
   compact: {
     flexDirection: 'row',
-    paddingVertical: space[2],
-    borderRadius: radius.pill,
+    minHeight: 36,
+    paddingVertical: space[1],
+    paddingHorizontal: space[1],
+    borderRadius: radius.chip,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
   },
   on: { backgroundColor: colors.accent, borderColor: colors.accent },
   pressed: { backgroundColor: colors.surfaceHigh },

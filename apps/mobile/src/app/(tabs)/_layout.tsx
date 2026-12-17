@@ -16,14 +16,14 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: colors.surface },
         headerShadowVisible: false,
         headerTintColor: colors.accent,
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
+        headerTitleStyle: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.ink },
         headerTitleAlign: 'center',
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), headerShown: false }} />
       <Tabs.Screen name="videos" options={{ title: t('videos.title'), headerShown: false }} />
-      <Tabs.Screen name="library" options={{ title: t('library.title') }} />
-      <Tabs.Screen name="credits" options={{ title: t('credits.title') }} />
+      <Tabs.Screen name="library" options={{ title: t('library.title'), headerShown: false }} />
+      <Tabs.Screen name="credits" options={{ title: t('credits.title'), headerShown: false }} />
       <Tabs.Screen name="account" options={{ title: t('account.title') }} />
     </Tabs>
   );

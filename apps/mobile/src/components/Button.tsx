@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
-import { colors, fontSize, fonts, radius, space, touchTarget } from '@/theme';
+import { colors, fontSize, fonts, gradients, radius, space, touchTarget } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 
@@ -38,6 +38,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         { backgroundColor: pressed ? look.pressed : look.background, borderColor: look.border },
+        variant === 'primary' && !pressed && styles.gold,
         inactive && !busy && styles.disabled,
       ]}
     >
@@ -92,6 +93,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2] },
-  label: { fontFamily: fonts.medium, fontSize: fontSize.md, lineHeight: 24, textAlign: 'center' },
+  label: {
+    fontFamily: fonts.displayBold,
+    fontSize: fontSize.md,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
   disabled: { opacity: 0.5 },
+  // The gold of Utu's sun, lit from its top corner like the create button.
+  gold: { backgroundImage: gradients.gold },
 });

@@ -60,18 +60,19 @@ describe('the library', () => {
   it('lists every scenario with its state, and a row opens it', async () => {
     server.projects = SAVED;
     await renderRouter(app, { initialUrl: '/library' });
+    // Each poster says its state in a badge and its day under the title, and is read out whole.
     const row = t('library.row', {
       status: t('library.status.draft'),
       date: formatDate(new Date(SAVED[0]!.createdAt)),
     });
-    expect(await screen.findByText(row)).toBeTruthy();
+    expect(
+      await screen.findByLabelText(t('common.pair', { first: DRAFT.title!, second: row })),
+    ).toBeTruthy();
+    expect(screen.getAllByText(t('library.status.draft')).length).toBeGreaterThan(0);
+    expect(screen.getByText(formatDate(new Date(SAVED[0]!.createdAt)))).toBeTruthy();
     // A scenario without a title yet goes by its idea.
     expect(screen.getByText('فكرة ما اكتملت')).toBeTruthy();
-    const failedRow = t('library.row', {
-      status: t('library.status.failed'),
-      date: formatDate(new Date(SAVED[1]!.createdAt)),
-    });
-    expect(screen.getByText(failedRow)).toBeTruthy();
+    expect(screen.getAllByText(t('library.status.failed')).length).toBeGreaterThan(0);
     const call = server.calls.find((c) => c.path === '/api/projects');
     expect(call).toMatchObject({ method: 'GET', auth: `Bearer ${TOKEN}` });
 

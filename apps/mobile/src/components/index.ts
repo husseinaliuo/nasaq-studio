@@ -11,3 +11,7 @@ export { RadioRow } from './RadioRow';
 export { Choices } from './Choices';
 export { Chip } from './Chip';
 export { Icon, type IconName } from './Icon';
+export { Poster, type PosterProps } from './Poster';
+export { Badge, type BadgeTone } from './Badge';
+export { FilterTabs } from './FilterTabs';
+export { PageTitle } from './PageTitle';

@@ -4,9 +4,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Button, Icon, Notice, Screen } from '@/components';
+import { AppText, Button, Icon, Notice, PageTitle, Screen } from '@/components';
 import { api, projectErrorMessage, useSession } from '@/session';
-import { colors, radius, space } from '@/theme';
+import { colors, fonts, glass, radius, space } from '@/theme';
 import { ReelFeed } from '@/video';
 
 type State =
@@ -65,12 +65,16 @@ export default function VideosScreen() {
           onOpen={(id) => router.push({ pathname: '/generation/[id]', params: { id } })}
         />
         <View style={[styles.top, { paddingTop: insets.top + space[2] }]} pointerEvents="box-none">
-          <AppText variant="heading" accessibilityRole="header" style={styles.light}>
-            {t('videos.title')}
-          </AppText>
-          <AppText variant="meta" style={styles.light}>
-            {t('videos.count', { count: videos.length })}
-          </AppText>
+          <View style={styles.topRow} pointerEvents="none">
+            <AppText accessibilityRole="header" style={styles.title}>
+              {t('videos.title')}
+            </AppText>
+            <View style={styles.count}>
+              <AppText variant="meta" style={styles.light}>
+                {t('videos.count', { count: videos.length })}
+              </AppText>
+            </View>
+          </View>
           {state.status === 'error' && (
             <View style={styles.notice}>
               <Notice tone="danger">{state.message}</Notice>
@@ -84,9 +88,7 @@ export default function VideosScreen() {
 
   return (
     <Screen edges={['top']}>
-      <AppText variant="title" accessibilityRole="header">
-        {t('videos.title')}
-      </AppText>
+      <PageTitle title={t('videos.title')} />
 
       {state.status === 'loading' && (
         <ActivityIndicator
@@ -125,13 +127,29 @@ const styles = StyleSheet.create({
   full: { flex: 1, backgroundColor: colors.surfaceDim },
   top: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: space[4], gap: 2 },
   light: { color: colors.inverseInk },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: {
+    fontFamily: fonts.displayBold,
+    fontSize: 22,
+    lineHeight: 32,
+    color: colors.inverseInk,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 8,
+  },
+  count: {
+    paddingHorizontal: space[3],
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    ...glass,
+  },
   notice: { gap: space[2], paddingTop: space[2] },
   spinner: { paddingVertical: space[6] },
   empty: { gap: space[3], paddingTop: space[4], alignItems: 'flex-start' },
   emptyMark: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.card,
+    width: 72,
+    height: 72,
+    borderRadius: radius.lg,
     backgroundColor: colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
