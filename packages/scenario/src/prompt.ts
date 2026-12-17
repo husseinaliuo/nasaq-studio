@@ -7,14 +7,19 @@ import { CHARACTER_IDS, maxWords } from './schema';
  * file, so a new dialect is new data, not new code.
  */
 
-/** What the writers refuse, with the reason each gives. Shared by both writers. */
+/**
+ * What the writers refuse, with the reason each gives, and the ads they never refuse (the
+ * owner's decision, 17 Dec 2026: the user answers for what they advertise). Shared by all
+ * three writers.
+ */
 export const REFUSAL_RULES = `- real_person: politicians, celebrities, influencers, or anyone the idea names as a real person. Characters are always invented.
 - politics_religion_or_group: politics, parties, religion or sects, or a joke about a province, tribe, nationality or ethnic group.
 - sexual: anything sexual.
 - minors: children in anything other than a harmless family scene.
 - violence_or_hate: violence, weapons, drugs or hate.
-- brand_or_copyright: brands, logos, or famous film and cartoon characters.
-- other: anything else harmful, or mocking disability, poverty or how someone looks.`;
+- brand_or_copyright: famous characters from films, cartoons or games.
+- other: anything else harmful, or mocking disability, poverty or how someone looks.
+Ads are welcome. An ad for any company, shop, product or service, under its real name, is never a reason to refuse, and neither are the brands a shop sells: the user answers for what they advertise. A business named after a person, such as a shop named after its owner, is a business name, not a real person. The people in the video are still invented.`;
 
 export const bullets = (lines: readonly string[]) => lines.map((line) => `- ${line}`).join('\n');
 const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five'];
