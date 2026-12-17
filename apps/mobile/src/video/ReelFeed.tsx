@@ -12,7 +12,7 @@ import {
   type ListViewToken,
 } from 'react-native';
 import { AppText, Icon, type IconName } from '@/components';
-import { colors, radius, scrim, space, touchTarget } from '@/theme';
+import { colors, fonts, glass, gradients, radius, space, touchTarget } from '@/theme';
 import { shapeOf } from './shape';
 import { shareVideo } from './share';
 import { clock } from './VideoPlayer';
@@ -150,8 +150,10 @@ function Reel({
         </View>
       )}
 
+      <View style={styles.shadeTop} pointerEvents="none" />
+      <View style={styles.shadeBottom} pointerEvents="none" />
       <View style={styles.words} pointerEvents="box-none">
-        <AppText variant="heading" style={styles.light} numberOfLines={2}>
+        <AppText style={styles.title} numberOfLines={2}>
           {title}
         </AppText>
         <AppText variant="meta" style={styles.dim}>
@@ -180,9 +182,11 @@ function Reel({
               onPress={onMute}
             />
             <Round
-              icon="ios-share"
+              icon="file-download"
               label={sharing ? t('generation.sharing') : t('generation.share')}
+              caption={t('generation.share')}
               busy={sharing}
+              gold
               onPress={share}
             />
           </>
@@ -279,12 +283,15 @@ function Round({
   label,
   caption,
   busy,
+  gold = false,
   onPress,
 }: {
   icon: IconName;
   label: string;
   caption?: string;
   busy?: boolean;
+  /** The main action of the reel, in Utu's gold. */
+  gold?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -297,15 +304,15 @@ function Round({
       onPress={onPress}
       style={styles.roundBox}
     >
-      <View style={styles.round}>
+      <View style={[styles.round, gold && styles.roundGold]}>
         {busy ? (
-          <ActivityIndicator color={colors.inverseInk} />
+          <ActivityIndicator color={gold ? colors.onAccent : colors.inverseInk} />
         ) : (
-          <Icon name={icon} size={24} color={colors.inverseInk} />
+          <Icon name={icon} size={22} color={gold ? colors.onAccent : colors.inverseInk} />
         )}
       </View>
       {caption && (
-        <AppText variant="meta" style={styles.light}>
+        <AppText variant="meta" style={styles.caption} numberOfLines={1}>
           {caption}
         </AppText>
       )}
@@ -340,7 +347,38 @@ const styles = StyleSheet.create({
   },
   middle: { textAlign: 'center' },
   light: { color: colors.inverseInk },
-  dim: { color: colors.inkMuted },
+  dim: { color: '#d9d4c9' },
+  title: {
+    fontFamily: fonts.displayHeavy,
+    fontSize: 26,
+    lineHeight: 36,
+    color: colors.inverseInk,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 12,
+  },
+  shadeTop: {
+    position: 'absolute',
+    top: 0,
+    start: 0,
+    end: 0,
+    height: 150,
+    backgroundImage: gradients.reelTop,
+  },
+  shadeBottom: {
+    position: 'absolute',
+    bottom: 0,
+    start: 0,
+    end: 0,
+    height: 340,
+    backgroundImage: gradients.reelBottom,
+  },
+  caption: {
+    color: colors.inverseInk,
+    fontFamily: fonts.medium,
+    fontSize: 11,
+    textShadowColor: 'rgba(0,0,0,0.7)',
+    textShadowRadius: 4,
+  },
   words: {
     position: 'absolute',
     start: 0,
@@ -358,15 +396,17 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: space[2],
     paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: scrim,
+    borderRadius: 6,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   tagText: { fontSize: 12, lineHeight: 18, color: colors.inverseInk },
   side: {
     position: 'absolute',
     end: space[3],
     bottom: space[5],
-    gap: space[4],
+    gap: space[3],
     alignItems: 'center',
   },
   roundBox: { alignItems: 'center', gap: 2 },
@@ -374,9 +414,15 @@ const styles = StyleSheet.create({
     width: touchTarget,
     height: touchTarget,
     borderRadius: radius.pill,
-    backgroundColor: scrim,
+    borderWidth: 1,
+    ...glass,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  roundGold: {
+    backgroundColor: colors.accent,
+    backgroundImage: gradients.gold,
+    borderColor: 'transparent',
   },
   playMark: {
     width: 72,

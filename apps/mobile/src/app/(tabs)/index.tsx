@@ -14,7 +14,7 @@ import {
   type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
-import { AppText, Button, Chip, Icon, LinkRow, Notice, Panel } from '@/components';
+import { AppText, Chip, FilterTabs, Icon, Notice, Poster } from '@/components';
 import { useCredits } from '@/credits';
 import coffeeClip from '../../../assets/templates/coffee.mp4';
 import coffeePicture from '../../../assets/templates/coffee.jpg';
@@ -25,8 +25,8 @@ import lessonPicture from '../../../assets/templates/lesson.jpg';
 import restaurantClip from '../../../assets/templates/restaurant.mp4';
 import restaurantPicture from '../../../assets/templates/restaurant.jpg';
 import { AppHeader } from '@/chrome';
-import { ProjectRow, useProjects } from '@/projects';
-import { colors, fontSize, fonts, radius, shadow, space } from '@/theme';
+import { ProjectPoster, useProjects } from '@/projects';
+import { colors, fontSize, fonts, gradients, radius, shadow, space } from '@/theme';
 import { pickShape, ShapePicker, usePickedShape } from '@/video';
 
 type Category = 'reels' | 'ads' | 'edu' | 'events';
@@ -83,23 +83,39 @@ export default function StartScreen() {
 
   return (
     <View style={styles.page}>
-      <AppHeader />
       <ScrollView
         ref={scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.column}>
+        <View style={styles.hero}>
+          <Image
+            source={coffeePicture}
+            resizeMode="cover"
+            style={styles.heroPicture}
+            accessibilityIgnoresInvertColors
+          />
+          <View style={styles.heroShade} pointerEvents="none" />
+          <AppHeader overlay />
           <View style={styles.greeting}>
-            <AppText variant="title" accessibilityRole="header">
+            <View style={styles.kicker}>
+              <View style={styles.kickerLine} />
+              <AppText variant="meta" style={styles.kickerText} numberOfLines={1}>
+                {t('app.tagline')}
+              </AppText>
+            </View>
+            <AppText accessibilityRole="header" style={styles.greetingTitle}>
               {t('start.greeting')}
             </AppText>
-            <AppText variant="small">{t('start.body')}</AppText>
+            <AppText variant="small" style={styles.greetingBody}>
+              {t('start.body')}
+            </AppText>
           </View>
+        </View>
 
-          {credits.status === 'error' && <Notice tone="danger">{credits.message}</Notice>}
-
-          <View style={styles.hero}>
+        <View style={styles.column}>
+          <View style={styles.composer}>
+            <View style={styles.composerEdge} />
             <View style={styles.heroTop}>
               <AppText nativeID="prompt-label" style={styles.promptLabel}>
                 {t('start.promptLabel')}
@@ -111,8 +127,8 @@ export default function StartScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [styles.inspire, pressed && styles.inspirePressed]}
               >
-                <Icon name="lightbulb" size={16} color={colors.accent} />
-                <AppText variant="label" tone="accent" style={styles.small}>
+                <Icon name="lightbulb" size={15} color={colors.accentGradientStart} />
+                <AppText variant="label" style={styles.inspireText}>
                   {t('start.inspire')}
                 </AppText>
               </Pressable>
@@ -131,74 +147,92 @@ export default function StartScreen() {
               style={styles.prompt}
             />
             <View style={styles.shapes}>
-              <AppText variant="label" style={styles.small}>
+              <AppText variant="meta" style={styles.small}>
                 {t('start.shapeTitle')}
               </AppText>
               <ShapePicker value={shape} onChange={pickShape} compact />
             </View>
             <View style={styles.heroBottom}>
-              <View style={styles.chips}>
-                <Chip
-                  icon="record-voice-over"
-                  label={t('start.dialect')}
-                  accessibilityLabel={t('start.dialectLabel')}
-                />
-              </View>
-              <View style={styles.makeWrap}>
-                <Button label={t('start.make')} icon="movie-creation" onPress={make} />
-              </View>
+              <Chip
+                icon="record-voice-over"
+                label={t('start.dialect')}
+                accessibilityLabel={t('start.dialectLabel')}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('start.make')}
+                onPress={make}
+                style={({ pressed }) => [styles.make, pressed && styles.makePressed]}
+              >
+                <Icon name="movie-creation" size={20} color={colors.onAccent} />
+                <AppText style={styles.makeText}>{t('start.make')}</AppText>
+              </Pressable>
             </View>
           </View>
 
+          {credits.status === 'error' && <Notice tone="danger">{credits.message}</Notice>}
+        </View>
+
+        <View style={styles.section}>
+          <View style={[styles.sectionTop, styles.pad]}>
+            <AppText accessibilityRole="header" style={styles.sectionTitle}>
+              {t('start.templatesTitle')}
+            </AppText>
+            <AppText variant="meta" style={styles.small}>
+              {t('start.templatesCount', { count: TEMPLATES.length })}
+            </AppText>
+          </View>
+          <FilterTabs
+            accessibilityLabel={t('start.filters')}
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map((f) => ({ key: f, label: t(`homeTemplates.categories.${f}`) }))}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rail}
+          >
+            {shown.map((x) => (
+              <TemplateCard
+                key={x.id}
+                {...x}
+                number={TEMPLATES.indexOf(x) + 1}
+                moving={moving}
+                onTry={() => tryTemplate(x.id)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        {recent.length > 0 && (
           <View style={styles.section}>
-            <View style={styles.sectionTop}>
-              <AppText variant="heading" accessibilityRole="header">
-                {t('start.templatesTitle')}
+            <View style={[styles.sectionTop, styles.pad]}>
+              <AppText accessibilityRole="header" style={styles.sectionTitle}>
+                {t('start.recentTitle')}
               </AppText>
-              <AppText variant="label" style={styles.small}>
-                {t('start.templatesCount', { count: TEMPLATES.length })}
-              </AppText>
+              {list.status !== 'loading' && (list.projects?.length ?? 0) > RECENT && (
+                <Link href="/library" asChild>
+                  <Pressable accessibilityRole="link" hitSlop={8} style={styles.all}>
+                    <AppText variant="meta" style={styles.small}>
+                      {t('start.allLink')}
+                    </AppText>
+                    <Icon name="chevron-left" size={16} color={colors.inkMuted} />
+                  </Pressable>
+                </Link>
+              )}
             </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              accessibilityLabel={t('start.filters')}
-              contentContainerStyle={styles.filters}
+              contentContainerStyle={styles.rail}
             >
-              {FILTERS.map((f) => (
-                <Chip
-                  key={f}
-                  label={t(`homeTemplates.categories.${f}`)}
-                  selected={filter === f}
-                  onPress={() => setFilter(f)}
-                />
+              {recent.map((p) => (
+                <ProjectPoster key={p.id} project={p} style={styles.recent} />
               ))}
             </ScrollView>
-            <View style={styles.grid}>
-              {shown.map((x) => (
-                <TemplateCard key={x.id} {...x} moving={moving} onTry={() => tryTemplate(x.id)} />
-              ))}
-            </View>
           </View>
-
-          {recent.length > 0 && (
-            <View style={styles.section}>
-              <AppText variant="heading" accessibilityRole="header">
-                {t('start.recentTitle')}
-              </AppText>
-              <Panel padded={false}>
-                {recent.map((p) => (
-                  <ProjectRow key={p.id} project={p} />
-                ))}
-                {list.status !== 'loading' && (list.projects?.length ?? 0) > RECENT && (
-                  <Link href="/library" asChild>
-                    <LinkRow label={t('start.allLink')} />
-                  </Link>
-                )}
-              </Panel>
-            </View>
-          )}
-        </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -209,6 +243,7 @@ function TemplateCard({
   category,
   picture,
   clip,
+  number,
   moving,
   onTry,
 }: {
@@ -216,45 +251,41 @@ function TemplateCard({
   category: Category;
   picture: ImageSourcePropType;
   clip: number;
+  number: number;
   moving: boolean;
   onTry: () => void;
 }) {
   const key = (k: 'name' | 'length') => `homeTemplates.items.${id}.${k}` as MessageKey;
   const name = t(key('name'));
   return (
-    <Pressable
+    <Poster
       accessibilityRole="button"
       accessibilityLabel={t('start.tryLabel', { name })}
       onPress={onTry}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
-      <View style={styles.thumb}>
-        <Image
-          source={picture}
-          resizeMode="cover"
-          style={StyleSheet.absoluteFill}
-          accessibilityIgnoresInvertColors
-          testID={`template-picture-${id}`}
-        />
-        <TemplateClip id={id} clip={clip} playing={moving} />
-        <View style={styles.length}>
-          <AppText variant="mono" style={styles.lengthText}>
-            {t(key('length'))}
-          </AppText>
-        </View>
-      </View>
-      <View style={styles.cardText}>
-        <AppText variant="meta" style={styles.cardMeta} numberOfLines={1}>
-          {t('homeTemplates.meta', { category: t(`homeTemplates.categories.${category}`) })}
-        </AppText>
+      style={styles.card}
+      fill={
+        <>
+          <Image
+            source={picture}
+            resizeMode="cover"
+            style={StyleSheet.absoluteFill}
+            accessibilityIgnoresInvertColors
+            testID={`template-picture-${id}`}
+          />
+          <TemplateClip id={id} clip={clip} playing={moving} />
+        </>
+      }
+      number={String(number).padStart(2, '0')}
+      tag={t(key('length'))}
+      kicker={t('homeTemplates.meta', { category: t(`homeTemplates.categories.${category}`) })}
+      title={name}
+      footer={
         <View style={styles.try}>
-          <AppText variant="label" tone="accent" style={styles.small}>
-            {t('start.try')}
-          </AppText>
-          <Icon name="arrow-back" size={16} color={colors.accent} />
+          <Icon name="auto-fix-high" size={13} color={colors.onAccent} />
+          <AppText style={styles.tryText}>{t('start.try')}</AppText>
         </View>
-      </View>
-    </Pressable>
+      }
+    />
   );
 }
 
@@ -332,17 +363,57 @@ const RECENT = 3;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.surface },
-  content: { paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[6] },
-  column: { width: '100%', maxWidth: 608, alignSelf: 'center', gap: space[5] },
-  greeting: { gap: space[1] },
-  hero: {
+  content: { paddingBottom: space[7], gap: space[5] },
+  pad: { paddingHorizontal: space[4] },
+  column: {
+    width: '100%',
+    maxWidth: 608,
+    alignSelf: 'center',
+    gap: space[4],
+    paddingHorizontal: space[4],
+  },
+  hero: { minHeight: 320, justifyContent: 'flex-end', marginBottom: -space[7] },
+  heroPicture: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  heroShade: { ...StyleSheet.absoluteFill, backgroundImage: gradients.hero },
+  greeting: {
+    paddingHorizontal: space[5],
+    paddingTop: 120,
+    paddingBottom: space[7] + space[3],
+    gap: 2,
+  },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  kickerLine: { width: 22, height: 2, backgroundColor: colors.accent },
+  kickerText: { color: colors.accentGradientStart, fontFamily: fonts.medium, flexShrink: 1 },
+  greetingTitle: {
+    fontFamily: fonts.displayHeavy,
+    fontSize: 34,
+    lineHeight: 46,
+    color: colors.ink,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 16,
+  },
+  greetingBody: { color: '#ddd8cd', fontSize: 13, lineHeight: 21 },
+  composer: {
     backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.card,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: space[4],
-    gap: space[4],
+    gap: space[3],
+    overflow: 'hidden',
     ...shadow,
+    shadowOpacity: 0.6,
+    shadowRadius: 24,
+  },
+  composerEdge: {
+    position: 'absolute',
+    top: space[4],
+    bottom: space[4],
+    start: 0,
+    width: 3,
+    borderRadius: 2,
+    backgroundImage: gradients.gold,
+    backgroundColor: colors.accent,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   promptLabel: { fontFamily: fonts.medium, fontSize: fontSize.sm, lineHeight: 22 },
@@ -351,67 +422,68 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[1],
     paddingHorizontal: 10,
-    paddingVertical: space[1],
+    paddingVertical: 2,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: colors.accentSoft,
   },
   inspirePressed: { backgroundColor: colors.surfaceContainer },
-  small: { fontSize: fontSize.xs, lineHeight: 20 },
+  inspireText: { color: colors.accentGradientStart, fontSize: fontSize.xs, lineHeight: 20 },
+  small: { fontSize: fontSize.xs, lineHeight: 20, color: colors.inkMuted },
   prompt: {
-    minHeight: 96,
+    minHeight: 88,
     padding: space[3],
     borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: colors.surface,
     color: colors.ink,
     fontFamily: fonts.regular,
     fontSize: fontSize.md,
     lineHeight: 24,
   },
-  shapes: { gap: space[2] },
+  shapes: { gap: space[1] },
   heroBottom: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[3],
+    paddingTop: space[3],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-  chips: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
-  makeWrap: { flexGrow: 1, alignItems: 'flex-end' },
-  section: { gap: space[4] },
-  sectionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  filters: { gap: space[2], paddingBottom: space[1] },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
-  card: {
-    width: '47%',
-    flexGrow: 1,
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    ...shadow,
-  },
-  cardPressed: { backgroundColor: colors.surfaceHigh },
-  thumb: {
-    width: '100%',
-    aspectRatio: 9 / 13,
-    backgroundColor: colors.surfaceContainer,
-    overflow: 'hidden',
-  },
-  length: {
-    position: 'absolute',
-    bottom: space[2],
-    end: space[2],
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
+  make: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingHorizontal: space[5],
     borderRadius: radius.pill,
-    backgroundColor: colors.inverseSurface,
+    backgroundColor: colors.accent,
+    backgroundImage: gradients.gold,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
-  lengthText: { color: colors.inverseInk, fontSize: 11, lineHeight: 14 },
-  cardText: { paddingHorizontal: space[3], paddingVertical: space[2], gap: space[1] },
-  cardMeta: { color: colors.inkMuted },
-  try: { flexDirection: 'row', alignItems: 'center', gap: space[1], paddingTop: space[1] },
+  makePressed: { backgroundColor: colors.accentStrong, backgroundImage: undefined },
+  makeText: { fontFamily: fonts.displayBold, fontSize: 16, lineHeight: 24, color: colors.onAccent },
+  section: { gap: space[3] },
+  sectionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionTitle: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 30 },
+  all: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  rail: { gap: space[3], paddingHorizontal: space[4], paddingTop: space[1] },
+  card: { width: 150, height: 228 },
+  recent: { width: 150 },
+  try: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: space[2],
+    borderRadius: 7,
+    backgroundColor: colors.accent,
+  },
+  tryText: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 22, color: colors.onAccent },
   hidden: { opacity: 0 },
 });

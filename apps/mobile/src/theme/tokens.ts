@@ -58,7 +58,15 @@ export const scrim = colors.surfaceDim + 'b3';
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48, 8: 64 } as const;
 
 /** Fields and chips 16, cards 24, buttons and pills fully round. */
-export const radius = { sm: 8, control: 16, lg: 20, card: 24, pill: 999 } as const;
+export const radius = {
+  sm: 8,
+  chip: 10,
+  poster: 16,
+  control: 16,
+  lg: 20,
+  card: 24,
+  pill: 999,
+} as const;
 
 /** Big enough for a thumb. */
 export const touchTarget = 48;
@@ -78,6 +86,8 @@ export const fonts = {
   semibold: 'Almarai_700Bold',
   display: 'Changa_600SemiBold',
   displayBold: 'Changa_700Bold',
+  /** The poster weight of "Full-Bleed Cinema": big screen titles and the balance. */
+  displayHeavy: 'Changa_800ExtraBold',
   mono: 'JetBrainsMono_500Medium',
 } as const;
 
@@ -92,3 +102,66 @@ export const shadow = {
 
 /** State changes 120ms; surfaces coming in 240ms, going out 160ms. */
 export const duration = { fast: 120, base: 240, exit: 160 } as const;
+
+/**
+ * "Full-Bleed Cinema" (direction A, the owner's choice on 17 December 2026): pictures fill their
+ * cards and words sit on dark gradients over them, like a film poster. These are the gradients,
+ * as CSS strings React Native draws with backgroundImage. Most run top to bottom, so they read
+ * the same from right to left.
+ */
+const gold3 = (angle: number) =>
+  'linear-gradient(' +
+  angle +
+  'deg, ' +
+  colors.accentGradientStart +
+  ' 0%, ' +
+  colors.accent +
+  ' 55%, ' +
+  colors.accentGradientEnd +
+  ' 100%)';
+
+export const gradients = {
+  /** The gold of Utu's sun, for the main action and the create button. */
+  gold: gold3(135),
+  /** Over a poster: a light shade at the top for its badges, dark at the bottom for its title. */
+  poster:
+    'linear-gradient(180deg, rgba(5,5,8,0.35) 0%, rgba(5,5,8,0) 30%, rgba(5,5,8,0.25) 50%, rgba(5,5,8,0.95) 100%)',
+  /** Over the home hero picture: it melts into the page at the bottom. */
+  hero:
+    'linear-gradient(180deg, rgba(11,11,18,0.8) 0%, rgba(11,11,18,0.3) 30%, rgba(11,11,18,0.65) 64%, ' +
+    colors.surface +
+    ' 100%)',
+  /** Over a full-screen reel: shade at the top for the title, more at the bottom for the words. */
+  reelTop: 'linear-gradient(180deg, rgba(5,5,8,0.7) 0%, rgba(5,5,8,0) 100%)',
+  reelBottom:
+    'linear-gradient(180deg, rgba(5,5,8,0) 0%, rgba(5,5,8,0.55) 45%, rgba(5,5,8,0.96) 100%)',
+  /** A poster with no picture (a scenario): night lit by the sun, violet while it works, red if not. */
+  posterGold:
+    'linear-gradient(160deg, #3a2f14 0%, ' +
+    colors.surfaceRaised +
+    ' 60%, ' +
+    colors.surfaceDim +
+    ' 100%)',
+  posterViolet:
+    'linear-gradient(160deg, #2c2758 0%, ' +
+    colors.surfaceRaised +
+    ' 60%, ' +
+    colors.surfaceDim +
+    ' 100%)',
+  posterRed:
+    'linear-gradient(160deg, #431c24 0%, ' +
+    colors.surfaceRaised +
+    ' 60%, ' +
+    colors.surfaceDim +
+    ' 100%)',
+  /** The characters strip: violet light behind the faces. */
+  violet: 'linear-gradient(160deg, rgba(139,123,255,0.32) 0%, rgba(22,22,31,0.95) 70%)',
+  /** The credit ticket: warm gold glow on the night page. */
+  ticket: 'linear-gradient(160deg, #3a3018 0%, #1d1a16 40%, #12121a 80%)',
+} as const;
+
+/** Glass over a picture: a see-through dark fill and a light hairline. */
+export const glass = {
+  backgroundColor: 'rgba(11,11,18,0.5)',
+  borderColor: 'rgba(255,255,255,0.18)',
+} as const;

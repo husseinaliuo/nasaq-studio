@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: radius.poster,
     ...shadow,
   },
   row: { paddingHorizontal: space[4], paddingVertical: space[4] },
