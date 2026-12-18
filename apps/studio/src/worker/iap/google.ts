@@ -11,13 +11,19 @@ export interface GooglePlayConfig {
   privateKeyPem: string;
   /** Android package name(s), e.g. ['com.nasaq.studio'] (or '.preview' on staging). */
   packageNames: readonly string[];
+  /** Production: refuse license-tester purchases (purchaseType 0), which cost nothing. */
+  rejectTestPurchases?: boolean;
 }
 
 export type GoogleVerifyOutcome =
   | { ok: true; purchase: VerifiedStorePurchase }
   | {
       ok: false;
-      code: 'INVALID_RECEIPT' | 'PURCHASE_NOT_COMPLETED' | 'VERIFICATION_UNAVAILABLE';
+      code:
+        | 'INVALID_RECEIPT'
+        | 'PURCHASE_NOT_COMPLETED'
+        | 'TEST_PURCHASE_REJECTED'
+        | 'VERIFICATION_UNAVAILABLE';
       detail?: string;
     };
 
@@ -158,6 +164,10 @@ export async function verifyGooglePurchase(
   }
 
   const data = (await res.json()) as GoogleProductPurchase;
+  if (config.rejectTestPurchases && data.purchaseType === 0) {
+    return { ok: false, code: 'TEST_PURCHASE_REJECTED', detail: 'test_purchase_in_production' };
+  }
+
   if (data.purchaseState !== 0) {
     return {
       ok: false,
@@ -178,7 +188,9 @@ export async function verifyGooglePurchase(
     }
   }
 
-  const storeTransactionId = data.orderId || input.orderId || input.purchaseToken;
+  // Only Google's own orderId is trusted as the transaction id; the client's orderId is ignored
+  // (it could be invented to dodge the idempotency check). Otherwise the purchase token is the key.
+  const storeTransactionId = data.orderId || input.purchaseToken;
   return {
     ok: true,
     purchase: {

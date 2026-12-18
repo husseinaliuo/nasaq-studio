@@ -236,6 +236,16 @@ describe('IAP routes & idempotent credit fulfillment', () => {
         ok: true,
         purchase: { storeTransactionId: transactionId, productId, environment: 'production' },
       }),
+      // Apple confirms the transaction was refunded.
+      lookupApple: async (transactionId) => ({
+        ok: true,
+        transaction: {
+          transactionId,
+          bundleId: 'com.nasaq.studio',
+          environment: 'production',
+          revoked: true,
+        },
+      }),
     });
     const token = await signIn(app, env, sender, PHONE_A);
 

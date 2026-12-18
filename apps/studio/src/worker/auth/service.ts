@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@nasaq/gateway';
+import { safeEqual } from '../security';
 import { OtpSendError, cleanProviderMessage, type OtpSender } from './otp-sender';
 
 /*
@@ -188,15 +189,19 @@ export class AuthService {
       .first<{ id: string; code_hash: string; attempts: number; expires_at: string }>();
     if (!row) throw new AuthError('CODE_EXPIRED', 400);
     if (Date.parse(row.expires_at) <= t) throw new AuthError('CODE_EXPIRED', 400);
-    if (row.attempts >= LIMITS.wrongGuesses) throw new AuthError('TOO_MANY_GUESSES', 429);
+    // Count this guess atomically before checking it, so parallel guesses cannot all read the
+    // same attempts value and get more than the allowed number of tries.
+    const counted = await this.d.db
+      .prepare(
+        'UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?1 AND consumed_at IS NULL AND attempts < ?2 RETURNING attempts',
+      )
+      .bind(row.id, LIMITS.wrongGuesses)
+      .first<{ attempts: number }>();
+    if (!counted) throw new AuthError('TOO_MANY_GUESSES', 429);
     const given = await hmac(this.d.secret, `${phone}:${code.trim()}`);
-    if (given !== row.code_hash) {
-      await this.d.db
-        .prepare('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?1')
-        .bind(row.id)
-        .run();
+    if (!safeEqual(given, row.code_hash)) {
       throw new AuthError(
-        row.attempts + 1 >= LIMITS.wrongGuesses ? 'TOO_MANY_GUESSES' : 'WRONG_CODE',
+        counted.attempts >= LIMITS.wrongGuesses ? 'TOO_MANY_GUESSES' : 'WRONG_CODE',
         400,
       );
     }

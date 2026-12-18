@@ -11,9 +11,10 @@ import { MemoryOtpSender } from '../auth/otp-sender';
 import { AuthService } from '../auth/service';
 import { sql } from '../budget';
 import { CreditService } from '../credits/service';
-import { parseAppleNotification, type AppleIapConfig } from '../iap/apple';
+import { parseAppleNotificationDetailed, type AppleIapConfig } from '../iap/apple';
 import { parseGoogleRtdn, type GooglePlayConfig } from '../iap/google';
 import { IapError, IapService, type IapDeps } from '../iap/service';
+import { safeEqual } from '../security';
 import { sessionToken, type AuthSecrets } from './auth';
 
 export interface IapSecrets {
@@ -57,6 +58,7 @@ function googleConfigFromEnv(env: Env & IapSecrets): GooglePlayConfig | undefine
       ? [primary, `${primary}.preview`, `${primary}.development`]
       : [primary];
   return {
+    rejectTestPurchases: env.APP_ENV === 'production',
     serviceAccountEmail: env.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL,
     privateKeyPem: env.GOOGLE_PLAY_PRIVATE_KEY,
     packageNames,
@@ -93,6 +95,7 @@ function parseVerifyBody(raw: unknown): IapVerifyRequest | null {
 export interface IapRouteOptions {
   verifyApple?: IapDeps['verifyApple'];
   verifyGoogle?: IapDeps['verifyGoogle'];
+  lookupApple?: IapDeps['lookupApple'];
 }
 
 export function createIapRoutes(options: IapRouteOptions = {}) {
@@ -108,6 +111,7 @@ export function createIapRoutes(options: IapRouteOptions = {}) {
       google: googleConfigFromEnv(env),
       verifyApple: options.verifyApple,
       verifyGoogle: options.verifyGoogle,
+      lookupApple: options.lookupApple,
     });
   };
 
@@ -151,7 +155,7 @@ export function createIapRoutes(options: IapRouteOptions = {}) {
   iap.post('/webhooks/apple', async (c) => {
     const env = c.env as Env & AuthSecrets & IapSecrets;
     const apple = appleConfigFromEnv(env);
-    if (!apple && !options.verifyApple) {
+    if (!apple && !options.lookupApple) {
       return c.json({ error: { code: 'IAP_NOT_CONFIGURED' } }, 503);
     }
     let body: { signedPayload?: unknown };
@@ -160,24 +164,48 @@ export function createIapRoutes(options: IapRouteOptions = {}) {
     } catch {
       return c.json({ error: { code: 'BAD_REQUEST' } }, 400);
     }
-    if (typeof body.signedPayload !== 'string') {
+    if (typeof body?.signedPayload !== 'string' || !body.signedPayload) {
       return c.json({ error: { code: 'BAD_REQUEST' } }, 400);
     }
     const expectedBundles = apple?.bundleIds ?? [DEFAULT_BUNDLE_ID];
-    const event = parseAppleNotification(body.signedPayload, expectedBundles);
-    if (!event) return c.json({ error: { code: 'INVALID_RECEIPT' } }, 400);
+    const parsed = parseAppleNotificationDetailed(body.signedPayload, expectedBundles);
+    if (!parsed.ok) {
+      return parsed.reason === 'bundle_mismatch'
+        ? c.json({ error: { code: 'BUNDLE_MISMATCH' } }, 403)
+        : c.json({ error: { code: 'INVALID_NOTIFICATION' } }, 401);
+    }
+    const event = parsed.event;
 
-    if (
-      (event.notificationType === 'REFUND' || event.notificationType === 'REVOKE') &&
-      event.transactionId
-    ) {
-      const service = makeService(env);
+    const isRefund = event.notificationType === 'REFUND' || event.notificationType === 'REVOKE';
+    const isReversal = event.notificationType === 'REFUND_REVERSED';
+    if (!isRefund && !isReversal) return c.json({ ok: true, handled: false });
+    if (!event.transactionId) {
+      return c.json({ error: { code: 'INVALID_NOTIFICATION' } }, 401);
+    }
+
+    // The signedPayload is only decoded, not signature-checked, so confirm with Apple directly
+    // through the authenticated App Store Server API before touching anyone's credits.
+    const service = makeService(env);
+    const confirmed = await service.confirmAppleRevocation(event.transactionId);
+    if (!confirmed.ok) {
+      return c.json({ error: { code: confirmed.code } }, confirmed.status);
+    }
+    if (isRefund) {
+      if (!confirmed.revoked) {
+        return c.json({ error: { code: 'REFUND_NOT_CONFIRMED' } }, 403);
+      }
       const outcome = await service.handleRefund('ios', {
         storeTransactionId: event.transactionId,
       });
       return c.json({ ok: true, ...outcome });
     }
-    return c.json({ ok: true, handled: false });
+    if (confirmed.revoked) {
+      return c.json({ error: { code: 'REVERSAL_NOT_CONFIRMED' } }, 403);
+    }
+    const outcome = await service.handleRefundReversed('ios', {
+      storeTransactionId: event.transactionId,
+    });
+    return c.json({ ok: true, ...outcome });
   });
 
   iap.post('/webhooks/google', async (c) => {
@@ -186,12 +214,15 @@ export function createIapRoutes(options: IapRouteOptions = {}) {
     if (!google && !options.verifyGoogle) {
       return c.json({ error: { code: 'IAP_NOT_CONFIGURED' } }, 503);
     }
-    if (env.GOOGLE_PLAY_WEBHOOK_TOKEN) {
-      const supplied =
-        c.req.query('token') ?? c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
-      if (supplied !== env.GOOGLE_PLAY_WEBHOOK_TOKEN) {
-        return c.json({ error: { code: 'UNAUTHORIZED' } }, 401);
-      }
+    // Fail closed: without a configured secret nobody can be authenticated.
+    const expectedToken = env.GOOGLE_PLAY_WEBHOOK_TOKEN?.trim();
+    if (!expectedToken) {
+      return c.json({ error: { code: 'WEBHOOK_NOT_CONFIGURED' } }, 503);
+    }
+    const supplied =
+      c.req.query('token') ?? c.req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    if (!safeEqual(supplied, expectedToken)) {
+      return c.json({ error: { code: 'UNAUTHORIZED' } }, 401);
     }
     let body: unknown;
     try {
