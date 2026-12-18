@@ -106,6 +106,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // In-app purchases for credit packs (Apple App Store & Google Play).
+    'expo-iap',
     // The phone's own video player, for finished videos.
     'expo-video',
     // "Your video is ready": the app asks the phone's permission when a video starts.

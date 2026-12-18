@@ -26,7 +26,14 @@ import {
 } from './characters';
 import type { ConsentsResponse } from './consents';
 import type { PushPreferences, PushTokenRequest } from './push';
-import type { CreditsResponse } from './credits';
+import {
+  isIapErrorCode,
+  type CreditsResponse,
+  type IapCatalogResponse,
+  type IapErrorCode,
+  type IapVerifyRequest,
+  type IapVerifyResponse,
+} from './credits';
 import { CLIENT_HEADER, NATIVE_CLIENT, isAuthErrorCode } from './auth';
 import {
   isGenerationErrorCode,
@@ -62,6 +69,8 @@ import {
 /** C: the error codes of that call that are kept as they are; any other is 'server'. */
 export type Result<T, C extends string = never> =
   { ok: true; data: T } | { ok: false; code: FailureCode | C; status?: number };
+
+export type IapFailureCode = FailureCode | IapErrorCode;
 
 export type ProjectFailureCode =
   FailureCode | ProjectErrorCode | GenerationErrorCode | CharacterErrorCode | PhotoErrorCode;
@@ -506,6 +515,16 @@ export function createApiClient(options: ApiClientOptions) {
         call<ConsentsResponse>('/consents/ai', { method: 'POST', body: { version } }),
       /** Takes the consent back: nothing new is written or made until they agree again. */
       withdrawAi: () => call<ConsentsResponse>('/consents/ai', { method: 'DELETE' }),
+    },
+    /** In-app purchase catalog and server-side receipt verification (Apple & Google). */
+    iap: {
+      catalog: () => call<IapCatalogResponse>('/iap/catalog', { method: 'GET' }),
+      verify: (request: IapVerifyRequest) =>
+        call<IapVerifyResponse, IapErrorCode>(
+          '/iap/verify',
+          { method: 'POST', body: request },
+          isIapErrorCode,
+        ),
     },
     push: {
       /** Saves this phone, so the server can say when a video is ready. */

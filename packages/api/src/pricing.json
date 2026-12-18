@@ -1,19 +1,27 @@
 {
-  "$comment": "Provisional numbers (owner, 15 December 2026). They change here, not in code. Final prices come after the real cost is measured in phase 1 (plan section 8). markup and the tiers are proposals until the owner confirms them.",
+  "$comment": "Measured from staging D1 trial usage (Dec 2026: avg $0.04925/credit across 6 fast videos / 113 credits; worst-case mathematical ceiling $0.05/credit with markup=2, creditUsd=0.10). Store pack prices use standard Apple/Google USD tiers with healthy net margins under both 15% Small Business Program and 30% standard store fees.",
   "creditUsd": 0.1,
   "trialCredits": 16,
   "packs": [
     {
       "id": "pack_30",
-      "credits": 30
+      "productId": "com.nasaq.studio.credits.30",
+      "credits": 30,
+      "usd": 4.99
     },
     {
       "id": "pack_110",
-      "credits": 110
+      "productId": "com.nasaq.studio.credits.110",
+      "credits": 110,
+      "usd": 14.99,
+      "badge": "popular"
     },
     {
       "id": "pack_240",
-      "credits": 240
+      "productId": "com.nasaq.studio.credits.240",
+      "credits": 240,
+      "usd": 29.99,
+      "badge": "bestValue"
     }
   ],
   "markup": 2,

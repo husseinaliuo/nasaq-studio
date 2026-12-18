@@ -97,3 +97,15 @@ jest.mock('@/push/device', () => ({
   showWhileOpen: jest.fn(),
   onTap: jest.fn(() => () => undefined),
 }));
+
+// Store billing (Apple / Google): off by default in unit tests unless configured.
+jest.mock('expo-iap', () => ({
+  initConnection: jest.fn(async () => false),
+  endConnection: jest.fn(async () => undefined),
+  fetchProducts: jest.fn(async () => []),
+  requestPurchase: jest.fn(async () => undefined),
+  finishTransaction: jest.fn(async () => undefined),
+  getAvailablePurchases: jest.fn(async () => []),
+  purchaseUpdatedListener: jest.fn(() => ({ remove: jest.fn() })),
+  purchaseErrorListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
