@@ -1,9 +1,10 @@
 import type { LedgerEntry } from '@nasaq/api';
 import { formatDateTime, t } from '@nasaq/i18n';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, Icon, Notice, PageTitle, type IconName } from '@/components';
 import { useCredits } from '@/credits';
+import { useIap, type PackView } from '@/iap';
 import { colors, fonts, gradients, radius, space } from '@/theme';
 import sunMark from '../../../assets/images/splash-icon.png';
 
@@ -13,17 +14,22 @@ const REASON_ICONS: Record<LedgerEntry['reason'], IconName> = {
   settle: 'receipt-long',
   release: 'replay',
   grant: 'add-card',
+  purchase: 'shopping-bag',
+  refund: 'replay',
 };
 
 const HOW = ['see', 'hold', 'refund', 'scenario'] as const;
+const FAST_VIDEO_CREDITS_AVG = 15;
 
 /**
- * The balance on a cinema ticket (perforated edges, Utu's sun faint behind the number), every
- * change newest first, and how credits work in four numbered lines.
+ * The balance on a cinema ticket (perforated edges, Utu's sun faint behind the number),
+ * consumable credit packs for Apple App Store and Google Play, every change newest first,
+ * and how credits work in four numbered lines.
  */
 export default function CreditsScreen() {
   const insets = useSafeAreaInsets();
   const credits = useCredits();
+  const iap = useIap(credits.reload);
   const data = credits.status === 'loading' ? undefined : credits.data;
 
   return (
@@ -73,6 +79,32 @@ export default function CreditsScreen() {
         </>
       )}
 
+      <View style={styles.section}>
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>
+          {t('credits.packsTitle')}
+        </AppText>
+        <AppText variant="small" style={styles.packsSubtitle}>
+          {t('credits.packsSubtitle')}
+        </AppText>
+        {iap.notice && <Notice tone={iap.notice.tone}>{iap.notice.message}</Notice>}
+        <View style={styles.packList}>
+          {iap.packs.map((pack) => (
+            <PackCard
+              key={pack.id}
+              pack={pack}
+              buying={iap.buyingPackId === pack.id}
+              disabled={iap.buyingPackId !== null}
+              onBuy={() => void iap.buy(pack)}
+            />
+          ))}
+        </View>
+        {!iap.storeReady && (
+          <AppText variant="meta" style={styles.previewHint}>
+            {t('credits.iap.previewNotice')}
+          </AppText>
+        )}
+      </View>
+
       {data && (
         <View style={styles.section}>
           <AppText accessibilityRole="header" style={styles.sectionTitle}>
@@ -112,6 +144,71 @@ export default function CreditsScreen() {
   );
 }
 
+function PackCard({
+  pack,
+  buying,
+  disabled,
+  onBuy,
+}: {
+  pack: PackView;
+  buying: boolean;
+  disabled: boolean;
+  onBuy: () => void;
+}) {
+  const highlighted = pack.badge === 'popular';
+  const videosApprox = Math.max(1, Math.round(pack.credits / FAST_VIDEO_CREDITS_AVG));
+  return (
+    <View style={[styles.packCard, highlighted && styles.packCardHighlighted]}>
+      <View style={styles.packInfo}>
+        <View style={styles.packHeader}>
+          <AppText style={styles.packCredits}>
+            {t('credits.packCredits', { count: pack.credits })}
+          </AppText>
+          {pack.badge && (
+            <View
+              style={[
+                styles.packBadge,
+                pack.badge === 'popular' ? styles.packBadgeGold : styles.packBadgeViolet,
+              ]}
+            >
+              <AppText
+                variant="meta"
+                style={
+                  pack.badge === 'popular' ? styles.packBadgeGoldText : styles.packBadgeVioletText
+                }
+              >
+                {t(`credits.badges.${pack.badge}`)}
+              </AppText>
+            </View>
+          )}
+        </View>
+        <AppText variant="meta" style={styles.packHint}>
+          {t('credits.packVideosHint', { count: videosApprox })}
+        </AppText>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled, busy: buying }}
+        disabled={disabled}
+        onPress={onBuy}
+        style={({ pressed }) => [
+          styles.buyButton,
+          pressed && styles.buyButtonPressed,
+          disabled && styles.buyButtonDisabled,
+        ]}
+      >
+        {buying ? (
+          <ActivityIndicator color={colors.onAccent} size="small" />
+        ) : (
+          <AppText style={styles.buyButtonText}>
+            {t('credits.packBuy', { price: pack.displayPrice })}
+          </AppText>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
 /** The punched holes down one edge of the ticket. */
 function Perforation({ side }: { side: 'start' | 'end' }) {
   return (
@@ -140,7 +237,11 @@ function Row({ entry }: { entry: LedgerEntry }) {
       </View>
       <View style={styles.rowText}>
         <AppText style={styles.rowTitle}>
-          {entry.item === 'scenario' && entry.reason !== 'trial' && entry.reason !== 'grant'
+          {entry.item === 'scenario' &&
+          entry.reason !== 'trial' &&
+          entry.reason !== 'grant' &&
+          entry.reason !== 'purchase' &&
+          entry.reason !== 'refund'
             ? t(`credits.reasonsScenario.${entry.reason}`)
             : t(`credits.reasons.${entry.reason}`)}
         </AppText>
@@ -158,32 +259,38 @@ function Row({ entry }: { entry: LedgerEntry }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.surface },
-  content: { paddingHorizontal: space[4], paddingBottom: space[7], gap: space[5] },
+  content: { paddingHorizontal: space[4], paddingBottom: space[8], gap: space[6] },
   ticket: {
-    minHeight: 196,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(245,183,62,0.3)',
-    backgroundColor: colors.surfaceRaised,
-    backgroundImage: gradients.ticket,
+    position: 'relative',
     overflow: 'hidden',
+    borderRadius: radius.poster,
+    borderWidth: 1,
+    borderColor: 'rgba(245,183,62,0.35)',
+    backgroundColor: colors.surfaceRaised,
+    experimental_backgroundImage: gradients.ticket,
+    minHeight: 176,
+    paddingHorizontal: space[6],
+    paddingVertical: space[5],
   },
-  watermark: { position: 'absolute', end: -36, top: -36, width: 230, height: 230, opacity: 0.12 },
+  watermark: {
+    position: 'absolute',
+    end: -42,
+    top: -42,
+    width: 196,
+    height: 196,
+    opacity: 0.14,
+  },
   perforation: {
     position: 'absolute',
-    top: 6,
-    bottom: 6,
-    width: 8,
+    top: space[3],
+    bottom: space[3],
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
-  holesStart: { start: 6 },
-  holesEnd: { end: 6 },
-  hole: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.surface },
+  holesStart: { start: -5 },
+  holesEnd: { end: -5 },
+  hole: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.surface },
   ticketBody: {
     flex: 1,
-    paddingVertical: space[5],
-    paddingHorizontal: space[6],
     justifyContent: 'space-between',
     gap: space[2],
   },
@@ -201,8 +308,61 @@ const styles = StyleSheet.create({
   ticketFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   ticketFootText: { color: colors.inkMuted },
   ticketBrand: { color: colors.accentGradientStart, fontFamily: fonts.displayBold },
-  section: { gap: space[1] },
+  section: { gap: space[2] },
   sectionTitle: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 30 },
+  packsSubtitle: { color: colors.inkMuted },
+  packList: { gap: space[3], marginTop: space[1] },
+  packCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[3],
+    padding: space[4],
+    borderRadius: radius.poster,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+  },
+  packCardHighlighted: {
+    borderColor: 'rgba(245,183,62,0.35)',
+  },
+  packInfo: { flex: 1, gap: space[1] },
+  packHeader: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
+  packCredits: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 26, color: colors.ink },
+  packBadge: {
+    paddingHorizontal: space[2],
+    paddingVertical: 2,
+    borderRadius: radius.chip,
+  },
+  packBadgeGold: { backgroundColor: colors.accentSoft },
+  packBadgeGoldText: {
+    color: colors.accent,
+    fontFamily: fonts.medium,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  packBadgeViolet: { backgroundColor: 'rgba(139,123,255,0.18)' },
+  packBadgeVioletText: { color: '#b4a9ff', fontFamily: fonts.medium, fontSize: 11, lineHeight: 16 },
+  packHint: { color: colors.inkMuted },
+  buyButton: {
+    minWidth: 108,
+    minHeight: 44,
+    paddingHorizontal: space[4],
+    paddingVertical: space[2],
+    borderRadius: radius.chip,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buyButtonPressed: { opacity: 0.85 },
+  buyButtonDisabled: { opacity: 0.5 },
+  buyButtonText: {
+    color: colors.onAccent,
+    fontFamily: fonts.displayBold,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  previewHint: { color: colors.inkMuted, marginTop: space[1] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -76,7 +76,12 @@ export class CreditService {
       id: r.id,
       delta: r.delta,
       reason: r.reason,
-      item: r.ref_id?.startsWith(SCENARIO_HOLD_PREFIX) ? 'scenario' : 'video',
+      item:
+        r.reason === 'purchase' || r.reason === 'refund'
+          ? 'pack'
+          : r.ref_id?.startsWith(SCENARIO_HOLD_PREFIX)
+            ? 'scenario'
+            : 'video',
       balanceAfter: r.balance_after,
       createdAt: r.created_at,
     }));
@@ -132,6 +137,56 @@ export class CreditService {
       .bind(crypto.randomUUID(), userId, amount, grantId, this.iso())
       .run();
     return this.balance(userId);
+  }
+
+  /**
+   * Credits bought via Apple App Store or Google Play IAP. `purchaseId` guarantees idempotency:
+   * the same purchase can never add credits twice even on retries.
+   */
+  async creditPurchase(
+    userId: string,
+    amount: number,
+    purchaseId: string,
+  ): Promise<{ balance: number; added: boolean }> {
+    if (!Number.isInteger(amount) || amount <= 0) throw new CreditError('INVALID_AMOUNT');
+    const result = await this.d.db
+      .prepare(
+        `INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+         SELECT ?1, ?2, ?3, 'purchase', 'iap', ?4, ${BALANCE} + ?3, ?5
+         WHERE true
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(crypto.randomUUID(), userId, amount, purchaseId, this.iso())
+      .run();
+    return { balance: await this.balance(userId), added: result.meta.changes === 1 };
+  }
+
+  /**
+   * Store refund clawback (plan section 8): deducts up to `amount` from the user's remaining
+   * balance without ever dropping below zero. `purchaseId` guarantees idempotency.
+   */
+  async clawbackRefund(
+    userId: string,
+    amount: number,
+    purchaseId: string,
+  ): Promise<{ balance: number; deducted: number }> {
+    if (!Number.isInteger(amount) || amount <= 0) throw new CreditError('INVALID_AMOUNT');
+    const before = await this.balance(userId);
+    const result = await this.d.db
+      .prepare(
+        `INSERT INTO credit_ledger (id, user_id, delta, reason, ref_type, ref_id, balance_after, created_at)
+         SELECT ?1, ?2, -MIN(?3, ${BALANCE}), 'refund', 'iap_refund', ?4,
+                ${BALANCE} - MIN(?3, ${BALANCE}), ?5
+         WHERE true
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(crypto.randomUUID(), userId, amount, purchaseId, this.iso())
+      .run();
+    const after = await this.balance(userId);
+    return {
+      balance: after,
+      deducted: result.meta.changes === 1 ? Math.max(0, before - after) : 0,
+    };
   }
 
   /**

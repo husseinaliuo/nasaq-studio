@@ -1,4 +1,6 @@
+import { PRICING } from '@nasaq/api';
 import { formatNumber, t } from '@nasaq/i18n';
+import { setIapStoreForTesting, type IapStore, type StorePurchase } from '@/iap';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { installFakeServer, TOKEN, USER, type FakeServer } from '@/test/fakeServer';
@@ -122,5 +124,84 @@ describe('credits', () => {
     expect(await screen.findByText(t('auth.sessionExpired'))).toBeTruthy();
     expect(router.getPathname()).toBe('/sign-in');
     expect(store.get('nasaq.session.token')).toBeUndefined();
+  });
+  it('shows all credit packs with USD fallback prices and a preview notice when stores are not active yet', async () => {
+    await renderRouter(app, { initialUrl: '/credits' });
+    expect(await screen.findByText(t('credits.packsTitle'))).toBeTruthy();
+    expect(screen.getByText(t('credits.packBuy', { price: '$4.99' }))).toBeTruthy();
+    expect(screen.getByText(t('credits.packBuy', { price: '$14.99' }))).toBeTruthy();
+    expect(screen.getByText(t('credits.packBuy', { price: '$29.99' }))).toBeTruthy();
+    expect(screen.getByText(t('credits.badges.popular'))).toBeTruthy();
+    expect(screen.getByText(t('credits.badges.bestValue'))).toBeTruthy();
+    expect(screen.getByText(t('credits.iap.previewNotice'))).toBeTruthy();
+
+    await fireEvent.press(screen.getByText(t('credits.packBuy', { price: '$4.99' })));
+    expect(await screen.findByText(t('credits.iap.errors.IAP_NOT_CONFIGURED'))).toBeTruthy();
+  });
+
+  it('completes an in-app purchase, verifies with backend, finishes transaction, and updates balance', async () => {
+    server.iapCatalog = { packs: PRICING.packs, configured: { ios: true, android: true } };
+    let onUpdate: ((p: StorePurchase) => void) | undefined;
+    const finishTransaction = jest.fn(async () => undefined);
+    const fakeStore: IapStore = {
+      connect: jest.fn(async () => true),
+      disconnect: jest.fn(async () => undefined),
+      fetchProducts: jest.fn(async () => [
+        { productId: 'com.nasaq.studio.credits.30', displayPrice: 'USD 4.99' },
+        { productId: 'com.nasaq.studio.credits.110', displayPrice: 'USD 14.99' },
+        { productId: 'com.nasaq.studio.credits.240', displayPrice: 'USD 29.99' },
+      ]),
+      getAvailablePurchases: jest.fn(async () => []),
+      requestPurchase: jest.fn(async (productId) => {
+        onUpdate?.({
+          productId,
+          transactionId: 'ios-tx-777',
+          raw: { productId } as StorePurchase['raw'],
+        });
+      }),
+      finishTransaction,
+      onPurchaseUpdated: (fn) => {
+        onUpdate = fn;
+        return () => undefined;
+      },
+      onPurchaseError: () => () => undefined,
+    };
+    setIapStoreForTesting(fakeStore);
+
+    await renderRouter(app, { initialUrl: '/credits' });
+    const buyBtn = await screen.findByText(t('credits.packBuy', { price: 'USD 4.99' }));
+    await fireEvent.press(buyBtn);
+
+    expect(await screen.findByText(t('credits.iap.success', { count: 30 }))).toBeTruthy();
+    expect(await screen.findByText(balanceText(46))).toBeTruthy();
+    expect(finishTransaction).toHaveBeenCalledTimes(1);
+    expect(server.calls.some((c) => c.path === '/api/iap/verify' && c.method === 'POST')).toBe(
+      true,
+    );
+  });
+
+  it('recovers unfinished consumable purchases on mount and credits the account', async () => {
+    server.iapCatalog = { packs: PRICING.packs, configured: { ios: true, android: true } };
+    const finishTransaction = jest.fn(async () => undefined);
+    const pending: StorePurchase = {
+      productId: 'com.nasaq.studio.credits.110',
+      transactionId: 'ios-tx-recover-1',
+      raw: { productId: 'com.nasaq.studio.credits.110' } as StorePurchase['raw'],
+    };
+    setIapStoreForTesting({
+      connect: jest.fn(async () => true),
+      disconnect: jest.fn(async () => undefined),
+      fetchProducts: jest.fn(async () => []),
+      getAvailablePurchases: jest.fn(async () => [pending]),
+      requestPurchase: jest.fn(async () => undefined),
+      finishTransaction,
+      onPurchaseUpdated: () => () => undefined,
+      onPurchaseError: () => () => undefined,
+    });
+
+    await renderRouter(app, { initialUrl: '/credits' });
+    expect(await screen.findByText(t('credits.iap.restored', { count: 110 }))).toBeTruthy();
+    expect(await screen.findByText(balanceText(126))).toBeTruthy();
+    expect(finishTransaction).toHaveBeenCalledWith(pending);
   });
 });

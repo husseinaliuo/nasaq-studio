@@ -2,6 +2,7 @@
  * A stand-in for the sign-in API, so the screens can be tested end to end without a network.
  * It answers like apps/studio/src/worker/routes/auth.ts does for a native client.
  */
+import { findPackByProductId, PRICING, type IapCatalogResponse } from '@nasaq/api';
 import type {
   AuthUser,
   CharacterView,
@@ -115,6 +116,8 @@ export interface FakeServer {
   offline: boolean;
   /** What /api/credits answers for a signed-in user. */
   credits: CreditsResponse;
+  /** What /api/iap/catalog answers. */
+  iapCatalog: IapCatalogResponse;
   /** What POST /api/projects streams, and the saved project GET returns. */
   writeEvents: ProjectStreamEvent[];
   project: ProjectView;
@@ -146,6 +149,7 @@ export function installFakeServer(): FakeServer {
     offline: false,
     override: () => undefined,
     credits: NEW_ACCOUNT_CREDITS,
+    iapCatalog: { packs: PRICING.packs, configured: { ios: false, android: false } },
     writeEvents: WRITE_EVENTS,
     project: DRAFT,
     projects: [],
@@ -191,6 +195,38 @@ export function installFakeServer(): FakeServer {
         return signedIn ? json({ user: USER }) : fail('SIGNED_OUT', 401);
       case '/api/credits':
         return signedIn ? json(server.credits) : fail('SIGNED_OUT', 401);
+      case '/api/iap/catalog':
+        return json(server.iapCatalog);
+      case '/api/iap/verify': {
+        if (!signedIn) return fail('SIGNED_OUT', 401);
+        const req = body as { platform?: 'ios' | 'android'; productId?: string };
+        const platform = req.platform ?? 'ios';
+        if (!server.iapCatalog.configured[platform]) return fail('IAP_NOT_CONFIGURED', 503);
+        const pack = findPackByProductId(req.productId ?? '');
+        if (!pack) return fail('UNKNOWN_PRODUCT', 400);
+        const nextBalance = server.credits.balance + pack.credits;
+        server.credits = {
+          balance: nextBalance,
+          history: [
+            {
+              id: `iap-${Date.now()}`,
+              delta: pack.credits,
+              reason: 'purchase',
+              item: 'pack',
+              balanceAfter: nextBalance,
+              createdAt: new Date().toISOString(),
+            },
+            ...server.credits.history,
+          ],
+        };
+        return json({
+          purchaseId: 'p-1',
+          packId: pack.id,
+          creditsAdded: pack.credits,
+          balance: nextBalance,
+          alreadyFulfilled: false,
+        });
+      }
       case '/api/projects':
         if (!signedIn) return fail('SIGNED_OUT', 401);
         if ((init.method ?? 'GET') === 'GET') return json({ projects: server.projects });
