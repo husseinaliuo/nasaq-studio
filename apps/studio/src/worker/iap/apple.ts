@@ -116,6 +116,83 @@ export async function signAppleApiJwt(
   return `${signingInput}.${toBase64Url(new Uint8Array(sig))}`;
 }
 
+export type AppleLookupOutcome =
+  | {
+      ok: true;
+      transaction: {
+        transactionId: string;
+        bundleId: string;
+        environment: 'production' | 'sandbox';
+        /** Set by Apple once the purchase was refunded or revoked. */
+        revoked: boolean;
+      };
+    }
+  | { ok: false; code: 'NOT_FOUND' | 'VERIFICATION_UNAVAILABLE'; detail?: string };
+
+/**
+ * Asks Apple's App Store Server API (authenticated with our ES256 key) for the current state of a
+ * transaction. Used to confirm refund notifications instead of trusting their unverified JWS.
+ * Tries production first, then sandbox when allowed and production does not know the transaction.
+ */
+export async function lookupAppleTransaction(
+  transactionId: string,
+  config: AppleIapConfig,
+  fetchFn: typeof fetch = fetch,
+): Promise<AppleLookupOutcome> {
+  let jwt: string;
+  try {
+    jwt = await signAppleApiJwt(config);
+  } catch {
+    return { ok: false, code: 'VERIFICATION_UNAVAILABLE', detail: 'invalid_apple_key' };
+  }
+
+  let env: 'production' | 'sandbox' = 'production';
+  let response: { status: number; signedTransactionInfo?: string; errorCode?: number };
+  try {
+    response = await fetchTransaction(APPLE_PROD_API, transactionId, jwt, fetchFn);
+    if (response.status === 404 && config.allowSandbox) {
+      env = 'sandbox';
+      response = await fetchTransaction(APPLE_SANDBOX_API, transactionId, jwt, fetchFn);
+    }
+  } catch {
+    return { ok: false, code: 'VERIFICATION_UNAVAILABLE', detail: 'network_error' };
+  }
+
+  if (response.status === 404 || response.status === 400) {
+    return { ok: false, code: 'NOT_FOUND', detail: `apple_status_${response.status}` };
+  }
+  if (response.status < 200 || response.status >= 300 || !response.signedTransactionInfo) {
+    return {
+      ok: false,
+      code: 'VERIFICATION_UNAVAILABLE',
+      detail: `apple_status_${response.status}`,
+    };
+  }
+
+  const tx = decodeJwsPayload<AppleTransactionPayload>(response.signedTransactionInfo);
+  if (!tx || !tx.transactionId || !tx.bundleId) {
+    return { ok: false, code: 'VERIFICATION_UNAVAILABLE', detail: 'malformed_jws' };
+  }
+  if (!config.bundleIds.includes(tx.bundleId)) {
+    return { ok: false, code: 'NOT_FOUND', detail: 'bundle_mismatch' };
+  }
+  if (
+    String(tx.transactionId) !== String(transactionId) &&
+    String(tx.originalTransactionId ?? '') !== String(transactionId)
+  ) {
+    return { ok: false, code: 'NOT_FOUND', detail: 'tx_mismatch' };
+  }
+  return {
+    ok: true,
+    transaction: {
+      transactionId: String(tx.transactionId),
+      bundleId: tx.bundleId,
+      environment: tx.environment?.toLowerCase() === 'sandbox' ? 'sandbox' : env,
+      revoked: typeof tx.revocationDate === 'number' && tx.revocationDate > 0,
+    },
+  };
+}
+
 interface AppleTransactionPayload {
   transactionId?: string;
   originalTransactionId?: string;
@@ -228,33 +305,49 @@ interface AppleNotificationPayload {
   };
 }
 
-/** Parses an App Store Server Notifications v2 signedPayload. */
-export function parseAppleNotification(
+export type AppleNotificationParse =
+  | { ok: true; event: AppleNotificationEvent }
+  | { ok: false; reason: 'malformed' | 'bundle_mismatch' };
+
+/** Parses an App Store Server Notifications v2 signedPayload, saying why it was rejected. */
+export function parseAppleNotificationDetailed(
   signedPayload: string,
   expectedBundleIds: readonly string[],
-): AppleNotificationEvent | null {
+): AppleNotificationParse {
   const outer = decodeJwsPayload<AppleNotificationPayload>(signedPayload);
-  if (!outer?.notificationType) return null;
+  if (!outer?.notificationType) return { ok: false, reason: 'malformed' };
   const tx = outer.data?.signedTransactionInfo
     ? decodeJwsPayload<AppleTransactionPayload>(outer.data.signedTransactionInfo)
     : null;
   const bundleId = tx?.bundleId ?? outer.data?.bundleId;
   if (expectedBundleIds.length > 0 && (!bundleId || !expectedBundleIds.includes(bundleId))) {
-    return null;
+    return { ok: false, reason: 'bundle_mismatch' };
   }
   const environment =
     (tx?.environment ?? outer.data?.environment)?.toLowerCase() === 'sandbox'
       ? 'sandbox'
       : 'production';
   return {
-    notificationType: outer.notificationType,
-    ...(outer.subtype ? { subtype: outer.subtype } : {}),
-    environment,
-    ...(bundleId ? { bundleId } : {}),
-    ...(tx?.transactionId ? { transactionId: String(tx.transactionId) } : {}),
-    ...(tx?.originalTransactionId
-      ? { originalTransactionId: String(tx.originalTransactionId) }
-      : {}),
-    ...(tx?.productId ? { productId: tx.productId } : {}),
+    ok: true,
+    event: {
+      notificationType: outer.notificationType,
+      ...(outer.subtype ? { subtype: outer.subtype } : {}),
+      environment,
+      ...(bundleId ? { bundleId } : {}),
+      ...(tx?.transactionId ? { transactionId: String(tx.transactionId) } : {}),
+      ...(tx?.originalTransactionId
+        ? { originalTransactionId: String(tx.originalTransactionId) }
+        : {}),
+      ...(tx?.productId ? { productId: tx.productId } : {}),
+    },
   };
+}
+
+/** Parses an App Store Server Notifications v2 signedPayload. */
+export function parseAppleNotification(
+  signedPayload: string,
+  expectedBundleIds: readonly string[],
+): AppleNotificationEvent | null {
+  const parsed = parseAppleNotificationDetailed(signedPayload, expectedBundleIds);
+  return parsed.ok ? parsed.event : null;
 }
