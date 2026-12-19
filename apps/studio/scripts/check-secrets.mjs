@@ -28,12 +28,15 @@ try {
     [...prefix, 'secret', 'list', '--env', target, '--format', 'json'],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   );
-  // Wrangler may print notices before the list: the list is the last JSON array.
-  const json = out.slice(out.indexOf('['));
-  names = new Set(JSON.parse(json).map((secret) => secret.name));
+  // Wrangler may print notices before the list, some with [brackets]: the list starts on the
+  // first line that begins with one.
+  const start = out.search(/^\[/m);
+  names = new Set(JSON.parse(start < 0 ? out : out.slice(start)).map((secret) => secret.name));
 } catch (err) {
   const text = `${err.stdout ?? ''}${err.stderr ?? ''}${err.message ?? ''}`;
-  if (/10007|does not exist|not found/i.test(text)) {
+  // Only Cloudflare's own answer for a missing Worker: anything else (no Wrangler, no network, a
+  // wrong token) is reported as it is, not as missing secrets.
+  if (/\b10007\b|does not exist on your account/i.test(text)) {
     // No Worker yet: nothing is set. `wrangler secret put` makes the Worker with its first secret.
     names = new Set();
   } else {

@@ -55,6 +55,8 @@ describe('the check before a deploy', () => {
     fake,
     [
       "if (process.env.FAKE_NO_WORKER) { console.error('This Worker does not exist on your account. [code: 10007]'); process.exit(1); }",
+      'if (process.env.FAKE_BROKEN) { console.error(\'Command "wrangler" not found\'); process.exit(1); }',
+      "if (process.env.FAKE_NOTICE) console.log('▲ [WARNING] A newer Wrangler [4.200] is out.');",
       "const names = JSON.parse(process.env.FAKE_SECRETS ?? '[]');",
       "console.log(JSON.stringify(names.map((name) => ({ name, type: 'secret_text' }))));",
     ].join('\n'),
@@ -111,5 +113,22 @@ describe('the check before a deploy', () => {
     const { code, out } = check('production', { FAKE_NO_WORKER: '1' });
     expect(code).toBe(1);
     expect(out.match(/::error::Secret /g)).toHaveLength(list.production.length);
+  });
+
+  it('reads the list after a notice that has brackets in it', () => {
+    const all = JSON.stringify([...list.production, ...list.stagingOnly]);
+    const { code, out } = check('production', { FAKE_SECRETS: all, FAKE_NOTICE: '1' });
+    expect(code).toBe(0);
+    expect(out).not.toContain('::');
+  });
+
+  it('says it could not ask when Wrangler fails another way, not that secrets are missing', () => {
+    const production = check('production', { FAKE_BROKEN: '1' });
+    expect(production.code).toBe(1);
+    expect(production.out).toContain('::error::Could not list the production secrets');
+    expect(production.out).not.toContain('Secret ');
+    const staging = check('staging', { FAKE_BROKEN: '1' });
+    expect(staging.code).toBe(0);
+    expect(staging.out).toContain('::warning::Could not list the staging secrets');
   });
 });
