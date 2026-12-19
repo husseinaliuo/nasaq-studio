@@ -139,6 +139,10 @@ describe('the admin panel', () => {
     serve({ '/api/admin/me': { status: 401, body: { error: { code: 'SIGNED_OUT' } } } });
     render(<AdminPage />);
     expect(await screen.findByText(t('admin.signedOut'))).toBeTruthy();
+    // After signing in, back to the panel.
+    expect(screen.getByRole('link', { name: t('admin.signIn') }).getAttribute('href')).toBe(
+      '/sign-in?next=%2Fadmin',
+    );
     cleanup();
     vi.restoreAllMocks();
     serve({ '/api/admin/me': { status: 403, body: { error: { code: 'FORBIDDEN' } } } });

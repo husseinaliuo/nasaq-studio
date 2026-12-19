@@ -1,127 +1,152 @@
-import type { ProjectSummary } from '@nasaq/api';
-import { formatDate, t } from '@nasaq/i18n';
-import { Button, IconIdea, IconMovie, IconNext } from '@nasaq/ui';
-import { useEffect, useRef, useState } from 'react';
-import { readDraft, saveDraft, pickShape, usePickedShape } from '../make/draft';
-import { ShapePicker } from '../make/ShapePicker';
-import { Templates, templateText, type TemplateId } from '../make/Templates';
-import { navigate, onLinkClick } from '../router';
-import { api } from '../session/api';
-import { useSession } from '../session/SessionProvider';
+import { PRICING, VOICES, type HelpQuestion } from '@nasaq/api';
+import { t } from '@nasaq/i18n';
+import { cx, IconCheck } from '@nasaq/ui';
+import { useEffect } from 'react';
+import { Clip, Templates, TEMPLATES, useMoving } from '../landing/Templates';
+import { onLinkClick } from '../router';
 
-const IDEAS = ['one', 'two', 'three'] as const;
-/** How many of the newest projects the home page shows. */
-const RECENT = 3;
+const STEPS = ['write', 'review', 'make'] as const;
+const FEATURES = ['voice', 'characters', 'shapes', 'ads'] as const;
+const SHAPES = ['tall', 'square', 'wide'] as const;
+/** What the page answers; the help page has every question, and the team's email. */
+const QUESTIONS = ['ads', 'credits', 'ai', 'delete'] as const satisfies readonly HelpQuestion[];
+/** Not in the stores yet: each place says «قريباً» until the app is published. */
+const STORES = ['apple', 'google'] as const;
 
 /**
- * Home, as in the app: a greeting, the box where they write the idea or the whole scenario,
- * the video's shape and "make the video", then ready Iraqi templates by kind. Anyone can look
- * and write; making the video asks a visitor to sign in first, and keeps what they wrote.
+ * Home: what the app does, for those who will download it (owner, 17 Dec 2026). Videos are made
+ * in the app only, so the site has no box to write in and asks no one to sign in.
  */
 export function HomePage() {
-  const { state } = useSession();
-  const input = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(readDraft);
-  const [idea, setIdea] = useState(0);
-  const shape = usePickedShape();
-  const signedIn = state.status === 'signedIn';
+  const moving = useMoving();
+  const hero = TEMPLATES.find((x) => x.id === 'coffee')!;
 
-  const change = (value: string) => {
-    setText(value);
-    saveDraft(value);
-  };
-  const make = () => {
-    saveDraft(text);
-    navigate(signedIn ? '/new' : `/sign-in?next=${encodeURIComponent('/new')}`);
-  };
-  const inspire = () => {
-    change(t(`start.ideas.${IDEAS[idea % IDEAS.length]!}`));
-    setIdea(idea + 1);
-  };
-  const tryTemplate = (id: TemplateId) => {
-    change(templateText(id));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    input.current?.focus({ preventScroll: true });
-  };
+  // Opened at /#faq, or from a link on another page: the part exists only once it is drawn.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
 
   return (
     <>
-      <div className="page-intro">
-        <h1>{t('start.greeting')}</h1>
-        <p>{t('start.body')}</p>
-      </div>
-
-      <section className="hero" aria-label={t('start.make')}>
-        <div className="hero__top">
-          <label htmlFor="prompt" className="hero__label">
-            {t('start.promptLabel')}
-          </label>
-          <button type="button" className="inspire" onClick={inspire}>
-            <IconIdea />
-            {t('start.inspire')}
-          </button>
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero__text">
+          <h1 id="hero-title">{t('landing.heroTitle')}</h1>
+          <p className="hero__body">{t('landing.heroBody')}</p>
+          <Stores />
+          <a href="#how" className="text-link">
+            {t('landing.howLink')}
+          </a>
         </div>
-        <textarea
-          id="prompt"
-          ref={input}
-          className="hero__prompt"
-          value={text}
-          onChange={(e) => change(e.target.value)}
-          placeholder={t('start.promptPlaceholder')}
-          rows={4}
-        />
-        <ShapePicker value={shape} onChange={pickShape} legend={t('start.shapeTitle')} compact />
-        <div className="hero__bottom">
-          <span className="chip chip--static" title={t('start.dialectLabel')}>
-            {t('start.dialect')}
-          </span>
-          <Button icon={<IconMovie />} onClick={make}>
-            {t('start.make')}
-          </Button>
+        <div className="hero__phone">
+          <Clip clip={hero.clip} picture={hero.picture} moving={moving} eager />
         </div>
       </section>
 
-      <Templates onTry={tryTemplate} />
+      <section id="how" className="landing-section" aria-labelledby="how-title">
+        <h2 id="how-title">{t('landing.how.title')}</h2>
+        <ol className="landing-grid landing-grid--three">
+          {STEPS.map((step, i) => (
+            <li key={step} className="landing-card">
+              <span className="landing-card__number" aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3>{t(`landing.how.${step}.title`)}</h3>
+              <p>{t(`landing.how.${step}.body`)}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-      {signedIn && <Recent />}
+      <section id="templates" className="landing-section" aria-labelledby="templates-title">
+        <div className="landing-section__head">
+          <h2 id="templates-title">{t('landing.templates.title')}</h2>
+          <p>{t('landing.templates.body')}</p>
+        </div>
+        <Templates />
+      </section>
+
+      <section className="landing-section" aria-labelledby="features-title">
+        <h2 id="features-title">{t('landing.features.title')}</h2>
+        <ul className="landing-grid landing-grid--two">
+          {FEATURES.map((feature) => (
+            <li key={feature} className="landing-card">
+              <h3>{t(`landing.features.${feature}.title`)}</h3>
+              <p>{t(`landing.features.${feature}.body`, { count: VOICES.length })}</p>
+              {feature === 'shapes' && <Shapes />}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="landing-section" aria-labelledby="credits-title">
+        <h2 id="credits-title">{t('landing.credits.title')}</h2>
+        <div className="credits-card">
+          <p className="credits-card__gift">
+            <span className="credits-card__amount">
+              {t('landing.credits.trial', { count: PRICING.trialCredits })}
+            </span>
+            <span>{t('landing.credits.trialNote')}</span>
+          </p>
+          <ul className="checks">
+            <li>
+              <IconCheck />
+              <span>{t('credits.how.see')}</span>
+            </li>
+            <li>
+              <IconCheck />
+              <span>{t('credits.how.refund')}</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="faq" className="landing-section" aria-labelledby="faq-title">
+        <h2 id="faq-title">{t('landing.faq.title')}</h2>
+        <div className="faq">
+          {QUESTIONS.map((q) => (
+            <details key={q}>
+              <summary>{t(`help.questions.${q}.q`)}</summary>
+              <p>{t(`help.questions.${q}.a`)}</p>
+            </details>
+          ))}
+        </div>
+        <a href="/help" onClick={onLinkClick} className="text-link">
+          {t('landing.faq.all')}
+        </a>
+      </section>
     </>
   );
 }
 
-/** The newest projects, to carry on with one. Nothing shows until there is one. */
-function Recent() {
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  useEffect(() => {
-    let live = true;
-    void api.projects.list().then((r) => {
-      if (live && r.ok) setProjects(r.data.projects.slice(0, RECENT));
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (projects.length === 0) return null;
+/** Where to download the app. Once it is published, each place becomes a link to its store. */
+function Stores() {
   return (
-    <section className="section" aria-labelledby="recent-title">
-      <h2 id="recent-title">{t('start.recentTitle')}</h2>
-      <ul className="rows">
-        {projects.map((p) => (
-          <li key={p.id}>
-            <a href={`/project/${p.id}`} onClick={onLinkClick} className="link-row">
-              <span className="link-row__text">
-                <span className="link-row__label">{p.title ?? p.idea}</span>
-                <span className="link-row__meta">
-                  {t('library.row', {
-                    status: t(`library.status.${p.status}`),
-                    date: formatDate(new Date(p.createdAt)),
-                  })}
-                </span>
-              </span>
-              <IconNext />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul className="stores" aria-label={t('landing.stores.label')}>
+      {STORES.map((store) => (
+        <li key={store} className="store">
+          <span className="store__name">{t(`landing.stores.${store}.name`)}</span>
+          <span className="store__soon">{t(`landing.stores.${store}.soon`)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The three shapes a video can have, each drawn to its size. */
+function Shapes() {
+  return (
+    <ul className="shape-samples">
+      {SHAPES.map((shape) => (
+        <li key={shape} className="shape-sample">
+          <span
+            className={cx('shape-sample__frame', `shape-sample__frame--${shape}`)}
+            aria-hidden="true"
+          />
+          <span>{t(`shapes.${shape}.name`)}</span>
+          <span dir="ltr">{t(`shapes.${shape}.ratio`)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

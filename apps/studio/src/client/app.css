@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   min-block-size: 56px;
-  max-inline-size: 40rem;
+  max-inline-size: 66rem;
   margin-inline: auto;
   padding-inline: var(--space-4);
 }
@@ -287,9 +287,8 @@
   padding-block: var(--space-3);
 }
 
-/* The admin panel is wider than the other pages, for its charts side by side */
-.page--wide,
-.app-header__bar--wide {
+/* Home and the admin panel are wider than the other pages: home's parts and the charts side by side */
+.page--wide {
   max-inline-size: 66rem;
 }
 
@@ -979,10 +978,23 @@
 }
 
 /*
- * The site as a full product (owner, 16 Dec 2026): the app's screens in a centred column.
- * On a phone the main places sit in a bar at the bottom, like the app's; on a computer, in
- * the header.
+ * The site tells what the app does (owner, 17 Dec 2026): videos are made in the app only.
+ * Ivory page, white cards, crimson for what you can press, saffron for the gift of credits.
  */
+
+/* The footer sits at the bottom of the window, even under a short page */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+.page {
+  flex: 1 0 auto;
+  inline-size: 100%;
+  align-content: start;
+}
+
 .app-header__nav {
   align-items: center;
 }
@@ -1004,126 +1016,11 @@
   text-underline-offset: 0.6em;
 }
 
-/* Credits are saffron, like the gold of Utu's sun */
-.balance-chip {
-  flex: none;
-  margin-inline-start: auto;
-  padding-block: var(--space-1);
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--color-secondary-container);
-  color: var(--color-on-secondary-container);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
-.balance-chip + .app-header__nav {
-  margin-inline-start: var(--space-4);
-}
-
-.create-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-block-size: 44px;
-  padding-inline: var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.create-link:hover,
-.create-link[aria-current='page'] {
-  background: var(--color-accent-strong);
-  color: var(--color-on-accent);
-}
-
-.tab-bar {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
-  z-index: 10;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: var(--space-2);
-  padding-block: var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-  padding-inline: var(--space-4);
-  border-block-start: var(--border-width) solid var(--color-border);
-  background: var(--color-surface-raised);
-}
-
-.tab-bar__link {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-block-size: var(--touch-target);
-  color: var(--color-ink-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-}
-
-.tab-bar__link:hover {
-  color: var(--color-ink);
-}
-
-.tab-bar__link[aria-current='page'] {
-  color: var(--color-accent);
-}
-
-.tab-bar .create-link {
-  min-block-size: var(--touch-target);
-  padding-inline: var(--space-5);
-}
-
-/* Room under the last thing on the page, so the bar never covers it */
-.page--with-bar {
-  padding-block-end: calc(var(--space-8) + var(--touch-target) + env(safe-area-inset-bottom, 0px));
-}
-
+/* On a phone the header keeps Utu's mark alone; the page scrolls, and the footer has the links */
 @media (max-width: 47.99rem) {
   .app-header__nav {
     display: none;
   }
-}
-
-@media (min-width: 48rem) {
-  .tab-bar {
-    display: none;
-  }
-
-  .page--with-bar {
-    padding-block-end: var(--space-8);
-  }
-}
-
-.stack--loose {
-  gap: var(--space-5);
-}
-
-.section > h2,
-.section__top h2 {
-  font-size: var(--text-xl);
-}
-
-.section__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.label-heading {
-  font-size: var(--text-lg);
 }
 
 .text-link {
@@ -1135,35 +1032,7 @@
   font-weight: var(--weight-medium);
 }
 
-.text-link--quiet {
-  color: var(--color-ink-muted);
-}
-
-.text-link--quiet:hover {
-  color: var(--color-ink);
-}
-
-.text-button {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-block-size: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  font-weight: var(--weight-medium);
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-  cursor: pointer;
-}
-
-.text-button:hover {
-  color: var(--color-accent-strong);
-}
-
-/* A link that looks like the main button: downloading the video */
+/* A link that looks like the main button: signing in to delete the account */
 .button-link {
   display: inline-flex;
   align-items: center;
@@ -1184,256 +1053,149 @@
   color: var(--color-on-accent);
 }
 
-.chips {
+.landing {
+  gap: var(--space-8);
+}
+
+.hero {
+  display: grid;
+  gap: var(--space-6);
+  align-items: center;
+}
+
+@media (min-width: 48rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    gap: var(--space-7);
+  }
+}
+
+.hero__text {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.hero__body {
+  color: var(--color-ink-muted);
+  font-size: var(--text-lg);
+}
+
+/* A template's clip in the shape of a phone's screen */
+.hero__phone {
+  position: relative;
+  justify-self: center;
+  inline-size: min(100%, 13rem);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-container);
+  box-shadow: var(--shadow-float);
+}
+
+@media (min-width: 48rem) {
+  .hero__phone {
+    inline-size: 100%;
+  }
+}
+
+.stores {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-block-size: 40px;
+/* Dark like the stores' own badges, and «قريباً» until the app is published */
+.store {
+  display: grid;
+  min-inline-size: 9rem;
+  padding-block: var(--space-2);
   padding-inline: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-raised);
-  color: var(--color-ink-muted);
-  font: inherit;
+  border-radius: var(--radius-control);
+  background: var(--color-inverse-surface);
+  color: var(--color-inverse-ink);
+  line-height: var(--leading-tight);
+}
+
+.store__name {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.store__soon {
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.chip:hover {
-  border-color: var(--color-border-strong);
-  color: var(--color-ink);
+.landing-section {
+  display: grid;
+  gap: var(--space-5);
 }
 
-.chip--on,
-.chip--on:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+.landing-section__head {
+  display: grid;
+  gap: var(--space-2);
 }
 
-/* A fact, not a control */
-.chip--static,
-.chip--static:hover {
-  min-block-size: 32px;
-  padding-inline: var(--space-3);
-  border-color: transparent;
-  background: var(--color-surface-high);
+.landing-section__head p {
   color: var(--color-ink-muted);
-  cursor: default;
 }
 
-/* Home: the box for the idea or the whole scenario */
-.hero {
+.landing-grid {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .landing-grid--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 48rem) {
+  .landing-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.landing-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-5);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-float);
 }
 
-.hero__top,
-.hero__bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+.landing-card h3 {
+  font-size: var(--text-lg);
 }
 
-.hero__label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-.hero__prompt {
-  inline-size: 100%;
-  min-block-size: 6.5rem;
-  padding-block: var(--space-3);
-  padding-inline: var(--space-3);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-high);
-  color: var(--color-ink);
-  font: inherit;
-  line-height: var(--leading-body);
-  resize: vertical;
-}
-
-.hero__prompt::placeholder {
+.landing-card p {
   color: var(--color-ink-muted);
 }
 
-.hero__prompt:hover {
-  border-color: var(--color-accent);
-}
-
-.inspire {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-block-size: 40px;
-  padding-inline: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-high);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-
-.inspire:hover {
-  background: var(--color-surface-container);
-}
-
-.inspire svg {
-  color: var(--color-secondary);
-}
-
-/* The video's shape: tall, square or wide. The picked one is crimson. */
-.shapes,
-.segmented,
-.choice-list {
+/* The step's number, in Western digits like every number on the site */
+.landing-card__number {
   display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.shapes__legend {
-  padding: 0;
-  margin-block-end: var(--space-2);
-  font-weight: var(--weight-medium);
-}
-
-.shapes--compact .shapes__legend {
-  font-size: var(--text-sm);
-}
-
-.shapes__options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.shape {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-block-size: var(--touch-target);
-  padding-block: var(--space-3);
-  padding-inline: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
-  color: var(--color-ink-muted);
-  text-align: center;
-  cursor: pointer;
-}
-
-.shape:hover {
-  border-color: var(--color-border-strong);
-}
-
-.shape--on,
-.shape--on:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.shapes--compact .shape {
-  flex-direction: row;
-  padding-block: var(--space-2);
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin-block-end: var(--space-1);
   border-radius: var(--radius-pill);
-}
-
-.shape__input,
-.segment__input {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.shape:has(.shape__input:focus-visible),
-.segment:has(.segment__input:focus-visible) {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.shape__frame {
-  display: block;
-  flex: none;
-  border: 2px solid currentColor;
-  border-radius: 3px;
-}
-
-.shape__frame--tall {
-  inline-size: 13px;
-  block-size: 22px;
-}
-
-.shape__frame--square {
-  inline-size: 18px;
-  block-size: 18px;
-}
-
-.shape__frame--wide {
-  inline-size: 24px;
-  block-size: 14px;
-}
-
-.shape__words {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-}
-
-.shape__name {
-  font-weight: var(--weight-medium);
-}
-
-.shape__ratio {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.shape__use {
-  color: var(--color-ink-subtle);
-  font-size: var(--text-xs);
-}
-
-.shape--on .shape__use {
-  color: var(--color-on-accent);
-}
-
-.shapes:disabled .shape,
-.segmented:disabled .segment,
-.choice-list:disabled .choice {
-  cursor: default;
-  opacity: 0.6;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
 
 /* Ready templates: each card plays a few seconds of a real video made from it */
@@ -1454,21 +1216,12 @@
 
 .template {
   display: grid;
-  inline-size: 100%;
-  padding: 0;
+  margin: 0;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-float);
-  color: var(--color-ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.template:hover {
-  border-color: var(--color-border-strong);
 }
 
 .template__thumb {
@@ -1522,382 +1275,196 @@
   font-size: var(--text-xs);
 }
 
-.template__try {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-accent);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+/* The three shapes of a video, each drawn to its size */
+.shape-samples {
+  display: flex;
+  align-items: end;
+  gap: var(--space-5);
+  margin: 0;
+  margin-block-start: var(--space-2);
+  padding: 0;
+  list-style: none;
 }
 
-/* Lists of links: recent projects and the account's places */
-.rows {
+.shape-sample {
   display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+.shape-sample__frame {
+  margin-block-end: var(--space-1);
+  border: 2px solid var(--color-border-strong);
+  border-radius: 6px;
+}
+
+.shape-sample__frame--tall {
+  inline-size: 1.75rem;
+  aspect-ratio: 9 / 16;
+}
+
+.shape-sample__frame--square {
+  inline-size: 2.75rem;
+  aspect-ratio: 1;
+}
+
+.shape-sample__frame--wide {
+  inline-size: 4.5rem;
+  aspect-ratio: 16 / 9;
+}
+
+.credits-card {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+}
+
+@media (min-width: 48rem) {
+  .credits-card {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+/* The gift is saffron, like the gold of Utu's sun */
+.credits-card__gift {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+
+.credits-card__amount {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.checks {
+  display: grid;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.checks svg {
+  flex: none;
+  margin-block-start: 0.2em;
+  color: var(--color-success);
+}
+
+/* Common questions: each answer opens under its question */
+.faq {
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface-raised);
-  list-style: none;
 }
 
-.rows > li + li {
+.faq details + details {
   border-block-start: var(--border-width) solid var(--color-border);
 }
 
-.link-row {
+.faq summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   min-block-size: var(--touch-target);
   padding-block: var(--space-3);
-  padding-inline: var(--space-4);
-  color: var(--color-ink);
-  text-decoration: none;
+  padding-inline: var(--space-5);
+  font-weight: var(--weight-medium);
+  list-style: none;
+  cursor: pointer;
 }
 
-.link-row:hover {
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A plus that turns to a minus while the answer shows */
+.faq summary::after {
+  content: '+';
+  flex: none;
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+.faq details[open] summary::after {
+  content: '−';
+}
+
+.faq summary:hover {
   background: var(--color-surface-high);
-  color: var(--color-ink);
 }
 
-.link-row:focus-visible {
+.faq summary:focus-visible {
   outline-offset: -3px;
 }
 
-.link-row--card {
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-raised);
-}
-
-.link-row--card:focus-visible {
-  outline-offset: 2px;
-}
-
-.link-row__text {
-  display: grid;
-  gap: 2px;
-  min-inline-size: 0;
-}
-
-.link-row__label {
-  font-weight: var(--weight-medium);
-  overflow-wrap: anywhere;
-}
-
-.link-row__meta {
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-}
-
-.link-row > svg {
-  flex: none;
-  color: var(--color-ink-subtle);
-}
-
-/* Sign in: the consent tick, and what it covers */
-.check {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-block-size: var(--touch-target);
-  padding-block: var(--space-2);
-  cursor: pointer;
-}
-
-.check input {
-  flex: none;
-  inline-size: 22px;
-  block-size: 22px;
-  margin: 0;
-  margin-block-start: 0.15em;
-  accent-color: var(--color-accent);
-}
-
-.consent-list {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
-}
-
-.consent-list dt {
-  font-weight: var(--weight-medium);
-}
-
-.consent-list dd {
-  margin: 0;
+.faq details p {
+  padding-inline: var(--space-5);
+  padding-block-end: var(--space-4);
   color: var(--color-ink-muted);
 }
 
-/* Writing the scenario: the box, and a photo for each person */
-.script-field textarea {
-  min-block-size: 15rem;
-}
-
-.thinking {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-ink-muted);
-}
-
-.photo-rows {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.photo-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
+/* The footer: help, deleting the account (the stores ask for a link), and the team's email */
+.site-footer {
+  border-block-start: var(--border-width) solid var(--color-border);
   background: var(--color-surface-raised);
 }
 
-.photo-row__thumb {
-  flex: none;
-  inline-size: 56px;
-  block-size: 56px;
-  border-radius: 50%;
-  background: var(--color-surface-container);
-  object-fit: cover;
-}
-
-.photo-row__thumb--empty {
-  border: 2px dashed var(--color-border-strong);
-  background: var(--color-surface-high);
-}
-
-.photo-row__actions {
+.site-footer__bar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-
-.confirm {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--color-accent);
-  border-radius: var(--radius-control);
-  background: var(--color-accent-soft);
-}
-
-.confirm__title {
-  font-weight: var(--weight-medium);
-}
-
-/* The scenario on white paper: each shot, and the line said in it */
-.paper {
-  display: grid;
-  gap: var(--space-4);
-  padding-block: var(--space-5);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  max-inline-size: 66rem;
+  margin-inline: auto;
+  padding-block: var(--space-4);
   padding-inline: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-float);
-  color: var(--color-paper-ink);
 }
 
-.paper > * + * {
-  padding-block-start: var(--space-4);
-  border-block-start: var(--border-width) solid var(--color-border);
-}
-
-.paper__shot {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.paper__direction {
-  color: var(--color-paper-muted);
+.site-footer__by {
+  color: var(--color-ink-muted);
   font-size: var(--text-sm);
 }
 
-.paper__name {
-  font-family: var(--font-display);
-  font-weight: 600;
-}
-
-.paper__line {
-  inline-size: 100%;
-  min-block-size: 3.5rem;
-  padding-block: var(--space-2);
-  padding-inline: var(--space-3);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-paper);
-  color: var(--color-paper-ink);
-  font: inherit;
-  font-size: var(--text-lg);
-  line-height: var(--leading-body);
-  resize: vertical;
-}
-
-.paper__line:hover {
-  border-color: var(--color-accent);
-}
-
-.paper__line--bad,
-.paper__line--bad:hover {
-  border-color: var(--color-danger);
-}
-
-.paper__hint {
-  color: var(--color-paper-muted);
-  font-size: var(--text-xs);
-}
-
-.paper__warn {
-  color: var(--color-paper-warn);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-/* Quality and cost, and the report's reasons: one choice in a list */
-.choice-list .choice {
-  flex: none;
-  align-items: center;
-}
-
-.choice-list .choice input {
-  margin-block-start: 0;
-}
-
-.choice__amount {
-  flex: none;
-  margin-inline-start: auto;
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
-.choice__warn {
-  color: var(--color-danger-strong);
-  font-size: var(--text-sm);
-}
-
-/* Music: off or on, side by side */
-.segmented__options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-high);
-}
-
-.segment {
-  position: relative;
+.site-footer__nav {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+
+.site-footer__nav a {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-block-size: 44px;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-pill);
   color: var(--color-ink-muted);
   font-weight: var(--weight-medium);
-  text-align: center;
-  cursor: pointer;
+  text-decoration: none;
 }
 
-.segment--on {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.page-action {
-  display: grid;
-}
-
-/* The finished video in a frame of its own shape, never taller than the screen allows */
-.player {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.player__frame {
-  inline-size: 100%;
-  margin-inline: auto;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--color-inverse-surface);
-}
-
-.player__frame video {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: contain;
-}
-
-/* While the video is being made */
-.steps {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-raised);
-  list-style: none;
-}
-
-.step {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-ink-subtle);
-}
-
-.step__dot {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border: 2px solid var(--color-border);
-  border-radius: 50%;
-}
-
-.step--done,
-.step--now {
+.site-footer__nav a:hover {
   color: var(--color-ink);
-}
-
-.step--now {
-  font-weight: var(--weight-medium);
-}
-
-.step--done .step__dot {
-  border-color: var(--color-success);
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-/* The step being worked on shows the spinner alone */
-.step--now .step__dot {
-  border-color: transparent;
-  color: var(--color-accent);
-}
-
-.account__phone {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-  text-align: end;
+  text-decoration: underline;
 }
