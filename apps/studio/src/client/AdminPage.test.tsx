@@ -1,5 +1,11 @@
-import type { AdminAnnouncement, AdminReport, AdminStats } from '@nasaq/api';
-import { t } from '@nasaq/i18n';
+import {
+  SECURITY_ALERT_EVENTS_PER_HOUR,
+  type AdminAnnouncement,
+  type AdminReport,
+  type AdminSecurity,
+  type AdminStats,
+} from '@nasaq/api';
+import { formatDateTime, t } from '@nasaq/i18n';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminPage } from './pages/AdminPage';
@@ -171,6 +177,7 @@ describe('the admin panel', () => {
     expect(within(tabs).queryByText(t('admin.tabs.users'))).toBeNull();
     expect(within(tabs).queryByText(t('admin.tabs.audit'))).toBeNull();
     expect(within(tabs).queryByText(t('admin.tabs.announce'))).toBeNull();
+    expect(within(tabs).queryByText(t('admin.tabs.security'))).toBeNull();
   });
 
   it('shows an admin the budget, what was spent and the credits, for the period chosen', async () => {
@@ -492,10 +499,84 @@ describe('the admin panel', () => {
     });
     render(<AdminPage />);
     expect(screen.queryByText(t('admin.tabs.reports'))).toBeNull();
+    expect(screen.queryByText(t('admin.tabs.security'))).toBeNull();
     fireEvent.click(await screen.findByText(t('admin.tabs.jobs')));
     expect(
       await screen.findByText(`${t('admin.jobs.failed')}: ${t('generation.failed.timed_out')}`),
     ).toBeTruthy();
     expect(screen.getByText(t('admin.jobs.model', { model: 'hf-wan-3.0-i2v' }))).toBeTruthy();
+  });
+
+  it('shows an admin the security log: the counts, each kind and the newest events', async () => {
+    const security: AdminSecurity = {
+      counts: { hour: 2, day: 5, week: 9 },
+      byKind: [
+        { kind: 'code_locked', day: 3, week: 6 },
+        { kind: 'admin_forbidden', day: 2, week: 3 },
+      ],
+      events: [
+        {
+          id: 'e1',
+          kind: 'admin_forbidden',
+          createdAt: '2026-12-19T08:30:00.000Z',
+          address: '203.0.113.9',
+          phone: '0770 123 4567',
+        },
+        {
+          id: 'e2',
+          kind: 'code_locked',
+          createdAt: '2026-12-19T08:00:00.000Z',
+          phoneTail: '6543',
+        },
+      ],
+      lastAlertAt: '2026-12-19T08:31:00.000Z',
+    };
+    serve({
+      '/api/admin/me': { body: { role: 'admin' } },
+      '/api/admin/stats': { body: stats(true) },
+      '/api/admin/security': { body: { security } },
+    });
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByText(t('admin.tabs.security')));
+    const week = (await screen.findByText(t('admin.security.counts.week'))).closest('.tile');
+    expect(within(week as HTMLElement).getByText('9')).toBeTruthy();
+    expect(
+      screen.getByText(
+        t('admin.security.lastAlert', { when: formatDateTime(new Date(security.lastAlertAt!)) }),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t('admin.security.alertRule', { count: SECURITY_ALERT_EVENTS_PER_HOUR })),
+    ).toBeTruthy();
+    // Each kind in the table and again in the list of events.
+    const table = screen.getByRole('table');
+    expect(within(table).getByText(t('admin.security.kinds.code_locked'))).toBeTruthy();
+    expect(screen.getAllByText(t('admin.security.kinds.admin_forbidden'))).toHaveLength(2);
+    // Numbers stay left to right inside the Arabic line.
+    const ltr = (text: string) => `\u2066${text}\u2069`;
+    expect(
+      screen.getByText(
+        `${t('admin.security.account', { phone: ltr('0770 123 4567') })} · ${t(
+          'admin.security.address',
+          { address: ltr('203.0.113.9') },
+        )}`,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(t('admin.security.phoneTail', { tail: ltr('6543') }))).toBeTruthy();
+  });
+
+  it('says so when the security log is empty and no alert went out', async () => {
+    serve({
+      '/api/admin/me': { body: { role: 'admin' } },
+      '/api/admin/stats': { body: stats(true) },
+      '/api/admin/security': {
+        body: { security: { counts: { hour: 0, day: 0, week: 0 }, byKind: [], events: [] } },
+      },
+    });
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByText(t('admin.tabs.security')));
+    expect(await screen.findByText(t('admin.security.empty'))).toBeTruthy();
+    expect(screen.getByText(t('admin.security.noAlert'))).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 });

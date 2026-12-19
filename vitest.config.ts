@@ -50,7 +50,7 @@ export default defineConfig({
         test: {
           name: 'api',
           root: './apps/studio',
-          include: ['src/worker/**/*.test.ts'],
+          include: ['src/worker/**/*.test.ts', 'scripts/**/*.test.ts'],
           environment: 'node',
         },
       },

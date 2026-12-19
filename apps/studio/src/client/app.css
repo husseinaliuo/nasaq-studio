@@ -81,6 +81,14 @@
   border-block-end: var(--border-width) solid var(--color-border);
 }
 
+/* The Security tab: what happened, then where it came from */
+.security-event {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .status-ok {
   display: inline-flex;
   gap: var(--space-1);
@@ -434,6 +442,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: var(--space-3);
+}
+
+/* Short counts (the Security tab): three side by side, even on a 360px phone */
+.tiles--compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
 }
 
 .tile {

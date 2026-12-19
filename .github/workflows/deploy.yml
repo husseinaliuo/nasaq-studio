@@ -59,6 +59,12 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Names only, never values (apps/studio/required-secrets.json). Production stops here when
+      # a secret is missing; staging only warns.
+      - name: Check the Worker's secrets are set
+        working-directory: apps/studio
+        run: node scripts/check-secrets.mjs
+
       - name: Unit tests
         run: pnpm test
 

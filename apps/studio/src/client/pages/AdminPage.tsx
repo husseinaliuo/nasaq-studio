@@ -9,9 +9,10 @@ import { AuditTab } from './admin/AuditTab';
 import { JobsTab } from './admin/JobsTab';
 import { OverviewTab } from './admin/OverviewTab';
 import { ReportsTab } from './admin/ReportsTab';
+import { SecurityTab } from './admin/SecurityTab';
 import { UsersTab } from './admin/UsersTab';
 
-type Tab = 'overview' | 'reports' | 'users' | 'jobs' | 'announce' | 'audit';
+type Tab = 'overview' | 'reports' | 'users' | 'jobs' | 'announce' | 'audit' | 'security';
 
 const allowed = (role: StaffRole): Tab[] => [
   'overview',
@@ -20,6 +21,7 @@ const allowed = (role: StaffRole): Tab[] => [
   ...((STAFF_CAN.jobs as readonly StaffRole[]).includes(role) ? (['jobs'] as const) : []),
   ...((STAFF_CAN.announce as readonly StaffRole[]).includes(role) ? (['announce'] as const) : []),
   ...((STAFF_CAN.audit as readonly StaffRole[]).includes(role) ? (['audit'] as const) : []),
+  ...((STAFF_CAN.security as readonly StaffRole[]).includes(role) ? (['security'] as const) : []),
 ];
 
 type Load =
@@ -112,6 +114,7 @@ export function AdminPage() {
       {tab === 'jobs' && <JobsTab />}
       {tab === 'announce' && <AnnouncementsTab />}
       {tab === 'audit' && <AuditTab />}
+      {tab === 'security' && <SecurityTab />}
     </div>
   );
 }

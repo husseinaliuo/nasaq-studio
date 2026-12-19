@@ -5,7 +5,9 @@ import { OtpSendError, cleanProviderMessage, type OtpSender } from './otp-sender
 /*
  * Phone sign-in rules (plan, section 6): a 6-digit code, valid 5 minutes, stored as a hash,
  * used once, with limits per number and per IP so nobody drains the SMS credit, and a limit on
- * wrong guesses. Sessions are random tokens kept only as hashes, 30 days.
+ * wrong guesses. Sessions are random tokens kept only as hashes, 30 days. Since the owner's
+ * security review (19 Dec 2026), all numbers together also get at most allPerHour codes an hour:
+ * an attack from many addresses can't spend the SMS credit either.
  */
 
 export const CODE_MINUTES = 5;
@@ -15,6 +17,8 @@ export const LIMITS = {
   perPhoneDay: 10,
   perIpHour: 20,
   wrongGuesses: 5,
+  /** Codes an hour for every number together (the owner's choice, 19 Dec 2026). */
+  allPerHour: 200,
 } as const;
 
 export type AuthErrorCode =
@@ -30,6 +34,8 @@ export class AuthError extends Error {
   constructor(
     readonly code: AuthErrorCode,
     readonly status: 400 | 401 | 403 | 429 | 502,
+    /** Why, for the security log only: the client sees `code` alone. */
+    readonly reason?: 'sms_cap',
   ) {
     super(code);
   }
@@ -126,6 +132,11 @@ export class AuthService {
     ) {
       throw new AuthError('TOO_MANY_REQUESTS', 429);
     }
+    const lastHour = await this.count(
+      'SELECT COUNT(*) AS n FROM otp_codes WHERE created_at > ?1',
+      iso(t - 3_600_000),
+    );
+    if (lastHour >= LIMITS.allPerHour) throw new AuthError('TOO_MANY_REQUESTS', 429, 'sms_cap');
     const code = newCode();
     await this.d.db
       .prepare('UPDATE otp_codes SET consumed_at = ?2 WHERE phone = ?1 AND consumed_at IS NULL')

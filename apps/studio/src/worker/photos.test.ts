@@ -178,7 +178,14 @@ const ask = (a: Hono, token: string, path: string, method = 'GET', body?: unknow
     env(),
   );
 
-const jpeg = (size = 64) => new Uint8Array(size).fill(7).buffer;
+/** A file that starts as every JPEG does (FF D8 FF); the rest is filler. */
+const jpeg = (size = 64) => {
+  const bytes = new Uint8Array(size).fill(7);
+  bytes.set([0xff, 0xd8, 0xff]);
+  return bytes.buffer;
+};
+/** The same filler with no image signature at all, whatever the request says it is. */
+const notAnImage = (size = 64) => new Uint8Array(size).fill(7).buffer;
 
 function upload(
   a: Hono,
@@ -263,6 +270,79 @@ describe('uploading a photo of a person', () => {
     const more = await upload(a, token);
     expect(more.status).toBe(409);
     expect(await more.json()).toEqual({ error: { code: 'TOO_MANY_PHOTOS' } });
+  });
+
+  it('looks at the bytes themselves: no image, no upload, and an image is kept as what it is', async () => {
+    const a = app();
+    const token = await signIn(a);
+    // Text or a program renamed as a photo: the declared type says JPEG, the bytes say otherwise.
+    const fake = await upload(a, token, notAnImage());
+    expect(fake.status).toBe(415);
+    expect(await fake.json()).toEqual({ error: { code: 'PHOTO_TYPE' } });
+    const page = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+    expect((await upload(a, token, page.buffer, { 'content-type': 'image/png' })).status).toBe(415);
+    expect(stored.size).toBe(0);
+
+    // A PNG sent as a JPEG, and a WebP: kept, each under its real type.
+    const png = new Uint8Array(64).fill(7);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const webp = new Uint8Array(64).fill(7);
+    webp.set([
+      ...new TextEncoder().encode('RIFF'),
+      56,
+      0,
+      0,
+      0,
+      ...new TextEncoder().encode('WEBP'),
+    ]);
+    const types: string[] = [];
+    for (const [bytes, declared] of [
+      [png, 'image/jpeg'],
+      [webp, 'image/webp'],
+    ] as const) {
+      const res = await upload(a, token, bytes.buffer, { 'content-type': declared });
+      expect(res.status).toBe(201);
+      const { photo } = (await res.json()) as { photo: PhotoView };
+      const row = await db
+        .prepare('SELECT content_type FROM photos WHERE id = ?1')
+        .bind(photo.id)
+        .first<{ content_type: string }>();
+      types.push(row!.content_type);
+    }
+    expect(types).toEqual(['image/png', 'image/webp']);
+  });
+
+  it('stops reading an endless upload at the limit, without keeping it all', async () => {
+    const a = app();
+    const token = await signIn(a);
+    let chunks = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks += 1;
+        const chunk = new Uint8Array(1024 * 1024).fill(7);
+        if (chunks === 1) chunk.set([0xff, 0xd8, 0xff]);
+        controller.enqueue(chunk);
+      },
+    });
+    const res = await a.request(
+      'https://x/api/photos',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/jpeg',
+          [PHOTO_RIGHTS_HEADER]: 'yes',
+        },
+        body: endless,
+        duplex: 'half',
+      } as RequestInit,
+      env(),
+    );
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: { code: 'PHOTO_TOO_BIG' } });
+    // 5 MB is 5 chunks of 1 MB: it stopped at the sixth, give or take one read ahead.
+    expect(chunks).toBeLessThanOrEqual(8);
+    expect(stored.size).toBe(0);
   });
 
   it('needs a sign-in, and deletes only the owner’s photo', async () => {

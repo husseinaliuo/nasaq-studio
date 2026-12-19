@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { sql } from '../budget';
 import { safeEqual, type Secrets } from '../security';
+import { addressOf, noteEvent } from '../security-log/note';
 import type { AuthSecrets } from './auth';
 
 /*
@@ -82,11 +83,17 @@ function secretFor(env: Env & Secrets & AuthSecrets, key: string): string | unde
 media.get('/*', async (c) => {
   const env = c.env as Env & Secrets & AuthSecrets;
   const notFound = () => c.json({ error: { code: 'NOT_FOUND' } }, 404);
-  const key = c.req.path
-    .replace(/^\/api\/media\//, '')
-    .split('/')
-    .map(decodeURIComponent)
-    .join('/');
+  let key: string;
+  try {
+    key = c.req.path
+      .replace(/^\/api\/media\//, '')
+      .split('/')
+      .map(decodeURIComponent)
+      .join('/');
+  } catch {
+    // A broken %-escape (URIError): no file has such a name, and it is not a server failure.
+    return notFound();
+  }
   if (key.split('/').some((part) => part === '..' || part === '')) return notFound();
   const secret = secretFor(env, key);
   if (!secret) return notFound();
@@ -96,6 +103,8 @@ media.get('/*', async (c) => {
     return c.json({ error: { code: 'LINK_EXPIRED' } }, 403);
   }
   if (!safeEqual(given, await signature(secret, key, expires))) {
+    // Only the server can sign a link: a wrong signature was edited or made up.
+    await noteEvent(c, { kind: 'bad_media_link', address: addressOf(c) });
     return c.json({ error: { code: 'UNAUTHORIZED' } }, 403);
   }
 

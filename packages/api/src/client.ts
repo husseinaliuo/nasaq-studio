@@ -26,6 +26,7 @@ import {
 } from './characters';
 import type { ConsentsResponse } from './consents';
 import type { PushPreferences, PushTokenRequest } from './push';
+import type { AdminSecurity } from './security';
 import {
   isIapErrorCode,
   type CreditsResponse,
@@ -487,6 +488,8 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       jobs: () => call<{ jobs: AdminJob[] }>('/admin/jobs', { method: 'GET' }),
       audit: () => call<{ entries: AdminAuditEntry[] }>('/admin/audit', { method: 'GET' }),
+      /** The security log: counts and the newest suspicious events (admins only). */
+      security: () => call<{ security: AdminSecurity }>('/admin/security', { method: 'GET' }),
       /** The notifications the team sent, newest first. */
       announcements: () =>
         call<{ announcements: AdminAnnouncement[] }>('/admin/announcements', { method: 'GET' }),
