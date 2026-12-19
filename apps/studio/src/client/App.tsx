@@ -1,21 +1,16 @@
+import { supportMailto } from '@nasaq/api';
 import { t } from '@nasaq/i18n';
-import { cx, IconHelp, IconHome, IconPlus, IconUser, Spinner } from '@nasaq/ui';
-import { Suspense, lazy, type ReactNode } from 'react';
-import { AccountPage } from './pages/AccountPage';
-import { ConsentPage } from './pages/ConsentPage';
+import { cx, Spinner } from '@nasaq/ui';
+import { Suspense, lazy } from 'react';
+import { DeleteAccountPage } from './pages/DeleteAccountPage';
 import { DesignPage } from './pages/DesignPage';
 import { HelpPage } from './pages/HelpPage';
 import { HomePage } from './pages/HomePage';
-import { NewPage } from './pages/NewPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { ProjectPage } from './pages/ProjectPage';
-import { ReportPage } from './pages/ReportPage';
 import { SignInPage } from './pages/SignInPage';
 import { StatusPage } from './pages/StatusPage';
-import { VideoPage } from './pages/VideoPage';
 import { matchRoute, onLinkClick, usePathname, type Route } from './router';
-import { SessionProvider, useSession } from './session/SessionProvider';
-import { SignedIn } from './session/SignedIn';
+import { SessionProvider } from './session/SessionProvider';
 
 // The team's panel and its charts load only when /admin is opened, never for other visitors.
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -24,44 +19,19 @@ function Page({ route }: { route: Route }) {
   switch (route.page) {
     case 'home':
       return <HomePage />;
-    case 'new':
-      return (
-        <SignedIn>
-          <NewPage />
-        </SignedIn>
-      );
-    case 'project':
-      return (
-        <SignedIn>
-          <ProjectPage id={route.id} />
-        </SignedIn>
-      );
-    case 'video':
-      return (
-        <SignedIn>
-          <VideoPage id={route.id} />
-        </SignedIn>
-      );
-    case 'report':
-      return (
-        <SignedIn>
-          <ReportPage id={route.id} />
-        </SignedIn>
-      );
-    case 'consent':
-      return (
-        <SignedIn>
-          <ConsentPage />
-        </SignedIn>
-      );
-    case 'account':
-      return (
-        <SignedIn>
-          <AccountPage />
-        </SignedIn>
-      );
+    // Only these two ask who is signed in: the rest of the site makes no call for it.
     case 'sign-in':
-      return <SignInPage />;
+      return (
+        <SessionProvider>
+          <SignInPage />
+        </SessionProvider>
+      );
+    case 'delete-account':
+      return (
+        <SessionProvider>
+          <DeleteAccountPage />
+        </SessionProvider>
+      );
     case 'help':
       return <HelpPage />;
     case 'status':
@@ -79,114 +49,65 @@ function Page({ route }: { route: Route }) {
   }
 }
 
-export function App() {
-  return (
-    <SessionProvider>
-      <Shell />
-    </SessionProvider>
-  );
-}
-
 /**
- * The frame of every page: the header with Utu's mark, and the main places. On a computer
- * they sit in the header; on a phone, in a bar at the bottom like the app's, with "Create" in
- * the middle. The team's panel is wide and has no bar.
+ * The frame of every page: the header with Utu's mark and, on a computer, the parts of the
+ * home page; the footer with help, deleting the account and the team's email. Home and the
+ * team's panel are wide; the other pages are one column.
  */
-function Shell() {
+export function App() {
   const pathname = usePathname();
   const route = matchRoute(pathname);
-  const { state, credits } = useSession();
-  const wide = route.page === 'admin';
-  const signedIn = state.status === 'signedIn';
-  const places: { href: string; label: string; icon: ReactNode; on: boolean }[] = [
-    { href: '/', label: t('tabs.home'), icon: <IconHome />, on: route.page === 'home' },
-    { href: '/help', label: t('help.title'), icon: <IconHelp />, on: route.page === 'help' },
-    {
-      href: '/account',
-      label: signedIn ? t('tabs.account') : t('web.signInLink'),
-      icon: <IconUser />,
-      on: route.page === 'account' || route.page === 'sign-in',
-    },
+  const home = route.page === 'home';
+  const wide = home || route.page === 'admin';
+  // On home a part is a jump away; from another page, the link opens home at that part.
+  const part = (id: string) => (home ? `#${id}` : `/#${id}`);
+  const links = [
+    { href: part('how'), label: t('landing.nav.how') },
+    { href: part('templates'), label: t('landing.nav.templates') },
+    { href: part('faq'), label: t('landing.nav.faq') },
+    { href: '/help', label: t('help.title'), on: route.page === 'help' },
   ];
-  const create = (
-    <a
-      href="/new"
-      onClick={onLinkClick}
-      className="create-link"
-      aria-current={route.page === 'new' ? 'page' : undefined}
-    >
-      <IconPlus />
-      {t('tabs.create')}
-    </a>
-  );
 
   return (
     <>
       <header className="app-header">
-        <div className={cx('app-header__bar', wide && 'app-header__bar--wide')}>
+        <div className="app-header__bar">
           <a href="/" onClick={onLinkClick} className="app-header__name">
             <img src="/favicon.svg" alt="" width={28} height={28} className="app-header__mark" />
             {t('app.name')}
           </a>
-          {signedIn && credits && (
-            <span className="balance-chip">
-              {t('credits.balanceValue', { count: credits.balance })}
-            </span>
-          )}
           <nav className="app-header__nav" aria-label={t('tabs.nav')}>
-            {places.map((p) => (
+            {links.map((link) => (
               <a
-                key={p.href}
-                href={p.href}
+                key={link.href}
+                href={link.href}
                 onClick={onLinkClick}
                 className="app-header__link"
-                aria-current={p.on ? 'page' : undefined}
+                aria-current={link.on ? 'page' : undefined}
               >
-                {p.label}
+                {link.label}
               </a>
             ))}
-            {create}
           </nav>
         </div>
       </header>
-      <main className={cx('page', wide && 'page--wide', !wide && 'page--with-bar')}>
+      <main className={cx('page', wide && 'page--wide', home && 'landing')}>
         <Page key={pathname} route={route} />
       </main>
-      {!wide && (
-        <nav className="tab-bar" aria-label={t('tabs.nav')}>
-          {places.slice(0, 1).map((p) => (
-            <TabLink key={p.href} {...p} />
-          ))}
-          {create}
-          {places.slice(2).map((p) => (
-            <TabLink key={p.href} {...p} />
-          ))}
-        </nav>
-      )}
+      <footer className="site-footer">
+        <div className="site-footer__bar">
+          <p className="site-footer__by">{t('landing.footer.by')}</p>
+          <nav className="site-footer__nav" aria-label={t('landing.footer.nav')}>
+            <a href="/help" onClick={onLinkClick}>
+              {t('help.title')}
+            </a>
+            <a href="/delete-account" onClick={onLinkClick}>
+              {t('landing.footer.delete')}
+            </a>
+            <a href={supportMailto(t('help.mailSubject'))}>{t('landing.footer.contact')}</a>
+          </nav>
+        </div>
+      </footer>
     </>
-  );
-}
-
-function TabLink({
-  href,
-  label,
-  icon,
-  on,
-}: {
-  href: string;
-  label: string;
-  icon: ReactNode;
-  on: boolean;
-}) {
-  return (
-    <a
-      href={href}
-      onClick={onLinkClick}
-      className="tab-bar__link"
-      aria-current={on ? 'page' : undefined}
-    >
-      {icon}
-      <span>{label}</span>
-    </a>
   );
 }

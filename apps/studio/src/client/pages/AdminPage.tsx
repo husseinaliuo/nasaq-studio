@@ -55,7 +55,7 @@ export function AdminPage() {
       <Card title={t('admin.title')}>
         <div className="stack">
           <p>{t('admin.signedOut')}</p>
-          <a href="/sign-in" onClick={onLinkClick}>
+          <a href={`/sign-in?next=${encodeURIComponent('/admin')}`} onClick={onLinkClick}>
             {t('admin.signIn')}
           </a>
         </div>

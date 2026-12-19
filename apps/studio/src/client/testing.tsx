@@ -42,10 +42,9 @@ export function serve(table: Table): Call[] {
 
 export const USER = { id: 'u1', phone: '0770 123 4567', name: null };
 
-/** A browser signed in, with 80 credits. */
+/** A browser signed in. */
 export const SIGNED_IN: Table = {
   '/api/auth/me': { body: { user: USER } },
-  '/api/credits': { body: { balance: 80, history: [] } },
 };
 
 /** A browser that is not signed in. */
@@ -53,7 +52,7 @@ export const SIGNED_OUT: Table = {
   '/api/auth/me': { status: 401, body: { error: { code: 'SIGNED_OUT' } } },
 };
 
-/** Draws a page inside the session, at an address. */
+/** Draws a page inside the session, at an address: the sign-in and delete-account pages. */
 export function renderAt(path: string, page: ReactNode) {
   window.history.replaceState(null, '', path);
   return render(<SessionProvider>{page}</SessionProvider>);
@@ -62,7 +61,7 @@ export function renderAt(path: string, page: ReactNode) {
 /** Where the site is now: the address bar's path and query. */
 export const address = () => `${window.location.pathname}${window.location.search}`;
 
-/** Each page test starts at home, with no fake server, no saved draft and no scrolling. */
+/** Each page test starts at home, with no fake server and no scrolling. */
 export function cleanPages() {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
@@ -70,7 +69,6 @@ export function cleanPages() {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
-    sessionStorage.clear();
     window.history.replaceState(null, '', '/');
   });
 }

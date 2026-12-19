@@ -1,8 +1,9 @@
-import { t } from '@nasaq/i18n';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { SUPPORT_EMAIL } from '@nasaq/api';
+import { messages, t } from '@nasaq/i18n';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
-import { address, cleanPages, serve, SIGNED_IN, SIGNED_OUT, USER } from './testing';
+import { address, cleanPages, serve, SIGNED_OUT } from './testing';
 
 cleanPages();
 
@@ -11,57 +12,59 @@ function open(path: string) {
   return render(<App />);
 }
 
+const header = () => screen.getByRole('navigation', { name: t('tabs.nav') });
+const footer = () => screen.getByRole('navigation', { name: t('landing.footer.nav') });
+
 describe('App', () => {
-  it('sends a visitor who opens an account page to sign in, to come back after', async () => {
-    serve(SIGNED_OUT);
-    open('/account');
-    await waitFor(() => expect(address()).toBe('/sign-in?next=%2Faccount'));
-    expect(await screen.findByRole('heading', { level: 1, name: t('auth.title') })).toBeTruthy();
+  it("opens on home, with the page's parts in the header, and asks the server nothing", () => {
+    const calls = serve({});
+    open('/');
+    expect(screen.getByRole('heading', { level: 1, name: t('landing.heroTitle') })).toBeTruthy();
+    const link = (name: string) =>
+      within(header()).getByRole('link', { name }).getAttribute('href');
+    expect(link(t('landing.nav.how'))).toBe('#how');
+    expect(link(t('landing.nav.templates'))).toBe('#templates');
+    expect(link(t('landing.nav.faq'))).toBe('#faq');
+    expect(calls).toEqual([]);
   });
 
-  it('shows a signed-in user their balance and the main places', async () => {
-    serve(SIGNED_IN);
-    open('/');
-    expect(await screen.findByText(t('credits.balanceValue', { count: 80 }))).toBeTruthy();
-    // The same places in the header (computers) and in the bar at the bottom (phones).
-    const [header, bar] = screen.getAllByRole('navigation', { name: t('tabs.nav') });
-    expect(within(header!).getByRole('link', { name: t('tabs.account') })).toBeTruthy();
-    const home = within(bar!).getByRole('link', { name: t('tabs.home') });
-    expect(home.getAttribute('aria-current')).toBe('page');
-    expect(
-      within(bar!)
-        .getByRole('link', { name: t('tabs.create') })
-        .getAttribute('href'),
-    ).toBe('/new');
-  });
-
-  it('offers a visitor to sign in where a user finds their account', async () => {
-    serve(SIGNED_OUT);
-    open('/');
-    const [header] = screen.getAllByRole('navigation', { name: t('tabs.nav') });
-    expect(await within(header!).findByRole('link', { name: t('web.signInLink') })).toBeTruthy();
+  it("links home's parts from another page", () => {
+    serve({});
+    open('/help');
+    const how = within(header()).getByRole('link', { name: t('landing.nav.how') });
+    expect(how.getAttribute('href')).toBe('/#how');
+    const help = within(header()).getByRole('link', { name: t('help.title') });
+    expect(help.getAttribute('aria-current')).toBe('page');
   });
 
   it('moves between pages without reloading', async () => {
-    serve(SIGNED_OUT);
+    serve({});
     open('/');
-    const [header] = screen.getAllByRole('navigation', { name: t('tabs.nav') });
-    fireEvent.click(within(header!).getByRole('link', { name: t('help.title') }));
+    fireEvent.click(within(footer()).getByRole('link', { name: t('help.title') }));
     expect(address()).toBe('/help');
     expect(await screen.findByRole('heading', { level: 1, name: t('help.heading') })).toBeTruthy();
   });
 
-  it('signs out from the account page', async () => {
-    serve({ ...SIGNED_IN, 'POST /api/auth/sign-out': { body: { signedOut: true } } });
-    open('/account');
-    expect(await screen.findByText(USER.phone)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: t('auth.signOut') }));
-    await waitFor(() => expect(address()).toBe('/sign-in?next=%2Faccount'));
+  it('links the footer to deleting the account, which asks a visitor to sign in first', async () => {
+    serve(SIGNED_OUT);
+    open('/');
+    fireEvent.click(within(footer()).getByRole('link', { name: t('landing.footer.delete') }));
+    expect(address()).toBe('/delete-account');
+    expect(await screen.findByText(t('deleteAccount.signInFirst'))).toBeTruthy();
   });
 
-  it('says so for an address that is not a page', async () => {
-    serve(SIGNED_OUT);
-    open('/nope');
-    expect(await screen.findByText(t('errors.notFound'))).toBeTruthy();
+  it('writes to the team from the footer, with the subject filled in', () => {
+    serve({});
+    open('/');
+    const contact = within(footer()).getByRole('link', { name: t('landing.footer.contact') });
+    expect(contact.getAttribute('href')).toBe(
+      `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(messages.help.mailSubject)}`,
+    );
+  });
+
+  it('says so for an address that is not a page, such as the old video pages', () => {
+    serve({});
+    open('/new');
+    expect(screen.getByText(t('errors.notFound'))).toBeTruthy();
   });
 });

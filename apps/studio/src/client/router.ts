@@ -46,16 +46,11 @@ export function onLinkClick(event: MouseEvent<HTMLAnchorElement>) {
   navigate(href);
 }
 
-/** The pages of the site. */
+/** The pages of the site. Videos are made in the app; the site tells what the app does. */
 export type Route =
   | { page: 'home' }
-  | { page: 'new' }
-  | { page: 'project'; id: string }
-  | { page: 'video'; id: string }
-  | { page: 'report'; id: string }
-  | { page: 'consent' }
   | { page: 'sign-in' }
-  | { page: 'account' }
+  | { page: 'delete-account' }
   | { page: 'help' }
   | { page: 'status' }
   | { page: 'design' }
@@ -64,34 +59,17 @@ export type Route =
 
 const FIXED: Record<string, Route['page']> = {
   '/': 'home',
-  '/new': 'new',
-  '/consent': 'consent',
   '/sign-in': 'sign-in',
-  '/account': 'account',
+  '/delete-account': 'delete-account',
   '/help': 'help',
   '/status': 'status',
   '/design': 'design',
   '/admin': 'admin',
 };
 
-/** The ids the server gives projects and videos. Anything else is not a page. */
-const ID = /^[A-Za-z0-9_-]{1,64}$/u;
-
 export function matchRoute(pathname: string): Route {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/u, '') : pathname;
-  const fixed = FIXED[path];
-  if (fixed) return { page: fixed } as Route;
-  const m = /^\/(project|video|report)\/([^/]+)$/u.exec(path);
-  if (m) {
-    let id: string;
-    try {
-      id = decodeURIComponent(m[2]!);
-    } catch {
-      return { page: 'not-found' };
-    }
-    if (ID.test(id)) return { page: m[1] as 'project' | 'video' | 'report', id };
-  }
-  return { page: 'not-found' };
+  return { page: FIXED[path] ?? 'not-found' };
 }
 
 /**

@@ -1,13 +1,4 @@
-import {
-  createApiClient,
-  IDEA_MAX_CHARS,
-  isCharacterErrorCode,
-  isGenerationErrorCode,
-  isPhotoErrorCode,
-  isProjectErrorCode,
-  type FailureCode,
-  type ProjectFailureCode,
-} from '@nasaq/api';
+import { createApiClient, type FailureCode } from '@nasaq/api';
 import { t, type MessageKey } from '@nasaq/i18n';
 
 /**
@@ -20,15 +11,4 @@ export const api = createApiClient({ baseUrl: '' });
 export function errorMessage(code: FailureCode): string {
   if (code === 'SIGNED_OUT') return t('auth.sessionExpired');
   return t(`auth.errors.${code}` as MessageKey);
-}
-
-/** The same for the project calls, which add their own codes. */
-export function projectErrorMessage(code: ProjectFailureCode): string {
-  if (isProjectErrorCode(code)) {
-    return t(`project.errors.${code}` as MessageKey, { max: IDEA_MAX_CHARS });
-  }
-  if (isGenerationErrorCode(code)) return t(`generation.errors.${code}` as MessageKey);
-  if (isCharacterErrorCode(code)) return t(`characters.errors.${code}`);
-  if (isPhotoErrorCode(code)) return t(`photos.errors.${code}`);
-  return errorMessage(code);
 }

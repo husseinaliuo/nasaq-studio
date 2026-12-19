@@ -4,23 +4,17 @@ import { Alert, Button, Card, TextField } from '@nasaq/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { navigate, onLinkClick, safeNext, usePathname, useSearchParams } from '../router';
 import { api, errorMessage } from '../session/api';
-import { useSession, type ExitReason } from '../session/SessionProvider';
+import { useSession } from '../session/SessionProvider';
 
 /** Seconds before another code can be asked for. The server limits how often, too. */
 export const RESEND_AFTER = 60;
 
-const exitNotice: Record<ExitReason, () => string> = {
-  deleted: () => t('auth.deleted'),
-  signedOutEverywhere: () => t('auth.signedOutEverywhere'),
-  expired: () => t('auth.sessionExpired'),
-};
-
 /**
- * Signing in, as in the app: the mobile number with the AI consent ticked, then the 6-digit
- * code. Afterwards the user is back where they were (?next=), for example making a video.
+ * Signing in, as in the app: the mobile number, then the 6-digit code. On the site it is only
+ * for deleting the account and for the team's panel, so afterwards the user goes on (?next=).
  */
 export function SignInPage() {
-  const { state, exitReason } = useSession();
+  const { state } = useSession();
   const next = safeNext(useSearchParams().get('next'));
   const here = usePathname();
   const [sent, setSent] = useState<{ phone: string; shown: string } | null>(null);
@@ -36,7 +30,6 @@ export function SignInPage() {
     <Card>
       <div className="stack">
         <h1>{sent ? t('auth.codeTitle') : t('auth.title')}</h1>
-        {exitReason && !sent && <Alert tone="success">{exitNotice[exitReason]()}</Alert>}
         {sent ? (
           <CodeStep sent={sent} onChangePhone={() => setSent(null)} />
         ) : (
@@ -51,17 +44,12 @@ function PhoneStep({ onSent }: { onSent: (sent: { phone: string; shown: string }
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The AI consent (Apple rule 5.1.2(i)), asked here once, as in the app.
-  const [agreed, setAgreed] = useState(false);
-  const [agreeError, setAgreeError] = useState(false);
-  const [details, setDetails] = useState(false);
 
   async function send(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     // Checked here first: no round trip, and no message spent on a typo.
     if (!normalizeIraqiMobile(phone)) return setError(t('auth.errors.INVALID_PHONE'));
-    if (!agreed) return setAgreeError(true);
     setBusy(true);
     setError(null);
     const r = await api.auth.requestCode(phone);
@@ -87,28 +75,6 @@ function PhoneStep({ onSent }: { onSent: (sent: { phone: string; shown: string }
         }}
         error={error ?? undefined}
       />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={agreed}
-          onChange={(e) => {
-            setAgreed(e.target.checked);
-            setAgreeError(false);
-          }}
-          aria-invalid={agreeError || undefined}
-        />
-        <span>{t('auth.agreeLabel')}</span>
-      </label>
-      <button
-        type="button"
-        className="text-button"
-        aria-expanded={details}
-        onClick={() => setDetails((d) => !d)}
-      >
-        {details ? t('auth.agreeDetailsHide') : t('auth.agreeDetails')}
-      </button>
-      {details && <ConsentDetails />}
-      {agreeError && <Alert tone="danger">{t('auth.agreeFirst')}</Alert>}
       <Button type="submit" loading={busy} fullWidth>
         {t('auth.sendCode')}
       </Button>
@@ -145,8 +111,7 @@ function CodeStep({
     setBusy(true);
     setError(null);
     setNotice(null);
-    // The consent was ticked before the code was sent; it is kept with the sign-in.
-    const r = await verifyCode(sent.phone, value, true);
+    const r = await verifyCode(sent.phone, value);
     if (r.ok) return; // The page moves on by itself once the session is known.
     setBusy(false);
     setError(errorMessage(r.code));
@@ -209,22 +174,5 @@ function CodeStep({
         {t('auth.changePhone')}
       </Button>
     </form>
-  );
-}
-
-/** What goes to the AI providers, and to whom: the same words as the consent page. */
-export function ConsentDetails() {
-  return (
-    <div className="stack">
-      <dl className="consent-list">
-        {(['what', 'who', 'why', 'kept'] as const).map((part) => (
-          <div key={part}>
-            <dt>{t(`consent.${part}.title`)}</dt>
-            <dd>{t(`consent.${part}.body`)}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="muted">{t('consent.later')}</p>
-    </div>
   );
 }
