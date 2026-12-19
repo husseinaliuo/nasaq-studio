@@ -12,6 +12,7 @@ import {
   type AdminUserRow,
   type AnnouncementErrorCode,
   type AnnouncementReach,
+  type AdminSecurity,
   type StaffRole,
 } from '@nasaq/api';
 import { Hono, type Context } from 'hono';
@@ -27,6 +28,8 @@ import { StatsService } from '../admin/stats';
 import { MemoryOtpSender } from '../auth/otp-sender';
 import { AuthService } from '../auth/service';
 import { PushService, type PushSecrets } from '../push/service';
+import { addressOf, noteEvent } from '../security-log/note';
+import { SecurityLog } from '../security-log/service';
 import { sessionToken, type AuthSecrets } from './auth';
 import { VIDEO_LINK_HOURS, mediaLink } from './media';
 
@@ -57,6 +60,8 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
     const user = await auth.userOf(sessionToken(c));
     if (!user) return { error: c.json({ error: { code: 'SIGNED_OUT' } }, 401) };
     if (!can(roles, user.role)) {
+      // The panel only shows what a role may open, so this is someone trying by hand.
+      await noteEvent(c, { kind: 'admin_forbidden', userId: user.id, address: addressOf(c) });
       return { error: c.json({ error: { code: 'FORBIDDEN' } }, 403) };
     }
     return {
@@ -235,6 +240,15 @@ export function createAdminRoutes(options: { now?: () => number; fetch?: typeof 
     const s = await staff(c, STAFF_CAN.audit);
     if ('error' in s) return s.error;
     return c.json<{ entries: AdminAuditEntry[] }>({ entries: await s.service.audit() });
+  });
+
+  /** The security log (the owner's security review, 19 Dec 2026): what looked like an attack. */
+  admin.get('/security', async (c) => {
+    const s = await staff(c, STAFF_CAN.security);
+    if ('error' in s) return s.error;
+    return c.json<{ security: AdminSecurity }>({
+      security: await new SecurityLog({ db: s.db, now }).summary(),
+    });
   });
 
   admin.get('/announcements', async (c) => {

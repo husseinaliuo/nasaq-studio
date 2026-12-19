@@ -19,6 +19,8 @@ export const AUTH_ERROR_CODES = [
   'NOT_CONFIGURED',
   'SIGNED_OUT',
   'INSUFFICIENT_CREDITS',
+  /** Too many requests in a minute from one account or network address (any route). */
+  'RATE_LIMITED',
 ] as const;
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 

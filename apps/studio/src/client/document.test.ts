@@ -24,3 +24,21 @@ describe('index.html', () => {
     expect(html).toContain(`<meta name="theme-color" content="${header}" />`);
   });
 });
+
+describe('public/_headers', () => {
+  // Cloudflare sends these with every page (the owner's security review, 19 Dec 2026). The API
+  // sends the same from the Worker (src/worker/shield.test.ts).
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  const forEveryPage = headers.split('\n\n')[0]!;
+
+  it('tells the browser: HTTPS for a year, never inside a frame, scripts from the site only', () => {
+    expect(forEveryPage.startsWith('/*\n')).toBe(true);
+    expect(forEveryPage).toContain(
+      'Strict-Transport-Security: max-age=31536000; includeSubDomains',
+    );
+    expect(forEveryPage).toContain('X-Frame-Options: DENY');
+    expect(forEveryPage).toContain('X-Content-Type-Options: nosniff');
+    expect(forEveryPage).toContain("script-src 'self';");
+    expect(forEveryPage).toContain("frame-ancestors 'none'");
+  });
+});

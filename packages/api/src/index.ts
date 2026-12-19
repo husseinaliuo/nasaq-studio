@@ -12,3 +12,4 @@ export * from './dialect';
 export * from './voices';
 export * from './script';
 export * from './push';
+export * from './security';

@@ -195,6 +195,8 @@ describe('the sign-in routes', () => {
     const setCookie = res.headers.get('set-cookie')!;
     expect(setCookie).toContain(`${SESSION_COOKIE}=`);
     expect(setCookie).toMatch(/HttpOnly/i);
+    // Never sent with a request that another website starts (the owner's review, 19 Dec 2026).
+    expect(setCookie).toMatch(/SameSite=Strict/i);
     expect(setCookie).toMatch(/Secure/i);
     const cookie = setCookie.split(';')[0]!;
     const me = await app().request('https://x/api/auth/me', { headers: { cookie } }, env());

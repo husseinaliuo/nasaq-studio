@@ -20,6 +20,7 @@ import { Hono } from 'hono';
 import type { ApiError } from '../../shared/health';
 import { spendView, stagingGateway } from '../budget';
 import { safeEqual, type Secrets } from '../security';
+import { addressOf, noteEvent } from '../security-log/note';
 import { dialectTest } from './dialect-test';
 import { createSampleVideoRoutes } from './sample-video';
 import { sceneTest } from './scene-test';
@@ -64,7 +65,10 @@ internal.use('*', async (c, next) => {
   if (!env.STAGING_RUN_TOKEN)
     return c.json(fail('MISSING_SECRET', { name: 'STAGING_RUN_TOKEN' }), 503);
   const given = c.req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-  if (!safeEqual(given, env.STAGING_RUN_TOKEN)) return c.json(fail('UNAUTHORIZED'), 401);
+  if (!safeEqual(given, env.STAGING_RUN_TOKEN)) {
+    await noteEvent(c, { kind: 'bad_staging_key', address: addressOf(c) });
+    return c.json(fail('UNAUTHORIZED'), 401);
+  }
   await next();
 });
 

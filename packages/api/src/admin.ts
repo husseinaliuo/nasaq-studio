@@ -19,6 +19,8 @@ export const STAFF_CAN = {
   money: ['admin'],
   /** Sending a notification to the users' phones; written to the audit log. */
   announce: ['admin'],
+  /** The security log: failed sign-ins, limits reached, forbidden tries (owner, 19 Dec 2026). */
+  security: ['admin'],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export const isStaffRole = (role: unknown): role is StaffRole =>

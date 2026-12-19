@@ -12,6 +12,7 @@ import { createGenerationRoutes } from './routes/generations';
 import { createPhotoRoutes } from './routes/photos';
 import { createPushRoutes } from './routes/push';
 import { createProjectRoutes } from './routes/projects';
+import { bodyCap, httpsOnly, rateLimit, sameOrigin } from './shield';
 import { internal } from './routes/internal';
 import { media } from './routes/media';
 
@@ -19,7 +20,20 @@ export type AppBindings = { Bindings: Env };
 
 export const app = new Hono<AppBindings>().basePath('/api');
 
-app.use('*', secureHeaders());
+// Every answer: HTTPS for a year (subdomains too), never inside a frame, and no page content.
+app.use(
+  '*',
+  secureHeaders({
+    strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+    xFrameOptions: 'DENY',
+    contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+  }),
+);
+// The owner's security review (19 Dec 2026): see shield.ts.
+app.use('*', httpsOnly);
+app.use('*', sameOrigin);
+app.use('*', rateLimit);
+app.use('*', bodyCap);
 
 app.route('/health', health);
 app.route('/auth', createAuthRoutes());

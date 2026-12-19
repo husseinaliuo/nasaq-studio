@@ -45,6 +45,14 @@
       "bucket_name": "nasaq-media-local",
     },
   ],
+  // Requests a minute (src/worker/limits.ts), counted by Cloudflare at no extra cost: per
+  // account, per network address, and one security event a minute per kind and subject.
+  // Each environment has its own namespace_id, so their counts never mix.
+  "ratelimits": [
+    { "name": "ACCOUNT_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "ADDRESS_LIMIT", "namespace_id": "1002", "simple": { "limit": 600, "period": 60 } },
+    { "name": "EVENT_LIMIT", "namespace_id": "1003", "simple": { "limit": 1, "period": 60 } },
+  ],
   "env": {
     "staging": {
       "name": "nasaq-studio-staging",
@@ -74,6 +82,19 @@
           "bucket_name": "nasaq-media-staging",
         },
       ],
+      "ratelimits": [
+        {
+          "name": "ACCOUNT_LIMIT",
+          "namespace_id": "2001",
+          "simple": { "limit": 120, "period": 60 },
+        },
+        {
+          "name": "ADDRESS_LIMIT",
+          "namespace_id": "2002",
+          "simple": { "limit": 600, "period": 60 },
+        },
+        { "name": "EVENT_LIMIT", "namespace_id": "2003", "simple": { "limit": 1, "period": 60 } },
+      ],
     },
     "production": {
       "name": "nasaq-studio-production",
@@ -101,6 +122,19 @@
           "binding": "MEDIA",
           "bucket_name": "nasaq-media-production",
         },
+      ],
+      "ratelimits": [
+        {
+          "name": "ACCOUNT_LIMIT",
+          "namespace_id": "3001",
+          "simple": { "limit": 120, "period": 60 },
+        },
+        {
+          "name": "ADDRESS_LIMIT",
+          "namespace_id": "3002",
+          "simple": { "limit": 600, "period": 60 },
+        },
+        { "name": "EVENT_LIMIT", "namespace_id": "3003", "simple": { "limit": 1, "period": 60 } },
       ],
     },
   },
